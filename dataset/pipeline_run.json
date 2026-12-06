@@ -1,0 +1,518 @@
+{
+ "pipeline": "coding-task-factory/0.1.0",
+ "tasks": [
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-01-named-tuple-type-fields",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 805.6,
+   "model_calls": 8,
+   "attempts": 2,
+   "n_input_tokens": 1905352,
+   "n_output_tokens": 85118,
+   "n_cache_tokens": 1458504
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 1218.7,
+   "model_calls": 18,
+   "attempts": 2,
+   "n_input_tokens": 4645290,
+   "n_output_tokens": 212971,
+   "n_cache_tokens": 3588448
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 854.4,
+   "model_calls": 18,
+   "attempts": 1,
+   "n_input_tokens": 2817061,
+   "n_output_tokens": 215766,
+   "n_cache_tokens": 1489855
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 1287.0,
+   "model_calls": 16,
+   "attempts": 1,
+   "n_input_tokens": 2451447,
+   "n_output_tokens": 220798,
+   "n_cache_tokens": 1420124
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 1164.6,
+   "model_calls": 11,
+   "attempts": 3,
+   "n_input_tokens": 2223322,
+   "n_output_tokens": 134326,
+   "n_cache_tokens": 1534503
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 1254.8,
+   "model_calls": 22,
+   "attempts": 2,
+   "n_input_tokens": 4109542,
+   "n_output_tokens": 250675,
+   "n_cache_tokens": 2607124
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 997.5,
+   "model_calls": 9,
+   "attempts": 1,
+   "n_input_tokens": 1993760,
+   "n_output_tokens": 101118,
+   "n_cache_tokens": 1461749
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 1367.5,
+   "model_calls": 18,
+   "attempts": 1,
+   "n_input_tokens": 2444882,
+   "n_output_tokens": 247702,
+   "n_cache_tokens": 1169965
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 853.7,
+   "model_calls": 8,
+   "attempts": 1,
+   "n_input_tokens": 2354040,
+   "n_output_tokens": 91699,
+   "n_cache_tokens": 1933003
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-03-path-suffix-restrictions",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 800.2,
+   "model_calls": 11,
+   "attempts": 1,
+   "n_input_tokens": 1278754,
+   "n_output_tokens": 81468,
+   "n_cache_tokens": 721640
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-04-group-default-command-dispatch",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 2075.4,
+   "model_calls": 22,
+   "attempts": 2,
+   "n_input_tokens": 4222394,
+   "n_output_tokens": 292267,
+   "n_cache_tokens": 2778571
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 863.3,
+   "model_calls": 8,
+   "attempts": 1,
+   "n_input_tokens": 1276600,
+   "n_output_tokens": 92473,
+   "n_cache_tokens": 882086
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 1378.1,
+   "model_calls": 9,
+   "attempts": 1,
+   "n_input_tokens": 2952846,
+   "n_output_tokens": 122040,
+   "n_cache_tokens": 2609753
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 817.8,
+   "model_calls": 8,
+   "attempts": 1,
+   "n_input_tokens": 973410,
+   "n_output_tokens": 63652,
+   "n_cache_tokens": 579898
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-08-param-type-input-hints",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 978.4,
+   "model_calls": 9,
+   "attempts": 1,
+   "n_input_tokens": 1430896,
+   "n_output_tokens": 113491,
+   "n_cache_tokens": 869834
+  }
+ ],
+ "factory": {
+  "source_runs": [
+   "ui-20261127-181242",
+   "ui-20261203-095633"
+  ],
+  "runs": {
+   "ui-20261127-181242": {
+    "seed": 1,
+    "matrix": null,
+    "candidates": 8,
+    "valid": 7,
+    "wall_secs": 6918.8,
+    "usd_per_valid_task_api_equiv": 8.18,
+    "generation": {
+     "backend": "api",
+     "model": "claude-opus-5-5",
+     "effort": {
+      "plan_composite": "high",
+      "spec": "high",
+      "tests": "high",
+      "gold": "high",
+      "tests_repair": "high",
+      "trace": "high",
+      "probe_referee": "high",
+      "spec_repair": "high",
+      "probe_today": "medium",
+      "tests_mutation": "high",
+      "spec_lean": "medium",
+      "probe": "medium",
+      "novelty": "medium",
+      "dedupe": "medium"
+     },
+     "anthropic_sdk": "2.14.0",
+     "system_prompt": "the pack's role line for text calls; prompts/api_agent_system.md for the file-editing agent"
+    }
+   },
+   "ui-20261203-095633": {
+    "seed": 1,
+    "matrix": null,
+    "candidates": 8,
+    "valid": 8,
+    "wall_secs": 7062.2,
+    "usd_per_valid_task_api_equiv": 5.825,
+    "generation": {
+     "backend": "api",
+     "model": "claude-opus-5-5",
+     "effort": {
+      "plan_composite": "high",
+      "spec": "high",
+      "tests": "high",
+      "gold": "high",
+      "tests_repair": "high",
+      "trace": "high",
+      "probe_referee": "high",
+      "spec_repair": "high",
+      "probe_today": "medium",
+      "tests_mutation": "high",
+      "spec_lean": "medium",
+      "probe": "medium",
+      "novelty": "medium",
+      "dedupe": "medium"
+     },
+     "anthropic_sdk": "2.14.0",
+     "system_prompt": "the pack's role line for text calls; prompts/api_agent_system.md for the file-editing agent"
+    }
+   }
+  },
+  "tasks": {
+   "pallets__click-ui-20261127-181242-01-named-tuple-type-fields": {
+    "run": "ui-20261127-181242",
+    "slug": "named-tuple-type-fields",
+    "cached_calls": 0,
+    "usd_api_equiv": 3.8794,
+    "usd_spent": 3.8794,
+    "llm_secs": 751.6,
+    "models": {
+     "claude-opus-5-5": 8
+    },
+    "solver_usd": 0.1043,
+    "solver_calls": 3,
+    "attribution": {
+     "cand_field": 11
+    },
+    "row_source": "ui-20261127-181242/pipeline_run.json"
+   },
+   "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases": {
+    "run": "ui-20261127-181242",
+    "slug": "deprecated-option-spelling-aliases",
+    "cached_calls": 2,
+    "usd_api_equiv": 10.1193,
+    "usd_spent": 9.4304,
+    "llm_secs": 1757.5,
+    "models": {
+     "claude-opus-5-5": 18
+    },
+    "solver_usd": 1.7608,
+    "solver_calls": 7,
+    "attribution": {
+     "cand_field": 27
+    },
+    "row_source": "ui-20261127-181242/pipeline_run.json"
+   },
+   "pallets__click-ui-20261127-181242-03-complete-effective-default-values": {
+    "run": "ui-20261127-181242",
+    "slug": "complete-effective-default-values",
+    "cached_calls": 5,
+    "usd_api_equiv": 12.417,
+    "usd_spent": 10.0306,
+    "llm_secs": 1703.2,
+    "models": {
+     "claude-opus-5-5": 18
+    },
+    "solver_usd": 1.5889,
+    "solver_calls": 8,
+    "attribution": {
+     "cand_field": 31
+    },
+    "row_source": "ui-20261127-181242/pipeline_run.json"
+   },
+   "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch": {
+    "run": "ui-20261127-181242",
+    "slug": "command-aliases-for-group-dispatch",
+    "cached_calls": 0,
+    "usd_api_equiv": 8.894,
+    "usd_spent": 8.894,
+    "llm_secs": 1730.7,
+    "models": {
+     "claude-opus-5-5": 16
+    },
+    "solver_usd": 0.9305,
+    "solver_calls": 4,
+    "attribution": {
+     "cand_field": 20
+    },
+    "row_source": "ui-20261127-181242/pipeline_run.json"
+   },
+   "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping": {
+    "run": "ui-20261127-181242",
+    "slug": "context-scoped-environ-mapping",
+    "cached_calls": 0,
+    "usd_api_equiv": 5.91,
+    "usd_spent": 5.91,
+    "llm_secs": 1068.2,
+    "models": {
+     "claude-opus-5-5": 11
+    },
+    "solver_usd": 0.0727,
+    "solver_calls": 3,
+    "attribution": {
+     "cand_field": 14
+    },
+    "row_source": "ui-20261127-181242/pipeline_run.json"
+   },
+   "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records": {
+    "run": "ui-20261127-181242",
+    "slug": "clirunner-result-prompt-records",
+    "cached_calls": 3,
+    "usd_api_equiv": 13.0811,
+    "usd_spent": 11.7175,
+    "llm_secs": 2000.3,
+    "models": {
+     "claude-opus-5-5": 22
+    },
+    "solver_usd": 1.9933,
+    "solver_calls": 8,
+    "attribution": {
+     "cand_field": 33
+    },
+    "row_source": "ui-20261127-181242/pipeline_run.json"
+   },
+   "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows": {
+    "run": "ui-20261127-181242",
+    "slug": "choice-value-help-detail-rows",
+    "cached_calls": 0,
+    "usd_api_equiv": 4.5206,
+    "usd_spent": 4.5206,
+    "llm_secs": 866.8,
+    "models": {
+     "claude-opus-5-5": 9
+    },
+    "solver_usd": 0.0927,
+    "solver_calls": 3,
+    "attribution": {
+     "cand_field": 12
+    },
+    "row_source": "ui-20261127-181242/pipeline_run.json"
+   },
+   "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts": {
+    "run": "ui-20261203-095633",
+    "slug": "numbered-choice-menu-prompts",
+    "cached_calls": 4,
+    "usd_api_equiv": 12.389,
+    "usd_spent": 10.3576,
+    "llm_secs": 2059.7,
+    "models": {
+     "claude-opus-5-5": 18
+    },
+    "solver_usd": 1.5917,
+    "solver_calls": 8,
+    "attribution": {
+     "cand_field": 30
+    },
+    "row_source": "ui-20261203-095633/pipeline_run.json"
+   },
+   "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values": {
+    "run": "ui-20261203-095633",
+    "slug": "option-require-equals-attached-values",
+    "cached_calls": 0,
+    "usd_api_equiv": 3.9953,
+    "usd_spent": 3.9953,
+    "llm_secs": 789.7,
+    "models": {
+     "claude-opus-5-5": 8
+    },
+    "solver_usd": 0.0901,
+    "solver_calls": 3,
+    "attribution": {
+     "cand_field": 11
+    },
+    "row_source": "ui-20261203-095633/pipeline_run.json"
+   },
+   "pallets__click-ui-20261203-095633-03-path-suffix-restrictions": {
+    "run": "ui-20261203-095633",
+    "slug": "path-suffix-restrictions",
+    "cached_calls": 0,
+    "usd_api_equiv": 4.0515,
+    "usd_spent": 4.0515,
+    "llm_secs": 685.3,
+    "models": {
+     "claude-opus-5-5": 11
+    },
+    "solver_usd": 0.0855,
+    "solver_calls": 3,
+    "attribution": {
+     "cand_field": 14
+    },
+    "row_source": "ui-20261203-095633/pipeline_run.json"
+   },
+   "pallets__click-ui-20261203-095633-04-group-default-command-dispatch": {
+    "run": "ui-20261203-095633",
+    "slug": "group-default-command-dispatch",
+    "cached_calls": 3,
+    "usd_api_equiv": 13.9483,
+    "usd_spent": 12.3356,
+    "llm_secs": 2376.9,
+    "models": {
+     "claude-opus-5-5": 22
+    },
+    "solver_usd": 2.1657,
+    "solver_calls": 8,
+    "attribution": {
+     "cand_field": 33
+    },
+    "row_source": "ui-20261203-095633/pipeline_run.json"
+   },
+   "pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors": {
+    "run": "ui-20261203-095633",
+    "slug": "inherit-default-map-from-ancestors",
+    "cached_calls": 0,
+    "usd_api_equiv": 3.6628,
+    "usd_spent": 3.6628,
+    "llm_secs": 815.3,
+    "models": {
+     "claude-opus-5-5": 8
+    },
+    "solver_usd": 0.0987,
+    "solver_calls": 3,
+    "attribution": {
+     "cand_field": 11
+    },
+    "row_source": "ui-20261203-095633/pipeline_run.json"
+   },
+   "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks": {
+    "run": "ui-20261203-095633",
+    "slug": "click-indent-echo-blocks",
+    "cached_calls": 0,
+    "usd_api_equiv": 4.4332,
+    "usd_spent": 4.4332,
+    "llm_secs": 1086.5,
+    "models": {
+     "claude-opus-5-5": 9
+    },
+    "solver_usd": 0.224,
+    "solver_calls": 3,
+    "attribution": {
+     "cand_field": 12
+    },
+    "row_source": "ui-20261203-095633/pipeline_run.json"
+   },
+   "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers": {
+    "run": "ui-20261203-095633",
+    "slug": "cli-runner-named-prompt-answers",
+    "cached_calls": 0,
+    "usd_api_equiv": 3.0139,
+    "usd_spent": 3.0139,
+    "llm_secs": 532.6,
+    "models": {
+     "claude-opus-5-5": 8
+    },
+    "solver_usd": 0.0927,
+    "solver_calls": 3,
+    "attribution": {
+     "cand_field": 11
+    },
+    "row_source": "ui-20261203-095633/pipeline_run.json"
+   },
+   "pallets__click-ui-20261203-095633-08-param-type-input-hints": {
+    "run": "ui-20261203-095633",
+    "slug": "param-type-input-hints",
+    "cached_calls": 0,
+    "usd_api_equiv": 4.7468,
+    "usd_spent": 4.7468,
+    "llm_secs": 932.0,
+    "models": {
+     "claude-opus-5-5": 9
+    },
+    "solver_usd": 0.0772,
+    "solver_calls": 3,
+    "attribution": {
+     "cand_field": 12
+    },
+    "row_source": "ui-20261203-095633/pipeline_run.json"
+   }
+  },
+  "generation_total": {
+   "calls": 204,
+   "cached_calls": 17,
+   "n_input_tokens": 37673020,
+   "n_output_tokens": 2405125,
+   "n_cache_tokens": 25401662,
+   "usd_api_equiv": 111.9417,
+   "usd_spent": 103.8588,
+   "llm_secs": 19811.4,
+   "models": {
+    "claude-opus-5-5": 204
+   }
+  },
+  "generation_not_shipped": {
+   "calls": 9,
+   "cached_calls": 0,
+   "n_input_tokens": 593424,
+   "n_output_tokens": 79561,
+   "n_cache_tokens": 296605,
+   "usd_api_equiv": 2.8796,
+   "usd_spent": 2.8796,
+   "llm_secs": 655.1,
+   "models": {
+    "claude-opus-5-5": 9
+   }
+  },
+  "attribution_methods": {
+   "cand_field": 291
+  },
+  "notes": [
+   "Rows are copied from each run's own pipeline_run.json (factory.tasks[].row_source); null when the run did not write one (for example a stopped run).",
+   "Rows cover generation calls only (kind=gen: plan, novelty, dedupe, spec, tests, gold, gates, fairness and repair stages). Solver calls (Haiku/Opus benchmark) are in factory.tasks[].solver_usd.",
+   "model_calls and tokens count real calls; cache hits (cached=true) are counted in cached_calls and only in usd_api_equiv. n_input_tokens = input + cache-read + cache-write tokens (Harbor's convention, where n_input_tokens includes cached ones); n_cache_tokens = cache-read tokens.",
+   "Attribution: every call logs its candidate id (solver calls also the task); counts per method in attribution_methods.",
+   "wall_seconds = the candidate's build time in its run (plan to package, gates included); later fairness repairs are not in it (their LLM time is in factory.tasks[].llm_secs).",
+   "attempts = gold attempts the candidate needed (generate-and-check cycles of the gold agent).",
+   "usd_api_equiv is the API price of every call's tokens (cache hits at their original price), usd_spent the part that was not a cache hit."
+  ]
+ }
+}

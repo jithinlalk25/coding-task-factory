@@ -1,0 +1,198 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..b2dcf14 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -25,6 +25,7 @@ from .decorators import make_pass_decorator as make_pass_decorator
+ from .decorators import option as option
+ from .decorators import pass_context as pass_context
+ from .decorators import pass_obj as pass_obj
++from .decorators import pass_default_map_key as pass_default_map_key
+ from .decorators import password_option as password_option
+ from .decorators import version_option as version_option
+ from .exceptions import Abort as Abort
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..fb62c7e 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -360,6 +360,7 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        inherit_default_map: bool | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -507,6 +508,15 @@ class Context:
+         #: Show option default values when formatting help text.
+         self.show_default = show_default
+ 
++        if inherit_default_map is None:
++            inherit_default_map = (
++                parent.inherit_default_map if parent is not None else False
++            )
++
++        #: When true, a key missing from this context's :attr:`default_map`
++        #: falls back to the nearest ancestor's map.
++        self.inherit_default_map = bool(inherit_default_map)
++
+         self._close_callbacks = []
+         self._depth = 0
+         self._parameter_source = {}
+@@ -796,18 +806,43 @@ class Context:
+         .. versionchanged:: 8.0
+             Added the ``call`` parameter.
+         """
+-        if not self._default_map_has(name):
++        origin = self.get_default_map_origin(name)
++        if origin is None:
+             return None
+ 
+         # Assert to make the type checker happy.
+-        assert self.default_map is not None
+-        value = self.default_map[name]
++        assert origin.default_map is not None
++        value = origin.default_map[name]
+ 
+         if call and callable(value):
+             return value()
+ 
+         return value
+ 
++    def get_default_map_origin(self, name: str) -> Context | None:
++        """Return the context whose :attr:`default_map` supplies ``name``,
++        or ``None`` if no context does.
++
++        The own map wins. Otherwise, if :attr:`inherit_default_map` is set,
++        the nearest ancestor with a non-Mapping value for ``name`` is used.
++        """
++        if name is None:
++            return None
++        if self._default_map_has(name):
++            return self
++        if not self.inherit_default_map:
++            return None
++        ctx = self.parent
++        while ctx is not None:
++            if (
++                ctx.default_map is not None
++                and ctx._default_map_has(name)
++                and not isinstance(ctx.default_map[name], cabc.Mapping)
++            ):
++                return ctx
++            ctx = ctx.parent
++        return None
++
+     def fail(self, message: str) -> t.NoReturn:
+         """Aborts the execution of the program with a specific error
+         message.
+@@ -2504,9 +2539,18 @@ class Parameter(ABC):
+         """
+         value = ctx.lookup_default(self.name, call=False)
+ 
+-        if value is None and not ctx._default_map_has(self.name):
++        if value is None and ctx.get_default_map_origin(self.name) is None:
+             value = self.default
+ 
++        origin = ctx.get_default_map_origin(self.name)
++        if (
++            isinstance(value, str)
++            and self.nargs != 1
++            and origin is not None
++            and origin is not ctx
++        ):
++            value = self.type.split_envvar_value(value)
++
+         if call and callable(value):
+             value = value()
+ 
+@@ -2546,7 +2590,11 @@ class Parameter(ABC):
+ 
+         if value is UNSET:
+             default_map_value = ctx.lookup_default(self.name)
+-            if default_map_value is not None or ctx._default_map_has(self.name):
++            if (
++                default_map_value is not None
++                or ctx._default_map_has(self.name)
++                or ctx.get_default_map_origin(self.name) is not None
++            ):
+                 value = default_map_value
+                 source = ParameterSource.DEFAULT_MAP
+ 
+@@ -3241,6 +3289,14 @@ class Option(Parameter):
+             flags, fixing negative boolean flags like
+             ``flag_value=False, default=True``.
+         """
++        origin = ctx.get_default_map_origin(self.name)
++        if origin is not None and origin is not ctx:
++            # Inherited values skip lazy default resolution. Strings are split for
++            # multi-value options, matching the own-map and envvar behaviour.
++            value = ctx.lookup_default(self.name, call=call)
++            if isinstance(value, str) and self.nargs != 1:
++                value = self.type.split_envvar_value(value)
++            return value
+         raw = super().get_default(ctx, call=False)
+         value = self._resolve_lazy_default(raw)
+         # Only invoke the value as a callable when the lazy resolver passed it through
+@@ -3470,7 +3526,10 @@ class Option(Parameter):
+                 default_string = ", ".join(str(d) for d in default_value)
+             elif isinstance(default_value, enum.Enum):
+                 default_string = default_value.name
+-            elif inspect.isfunction(default_value):
++            elif inspect.isfunction(default_value) or (
++                callable(default_value)
++                and ctx.get_default_map_origin(self.name) not in (None, ctx)
++            ):
+                 default_string = _("(dynamic)")
+             elif self.is_bool_flag and self.secondary_opts:
+                 # For boolean flags that have distinct True/False opts,
+diff --git a/src/click/decorators.py b/src/click/decorators.py
+index 0c7b6c4..6395f85 100644
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -623,3 +623,18 @@ def help_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]:
+     kwargs.setdefault("callback", show_help)
+ 
+     return option(*param_decls, **kwargs)
++
++
++def pass_default_map_key(key: str) -> t.Callable[[t.Callable[..., t.Any]], t.Callable[..., t.Any]]:
++    """Decorator that passes the value of ``key`` from the current context's
++    default map (including inherited values) as the first positional argument.
++    """
++
++    def decorator(f: t.Callable[..., t.Any]) -> t.Callable[..., t.Any]:
++        def new_func(*args: t.Any, **kwargs: t.Any) -> t.Any:
++            ctx = get_current_context()
++            return ctx.invoke(f, ctx.lookup_default(key), *args, **kwargs)
++
++        return update_wrapper(new_func, f)
++
++    return decorator
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..f2879be 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -363,6 +363,7 @@ class CliRunner:
+         echo_stdin: bool = False,
+         catch_exceptions: bool = True,
+         capture: CaptureMode = "sys",
++        context_settings: cabc.Mapping[str, t.Any] | None = None,
+     ) -> None:
+         if capture not in {"sys", "fd"}:
+             raise ValueError(
+@@ -377,6 +378,7 @@ class CliRunner:
+         self.echo_stdin = echo_stdin
+         self.catch_exceptions = catch_exceptions
+         self.capture = capture
++        self.context_settings: dict[str, t.Any] = dict(context_settings or {})
+ 
+     def get_default_prog_name(self, cli: Command) -> str:
+         """Given a command object it will return the default program name
+@@ -677,6 +679,7 @@ class CliRunner:
+             if isinstance(args, str):
+                 args = shlex.split(args)
+ 
++            extra = {**self.context_settings, **extra}
+             try:
+                 prog_name = extra.pop("prog_name")
+             except KeyError:

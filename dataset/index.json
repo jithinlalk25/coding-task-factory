@@ -1,0 +1,1324 @@
+{
+ "generated_at": "2026-12-03T09:02:52Z",
+ "repo": "pallets/click",
+ "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+ "source_runs": [
+  "ui-20261127-181242",
+  "ui-20261203-095633"
+ ],
+ "counts": {
+  "tasks": 15,
+  "certified_valid": 15,
+  "certified_hard": 5,
+  "hard_label_flipped": 0,
+  "trajectory_rollouts": 45,
+  "tasks_with_trajectory_rollouts": 15
+ },
+ "tasks": [
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-01-named-tuple-type-fields",
+   "title": "Named fields for click.Tuple: field metavars, labelled field errors and named-tuple values",
+   "summary": "click.Tuple gains an optional `names` argument, a sequence of Python identifiers with one name per item type. When names are given, the converted value is a namedtuple whose `_fields` equal the names. It still compares equal to a plain tuple. The help and usage metavar of options and arguments becomes the upper-cased names joined by spaces (for example `WIDTH HEIGHT`), with no trailing `...`, and help defaults are shown as `width=1, height=2`. When converting one field fails, the BadParameter error carries a new `field_hint`, so the message reads `Invalid value for '--size' (HEIGHT): 'x' is not a valid integer.`. The same rules hold for values from the command line, environment variables, default_map, Python defaults and Context.invoke.",
+   "cell": "types_errors_help",
+   "building_block": "param_type",
+   "run": "ui-20261127-181242",
+   "version": "tasks",
+   "certified_valid": true,
+   "certified_hard": false,
+   "f2p": 70,
+   "p2p": 2454,
+   "gold": {
+    "files": 3,
+    "hunks": 11,
+    "added": 167,
+    "removed": 7,
+    "file_names": [
+     "core.py",
+     "exceptions.py",
+     "types.py"
+    ]
+   },
+   "haiku": {
+    "k": 3,
+    "resolved_at_k": "3/3",
+    "mean_reward": 1.0,
+    "hard": false,
+    "date": "2026-11-27T13:13:08Z",
+    "flipped": false,
+    "history": [
+     "3/3 (2026-11-27)"
+    ]
+   },
+   "opus": null,
+   "mutation": {
+    "hunks_killed": "9/11",
+    "kill_rate": 0.85,
+    "status": "pass",
+    "cosmetic": 2,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "spec_words": 704,
+   "cost": {
+    "generation_usd": 3.8794,
+    "generation_usd_api_equiv": 3.8794,
+    "solver_usd": 0.1043,
+    "solver_usd_by_model": {
+     "claude-haiku-5-5": 0.1043
+    }
+   },
+   "wall_seconds": 805.6,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "trajectory_rollouts": 3,
+   "task_checksum": "678cacd276afaddae7fca352dd822772d98722481f82f0ee381be75881d8740c",
+   "repaired": false,
+   "notes": []
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+   "title": "Option(deprecated_opts=...): deprecated alias spellings that parse, warn, stay hidden and show up in error hints",
+   "summary": "click.Option and @click.option gain `deprecated_opts`, a sequence of extra option spellings (for example `['--out', '-O']`) that the parser accepts exactly like the option's own spellings and that store into the same parameter. Each distinct deprecated spelling used on the command line prints `DeprecationWarning: The option '--out' is deprecated, use '--output' instead.` to stderr once, while parsing. The replacement shown is the longest primary spelling, or the longest secondary spelling for the `/` false side of a boolean flag. Deprecated spellings never appear in help, usage, to_info_dict, shell completion names or 'Did you mean' suggestions. When the last spelling used for the parameter was a deprecated one and its value fails conversion or validation, the BadParameter hint becomes `'--out' (deprecated alias of '--output')`, so the message reads `Invalid value for '--out' (deprecated alias of '--output'): 'x' is not a valid integer.`.",
+   "cell": "parser_usage_errors",
+   "building_block": "parameter_option",
+   "run": "ui-20261127-181242",
+   "version": "repaired",
+   "certified_valid": true,
+   "certified_hard": false,
+   "f2p": 69,
+   "p2p": 2456,
+   "gold": {
+    "files": 2,
+    "hunks": 23,
+    "added": 259,
+    "removed": 10,
+    "file_names": [
+     "core.py",
+     "parser.py"
+    ]
+   },
+   "haiku": {
+    "k": 3,
+    "resolved_at_k": "2/3",
+    "mean_reward": 0.9952,
+    "hard": false,
+    "date": "2026-11-27T14:08:20Z",
+    "flipped": false,
+    "history": [
+     "2/3 (2026-11-27)"
+    ]
+   },
+   "opus": null,
+   "mutation": {
+    "hunks_killed": "20/23",
+    "kill_rate": 0.95,
+    "status": "pass",
+    "cosmetic": 3,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "spec_words": 831,
+   "cost": {
+    "generation_usd": 9.4304,
+    "generation_usd_api_equiv": 10.1193,
+    "solver_usd": 1.7608,
+    "solver_usd_by_model": {
+     "claude-haiku-5-5": 0.4751,
+     "claude-opus-5-5": 1.2857
+    }
+   },
+   "wall_seconds": 1218.7,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "pass",
+    "probe_referee": "pass",
+    "today_probe": "pass",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "trajectory_rollouts": 3,
+   "task_checksum": "e8433bcd509db175a6b9703274875950d202c689aa85f241dfae1930a24b7944",
+   "repaired": true,
+   "notes": []
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+   "title": "Command(complete_defaults=...): offer a parameter's effective fallback value as the first shell completion item",
+   "summary": "click.Command, and therefore Group and the @click.command/@click.group decorators, gains `complete_defaults: bool = False`. When it is enabled and shell completion is completing the value of one of that command's own parameters, Click puts one extra CompletionItem first in the list. Its value is the value the parameter resolved to in the completion context, which follows the normal precedence of env var, then default_map, then the parameter default. The value is rendered as a string by a new public method, `ParamType.format_value(value, param, ctx)`, which Choice, BoolParamType and File override so that the string parses back to the same value. The item's help text names where the value came from (`default`, `configured default`, or `from env var NAME`) and it carries a `source` attribute holding the ParameterSource member. Any equal value the type or a custom completion function would also suggest is removed, so the value appears only once.",
+   "cell": "value_help_completion",
+   "building_block": "completion",
+   "run": "ui-20261127-181242",
+   "version": "repaired",
+   "certified_valid": true,
+   "certified_hard": true,
+   "f2p": 67,
+   "p2p": 2446,
+   "gold": {
+    "files": 3,
+    "hunks": 10,
+    "added": 193,
+    "removed": 1,
+    "file_names": [
+     "core.py",
+     "shell_completion.py",
+     "types.py"
+    ]
+   },
+   "haiku": {
+    "k": 3,
+    "resolved_at_k": "0/3",
+    "mean_reward": 0.8309,
+    "hard": true,
+    "date": "2026-11-27T13:37:21Z",
+    "flipped": false,
+    "history": [
+     "0/3 (2026-11-27)"
+    ]
+   },
+   "opus": {
+    "solved": "1/1",
+    "date": "2026-11-27T13:40:46Z"
+   },
+   "mutation": {
+    "hunks_killed": "8/10",
+    "kill_rate": 0.8,
+    "status": "pass",
+    "cosmetic": 2,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "spec_words": 564,
+   "cost": {
+    "generation_usd": 10.0306,
+    "generation_usd_api_equiv": 12.417,
+    "solver_usd": 1.5889,
+    "solver_usd_by_model": {
+     "claude-haiku-5-5": 0.2698,
+     "claude-opus-5-5": 1.3191
+    }
+   },
+   "wall_seconds": 854.4,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "pass",
+    "probe_referee": "pass",
+    "today_probe": "pass",
+    "opus_spec_solve": "pass",
+    "difficulty": "pass"
+   },
+   "trajectory_rollouts": 3,
+   "task_checksum": "3f24f690be0439425c7aa7892f00cbfc6313d690b1260e2e1abe7aa759d7098a",
+   "repaired": true,
+   "notes": []
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+   "title": "Command(aliases=...): extra command names that dispatch, list, complete and introspect consistently",
+   "summary": "click.Command, and therefore Group, @click.command, @click.group and Group.command/Group.group, gains `aliases: Sequence[str] | None = None`, stored as the tuple `Command.aliases` (empty by default). When a Group cannot find a token among its registered command names, it looks the token up among the aliases of the commands returned by `list_commands`. An alias resolves to the command's canonical (registered) name, so `ctx.invoked_subcommand`, the sub-context `info_name`, usage lines, default_map lookup and auto envvar prefixes all use the canonical name. The exact token the user typed is recorded on the new `Context.invoked_as` attribute. Group help listings render a command row as `name (alias1, alias2)` through a new `formatting.join_command_names` function. Shell completion offers matching aliases right after their command, carrying an `alias_of` attribute.",
+   "cell": "commands_decorators_help",
+   "building_block": "command_group",
+   "run": "ui-20261127-181242",
+   "version": "tasks",
+   "certified_valid": true,
+   "certified_hard": true,
+   "f2p": 58,
+   "p2p": 2448,
+   "gold": {
+    "files": 3,
+    "hunks": 26,
+    "added": 166,
+    "removed": 24,
+    "file_names": [
+     "core.py",
+     "formatting.py",
+     "shell_completion.py"
+    ]
+   },
+   "haiku": {
+    "k": 3,
+    "resolved_at_k": "0/3",
+    "mean_reward": 0.9713,
+    "hard": true,
+    "date": "2026-11-27T13:39:13Z",
+    "flipped": false,
+    "history": [
+     "0/3 (2026-11-27)"
+    ]
+   },
+   "opus": {
+    "solved": "1/1",
+    "date": "2026-11-27T13:43:12Z"
+   },
+   "mutation": {
+    "hunks_killed": "20/26",
+    "kill_rate": 1.0,
+    "status": "pass",
+    "cosmetic": 6,
+    "survived": 0
+   },
+   "novelty": "requested",
+   "spec_words": 695,
+   "cost": {
+    "generation_usd": 8.894,
+    "generation_usd_api_equiv": 8.894,
+    "solver_usd": 0.9305,
+    "solver_usd_by_model": {
+     "claude-haiku-5-5": 0.1157,
+     "claude-opus-5-5": 0.8148
+    }
+   },
+   "wall_seconds": 1287.0,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "pass",
+    "probe_referee": "pass",
+    "today_probe": "pass",
+    "opus_spec_solve": "pass",
+    "difficulty": "pass"
+   },
+   "trajectory_rollouts": 3,
+   "task_checksum": "6bfd0e9a00e0da7ae8a7e10e436f2c8fe55fda4cebc4472e94e9b3633219f4d2",
+   "repaired": true,
+   "notes": []
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping",
+   "title": "Context(environ=...): an inherited environment mapping used for parameter envvar resolution, with a CliRunner mode that does not mutate os.environ",
+   "summary": "click.Context gains an `environ` setting: a mapping of environment variable names to string values that replaces `os.environ` for every parameter envvar lookup made in that context. It can be given through context_settings, Command.main/make_context extras or the Context constructor. Child contexts inherit the parent's mapping object unless they set their own, so subcommands, nested groups, chained commands and Context.invoke sub-contexts all read the same mapping. A new public function `click.get_current_environ()` returns the effective mapping of the active context, or `os.environ` when there is none. CliRunner gains `env_mode='os'|'context'`. In 'context' mode it builds the merged environment and passes it as `environ=` to main instead of patching `os.environ`, so parameter values, ParameterSource, prompts, deprecation warnings and error messages behave as if the variables were set in the process environment.",
+   "cell": "context_config_inheritance",
+   "building_block": "context_setting",
+   "run": "ui-20261127-181242",
+   "version": "tasks",
+   "certified_valid": true,
+   "certified_hard": false,
+   "f2p": 59,
+   "p2p": 2449,
+   "gold": {
+    "files": 4,
+    "hunks": 20,
+    "added": 115,
+    "removed": 3,
+    "file_names": [
+     "__init__.py",
+     "core.py",
+     "globals.py",
+     "testing.py"
+    ]
+   },
+   "haiku": {
+    "k": 3,
+    "resolved_at_k": "3/3",
+    "mean_reward": 1.0,
+    "hard": false,
+    "date": "2026-11-27T13:31:28Z",
+    "flipped": false,
+    "history": [
+     "3/3 (2026-11-27)"
+    ]
+   },
+   "opus": null,
+   "mutation": {
+    "hunks_killed": "13/20",
+    "kill_rate": 0.8,
+    "status": "pass",
+    "cosmetic": 7,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "spec_words": 709,
+   "cost": {
+    "generation_usd": 5.91,
+    "generation_usd_api_equiv": 5.91,
+    "solver_usd": 0.0727,
+    "solver_usd_by_model": {
+     "claude-haiku-5-5": 0.0727
+    }
+   },
+   "wall_seconds": 1164.6,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "trajectory_rollouts": 3,
+   "task_checksum": "b5b6d9c9a42277b43c49b941919f9f92165a119966efbdd5d14d0a59df3e19e7",
+   "repaired": false,
+   "notes": []
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+   "title": "Result.prompts: structured records of every prompt and confirm shown during CliRunner.invoke",
+   "summary": "CliRunner.invoke records every call to click.prompt and click.confirm made during the invocation, including the prompts Click issues itself for Option(prompt=...), and exposes them as `Result.prompts`, a list of new `click.testing.PromptRecord` objects in the order the prompts were shown. Each record has these fields: `kind`, the exact prompt `text` as it appeared in the output, the raw `answer`, the returned `value`, the `default` offered, `default_used`, `attempts`, the list of error messages echoed between attempts, `param`, `command_path`, `err` and `aborted`. termui produces the records, core tags prompts that come from Option prompting with the parameter name, and testing collects them per invocation. The rendered fields (`text`, `errors`) must match what was actually written to the captured output, including ANSI stripping and hidden-input masking. Records must also follow Click's real prompting order and precedence across groups, subcommands and chain mode.",
+   "cell": "runner_prompts",
+   "building_block": "runner_result",
+   "run": "ui-20261127-181242",
+   "version": "repaired",
+   "certified_valid": true,
+   "certified_hard": true,
+   "f2p": 58,
+   "p2p": 2446,
+   "gold": {
+    "files": 3,
+    "hunks": 19,
+    "added": 315,
+    "removed": 59,
+    "file_names": [
+     "core.py",
+     "termui.py",
+     "testing.py"
+    ]
+   },
+   "haiku": {
+    "k": 3,
+    "resolved_at_k": "1/3",
+    "mean_reward": 0.9368,
+    "hard": true,
+    "date": "2026-11-27T14:31:31Z",
+    "flipped": false,
+    "history": [
+     "1/3 (2026-11-27)"
+    ]
+   },
+   "opus": {
+    "solved": "1/1",
+    "date": "2026-11-27T14:35:33Z"
+   },
+   "mutation": {
+    "hunks_killed": "16/19",
+    "kill_rate": 0.75,
+    "status": "pass",
+    "cosmetic": 3,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "spec_words": 729,
+   "cost": {
+    "generation_usd": 11.7175,
+    "generation_usd_api_equiv": 13.0811,
+    "solver_usd": 1.9933,
+    "solver_usd_by_model": {
+     "claude-haiku-5-5": 0.4001,
+     "claude-opus-5-5": 1.5932
+    }
+   },
+   "wall_seconds": 1254.8,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "pass",
+    "probe_referee": "pass",
+    "today_probe": "pass",
+    "opus_spec_solve": "pass",
+    "difficulty": "pass"
+   },
+   "trajectory_rollouts": 3,
+   "task_checksum": "23dc101f64a9e5732de722a2f58e2771c4a4b55c8d4c2a77b706b2a948651d20",
+   "repaired": true,
+   "notes": []
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows",
+   "title": "Choice(help=...): per-value descriptions rendered as aligned detail rows in help pages, error messages, missing-value messages and completion",
+   "summary": "click.Choice gains an optional `help` mapping from original choices to description strings, exposed through a new generic hook `ParamType.get_value_help(param, ctx) -> list[tuple[str, str]]` that returns `(label, description)` rows. The label is the normalized choice as accepted on the command line, so token_normalize_func, case_sensitive=False and Enum names apply. On help pages every parameter whose type returns rows gets them printed as aligned detail rows under its help text. This works through a new `details` argument of `HelpFormatter.write_dl` and a new public `formatting.format_details()` function that both help pages and errors use. When a type's `fail()` raises, the BadParameter carries the same rows in a new `details` attribute, and `format_message` appends them below the message. Choice's missing-value message lists them in place of the plain choice list, and Choice completion items carry the descriptions as their help. A Choice without `help` behaves exactly as in 8.5.1 on every surface.",
+   "cell": "types_errors_help",
+   "building_block": "help_rendering",
+   "run": "ui-20261127-181242",
+   "version": "tasks",
+   "certified_valid": true,
+   "certified_hard": false,
+   "f2p": 54,
+   "p2p": 2451,
+   "gold": {
+    "files": 4,
+    "hunks": 16,
+    "added": 235,
+    "removed": 33,
+    "file_names": [
+     "core.py",
+     "exceptions.py",
+     "formatting.py",
+     "types.py"
+    ]
+   },
+   "haiku": {
+    "k": 3,
+    "resolved_at_k": "3/3",
+    "mean_reward": 1.0,
+    "hard": false,
+    "date": "2026-11-27T14:01:15Z",
+    "flipped": false,
+    "history": [
+     "3/3 (2026-11-27)"
+    ]
+   },
+   "opus": null,
+   "mutation": {
+    "hunks_killed": "12/16",
+    "kill_rate": 0.9,
+    "status": "pass",
+    "cosmetic": 4,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "spec_words": 766,
+   "cost": {
+    "generation_usd": 4.5206,
+    "generation_usd_api_equiv": 4.5206,
+    "solver_usd": 0.0927,
+    "solver_usd_by_model": {
+     "claude-haiku-5-5": 0.0927
+    }
+   },
+   "wall_seconds": 997.5,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "trajectory_rollouts": 3,
+   "task_checksum": "516fe6203b6af06bf9c8c0df18a2828c7ebc66d6c05ec7a5b02b740d741d928e",
+   "repaired": false,
+   "notes": []
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+   "title": "click.prompt(menu=True) and Option(prompt_menu=True): numbered selection menus for Choice prompts",
+   "summary": "click.prompt gains a `menu` keyword and Option gains a matching `prompt_menu` flag. When enabled for a Choice type, the prompt first writes a numbered menu, one line per choice, before the prompt line. The menu labels are the normalized choices, exactly as they are accepted on the command line. At the prompt the user may type either a choice name or its 1-based number, and the parameter receives the original choice object. The menu is rendered by a new public `HelpFormatter.write_menu`, at the width of the current context's formatter. Number resolution and its error live in a new public `Choice.resolve_menu_input`, and numbers stay invalid on every non-interactive source (command line, envvar, default_map).",
+   "cell": "types_errors_help",
+   "building_block": "terminal_io",
+   "run": "ui-20261203-095633",
+   "version": "repaired",
+   "certified_valid": true,
+   "certified_hard": true,
+   "f2p": 69,
+   "p2p": 2448,
+   "gold": {
+    "files": 4,
+    "hunks": 17,
+    "added": 207,
+    "removed": 5,
+    "file_names": [
+     "core.py",
+     "formatting.py",
+     "termui.py",
+     "types.py"
+    ]
+   },
+   "haiku": {
+    "k": 3,
+    "resolved_at_k": "1/3",
+    "mean_reward": 0.9903,
+    "hard": true,
+    "date": "2026-12-03T05:28:42Z",
+    "flipped": false,
+    "history": [
+     "1/3 (2026-12-03)"
+    ]
+   },
+   "opus": {
+    "solved": "1/1",
+    "date": "2026-12-03T05:32:17Z"
+   },
+   "mutation": {
+    "hunks_killed": "11/17",
+    "kill_rate": 0.9,
+    "status": "pass",
+    "cosmetic": 6,
+    "survived": 0
+   },
+   "novelty": "requested",
+   "spec_words": 824,
+   "cost": {
+    "generation_usd": 10.3576,
+    "generation_usd_api_equiv": 12.389,
+    "solver_usd": 1.5917,
+    "solver_usd_by_model": {
+     "claude-haiku-5-5": 0.4502,
+     "claude-opus-5-5": 1.1415
+    }
+   },
+   "wall_seconds": 1367.5,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "pass",
+    "probe_referee": "pass",
+    "today_probe": "pass",
+    "opus_spec_solve": "pass",
+    "difficulty": "pass"
+   },
+   "trajectory_rollouts": 3,
+   "task_checksum": "46504003846a63e39ada78655acc633989b31a20f07c8c8cda87ac250ac4f5d5",
+   "repaired": true,
+   "notes": []
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values",
+   "title": "Option(require_equals=True): option values must be attached to the option token",
+   "summary": "click.Option and @click.option gain `require_equals=False`. When it is True, the option only takes a value from the same token: `--color=auto` for long spellings, and `-cauto` or `-c=auto` for short spellings, where a single leading '=' after a short option character is stripped. A following separate token is never consumed as the value. If the option's value may be omitted (it has a `flag_value` or a `prompt` with `prompt_required=False`), a bare `--color` uses the flag value or prompts, and the next token stays a positional argument or subcommand. Otherwise a bare spelling raises the new `click.AttachedValueRequired` usage error. Help pages render the spec as `--color=WHEN`, or `--color[=WHEN]` when the value may be omitted, and shell completion stops offering values for a detached token while `--color=<TAB>` keeps working.",
+   "cell": "parser_usage_errors",
+   "building_block": "parameter_option",
+   "run": "ui-20261203-095633",
+   "version": "tasks",
+   "certified_valid": true,
+   "certified_hard": false,
+   "f2p": 91,
+   "p2p": 2447,
+   "gold": {
+    "files": 5,
+    "hunks": 17,
+    "added": 145,
+    "removed": 3,
+    "file_names": [
+     "__init__.py",
+     "core.py",
+     "exceptions.py",
+     "parser.py",
+     "shell_completion.py"
+    ]
+   },
+   "haiku": {
+    "k": 3,
+    "resolved_at_k": "2/3",
+    "mean_reward": 0.9744,
+    "hard": false,
+    "date": "2026-12-03T05:00:44Z",
+    "flipped": false,
+    "history": [
+     "2/3 (2026-12-03)"
+    ]
+   },
+   "opus": null,
+   "mutation": {
+    "hunks_killed": "13/17",
+    "kill_rate": 0.85,
+    "status": "pass",
+    "cosmetic": 4,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "spec_words": 775,
+   "cost": {
+    "generation_usd": 3.9953,
+    "generation_usd_api_equiv": 3.9953,
+    "solver_usd": 0.0901,
+    "solver_usd_by_model": {
+     "claude-haiku-5-5": 0.0901
+    }
+   },
+   "wall_seconds": 853.7,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "trajectory_rollouts": 3,
+   "task_checksum": "4d43e9c6327ec22c0feb03bcc0343f0f44bf3829b70f1f8069d06a6d2d763957",
+   "repaired": false,
+   "notes": []
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-03-path-suffix-restrictions",
+   "title": "Path(suffixes=...): file-suffix restrictions that validate, document and complete consistently",
+   "summary": "click.Path gains `suffixes=None`, a sequence of allowed file-name endings such as (\".json\", \".yml\"). Entries without a leading dot get one prepended, and the normalized tuple is stored on `Path.suffixes`, which is empty when no restriction is set. When the tuple is non-empty, the final path component of a file value must end with one of the suffixes, compared case-sensitively. Otherwise conversion fails with a verbatim BadParameter message, raised before the existence and permission checks. Existing directories and an allowed '-' are exempt. The same restriction shows in help, as a `suffixes: ...` item in the option's bracketed extra and in the argument's help row. It also shows in shell completion, as a `suffixes` attribute on the CompletionItem with the `file` type that each shell's format_completion serializes in a fixed, backward-compatible extra field.",
+   "cell": "value_help_completion",
+   "building_block": "param_type",
+   "run": "ui-20261203-095633",
+   "version": "tasks",
+   "certified_valid": true,
+   "certified_hard": false,
+   "f2p": 67,
+   "p2p": 2450,
+   "gold": {
+    "files": 3,
+    "hunks": 16,
+    "added": 173,
+    "removed": 4,
+    "file_names": [
+     "core.py",
+     "shell_completion.py",
+     "types.py"
+    ]
+   },
+   "haiku": {
+    "k": 3,
+    "resolved_at_k": "3/3",
+    "mean_reward": 1.0,
+    "hard": false,
+    "date": "2026-12-03T05:08:47Z",
+    "flipped": false,
+    "history": [
+     "3/3 (2026-12-03)"
+    ]
+   },
+   "opus": null,
+   "mutation": {
+    "hunks_killed": "14/16",
+    "kill_rate": 0.95,
+    "status": "pass",
+    "cosmetic": 2,
+    "survived": 0
+   },
+   "novelty": "requested",
+   "spec_words": 765,
+   "cost": {
+    "generation_usd": 4.0515,
+    "generation_usd_api_equiv": 4.0515,
+    "solver_usd": 0.0855,
+    "solver_usd_by_model": {
+     "claude-haiku-5-5": 0.0855
+    }
+   },
+   "wall_seconds": 800.2,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "trajectory_rollouts": 3,
+   "task_checksum": "d82573c130e56eeeaecf4d0ecbfa7b1ec7d81fed145ff0e6ba16d62256c9a097",
+   "repaired": false,
+   "notes": []
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-04-group-default-command-dispatch",
+   "title": "Group(default_command=...): a fallback subcommand that dispatches, lists, shows in usage and completes consistently",
+   "summary": "click.Group, and therefore @click.group, gains `default_command: str | None = None`, stored as `Group.default_command`. `Group.add_command`, `Group.command` and `Group.group` gain `default=False`, which registers the command and sets `default_command` to its registered name. When the group's command position is empty, or (for non-chain groups) its first remaining token is not a resolvable command name, the default command is invoked under its registered name. In that case all remaining tokens go to the default command, and option tokens the group does not define are passed through instead of failing at the group level. Help shows the default in the Commands listing with a ` (default)` label and adds a second usage line `   or: <path> <default usage pieces>`, written by a new public `HelpFormatter.write_usage_alternative`. That line appears in the group's help page and in the group's usage errors. Shell completion labels the default's item the same way. At the group's command position, completion merges the default command's own completions after the group's, dropping items with duplicate values.",
+   "cell": "commands_decorators_help",
+   "building_block": "command_group",
+   "run": "ui-20261203-095633",
+   "version": "repaired",
+   "certified_valid": true,
+   "certified_hard": true,
+   "f2p": 62,
+   "p2p": 2448,
+   "gold": {
+    "files": 2,
+    "hunks": 23,
+    "added": 298,
+    "removed": 24,
+    "file_names": [
+     "core.py",
+     "formatting.py"
+    ]
+   },
+   "haiku": {
+    "k": 3,
+    "resolved_at_k": "0/3",
+    "mean_reward": 0.9516,
+    "hard": true,
+    "date": "2026-12-03T06:17:21Z",
+    "flipped": false,
+    "history": [
+     "0/3 (2026-12-03)"
+    ]
+   },
+   "opus": {
+    "solved": "1/1",
+    "date": "2026-12-03T06:21:39Z"
+   },
+   "mutation": {
+    "hunks_killed": "18/23",
+    "kill_rate": 0.7,
+    "status": "warn",
+    "cosmetic": 4,
+    "survived": 1
+   },
+   "novelty": "requested",
+   "spec_words": 678,
+   "cost": {
+    "generation_usd": 12.3356,
+    "generation_usd_api_equiv": 13.9483,
+    "solver_usd": 2.1657,
+    "solver_usd_by_model": {
+     "claude-haiku-5-5": 0.6318,
+     "claude-opus-5-5": 1.5338
+    }
+   },
+   "wall_seconds": 2075.4,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "warn",
+    "audit": "pass",
+    "probe_referee": "pass",
+    "today_probe": "pass",
+    "opus_spec_solve": "pass",
+    "difficulty": "pass"
+   },
+   "trajectory_rollouts": 3,
+   "task_checksum": "8c857d0208dd8d15598346c18d0a7f6394b559b6a97ee534408d7526507e00d2",
+   "repaired": true,
+   "notes": []
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors",
+   "title": "Context(inherit_default_map=...): fall back to ancestor default_map entries for parameter defaults",
+   "summary": "click.Context gains an `inherit_default_map: bool | None = None` setting, accepted through context_settings, Command.main/make_context extras and the Context constructor, and stored as the bool attribute `Context.inherit_default_map`. None means the context copies its parent's value, and a root context with None gets False. When the setting is True, `Context.lookup_default(name)` first checks the context's own default_map, exactly as today. If the name is not found there, it walks the ancestor contexts nearest-first and uses the first ancestor default_map entry for `name` whose value is neither UNSET nor a Mapping; Mapping values are subcommand sections and are skipped. A new public `Context.get_default_map_origin(name)` returns the context whose default_map supplies the value: self, an ancestor, or None. A new `click.pass_default_map_key(key)` decorator passes the resolved value to a callback. `CliRunner(context_settings=...)` applies context settings to every invoke, and per-invoke keyword extras override them key by key.",
+   "cell": "context_config_inheritance",
+   "building_block": "context_setting",
+   "run": "ui-20261203-095633",
+   "version": "tasks",
+   "certified_valid": true,
+   "certified_hard": false,
+   "f2p": 62,
+   "p2p": 2448,
+   "gold": {
+    "files": 4,
+    "hunks": 16,
+    "added": 142,
+    "removed": 6,
+    "file_names": [
+     "__init__.py",
+     "core.py",
+     "decorators.py",
+     "testing.py"
+    ]
+   },
+   "haiku": {
+    "k": 3,
+    "resolved_at_k": "3/3",
+    "mean_reward": 1.0,
+    "hard": false,
+    "date": "2026-12-03T05:20:21Z",
+    "flipped": false,
+    "history": [
+     "3/3 (2026-12-03)"
+    ]
+   },
+   "opus": null,
+   "mutation": {
+    "hunks_killed": "11/16",
+    "kill_rate": 0.85,
+    "status": "pass",
+    "cosmetic": 5,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "spec_words": 743,
+   "cost": {
+    "generation_usd": 3.6628,
+    "generation_usd_api_equiv": 3.6628,
+    "solver_usd": 0.0987,
+    "solver_usd_by_model": {
+     "claude-haiku-5-5": 0.0987
+    }
+   },
+   "wall_seconds": 863.3,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "trajectory_rollouts": 3,
+   "task_checksum": "631bf0e04176014a949df1163ec3e261f5a14faaabd0999bbdf076e7f47ebc60",
+   "repaired": false,
+   "notes": []
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks",
+   "title": "click.indent(): block-scoped output indentation for echo, prompts and help",
+   "summary": "Adds a public context manager `click.indent(amount=2)`, defined in utils.py and exported from `click`. While it is active, every line that click.echo and click.secho start is prefixed with the cumulative indent as spaces. Nested blocks add up, the `with` statement yields the new total, and leaving a block restores the previous total, also when the block exits through an exception. Click tracks per stream whether output currently sits at a line start, for all echo output whether or not an indent is active, so `nl=False` continuations are never prefixed and empty lines get no trailing whitespace. Prompts and confirms prefix their prompt text in the same way. Help and usage text rendered by an auto-width HelpFormatter is wrapped at its normal width minus the active indent, so the indented help still fits the same total width. CliRunner.invoke always starts at indent 0 with fresh line-start state and restores the caller's indent afterwards. The block also works as a resource via Context.with_resource, so a group callback can indent all output of its subcommands.",
+   "cell": "output_styling_streams",
+   "building_block": "terminal_io",
+   "run": "ui-20261203-095633",
+   "version": "tasks",
+   "certified_valid": true,
+   "certified_hard": false,
+   "f2p": 47,
+   "p2p": 2455,
+   "gold": {
+    "files": 6,
+    "hunks": 18,
+    "added": 243,
+    "removed": 11,
+    "file_names": [
+     "__init__.py",
+     "_termui_impl.py",
+     "formatting.py",
+     "termui.py",
+     "testing.py",
+     "utils.py"
+    ]
+   },
+   "haiku": {
+    "k": 3,
+    "resolved_at_k": "3/3",
+    "mean_reward": 1.0,
+    "hard": false,
+    "date": "2026-12-03T05:41:23Z",
+    "flipped": false,
+    "history": [
+     "3/3 (2026-12-03)"
+    ]
+   },
+   "opus": null,
+   "mutation": {
+    "hunks_killed": "16/18",
+    "kill_rate": 0.85,
+    "status": "pass",
+    "cosmetic": 2,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "spec_words": 717,
+   "cost": {
+    "generation_usd": 4.4332,
+    "generation_usd_api_equiv": 4.4332,
+    "solver_usd": 0.224,
+    "solver_usd_by_model": {
+     "claude-haiku-5-5": 0.224
+    }
+   },
+   "wall_seconds": 1378.1,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "trajectory_rollouts": 3,
+   "task_checksum": "0f39da3b70ed80549a36431067bbd24d4c0e4dbf770925c19fd02240c871f0a6",
+   "repaired": false,
+   "notes": []
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers",
+   "title": "CliRunner.invoke(answers=...): answer prompts by name instead of by stdin line order",
+   "summary": "CliRunner.invoke gains a keyword-only `answers` mapping from a prompt name to one answer string or a sequence of answer strings. click.prompt and click.confirm gain a keyword-only `name=None` argument, and Option prompting passes the option's parameter name (`Option.name`) as that name for both value prompts and boolean-flag confirms. While an invocation runs, a prompt whose name has unconsumed answers takes the next answer from that list instead of reading stdin. The transcript in Result.output is exactly the one the same text would produce as a stdin line: the visible answer is echoed and a hidden answer is not. Answers run through the normal conversion, validation, default and confirmation logic, so an invalid answer prints the usual error and the next answer or stdin line is used. Answers that were never consumed are reported on a new `Result.unused_answers` dict, so tests can assert that every scripted prompt actually appeared.",
+   "cell": "runner_prompts",
+   "building_block": "runner_result",
+   "run": "ui-20261203-095633",
+   "version": "tasks",
+   "certified_valid": true,
+   "certified_hard": false,
+   "f2p": 57,
+   "p2p": 2448,
+   "gold": {
+    "files": 3,
+    "hunks": 24,
+    "added": 157,
+    "removed": 4,
+    "file_names": [
+     "core.py",
+     "termui.py",
+     "testing.py"
+    ]
+   },
+   "haiku": {
+    "k": 3,
+    "resolved_at_k": "3/3",
+    "mean_reward": 1.0,
+    "hard": false,
+    "date": "2026-12-03T05:43:35Z",
+    "flipped": false,
+    "history": [
+     "3/3 (2026-12-03)"
+    ]
+   },
+   "opus": null,
+   "mutation": {
+    "hunks_killed": "16/24",
+    "kill_rate": 0.895,
+    "status": "pass",
+    "cosmetic": 8,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "spec_words": 724,
+   "cost": {
+    "generation_usd": 3.0139,
+    "generation_usd_api_equiv": 3.0139,
+    "solver_usd": 0.0927,
+    "solver_usd_by_model": {
+     "claude-haiku-5-5": 0.0927
+    }
+   },
+   "wall_seconds": 817.8,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "trajectory_rollouts": 3,
+   "task_checksum": "3645117ce22ec9e373d58594f905e927921e38c755584de4f0c0d4ba3b3701ba",
+   "repaired": false,
+   "notes": []
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-08-param-type-input-hints",
+   "title": "ParamType.get_input_hint(): one expected-input hint shown consistently in help rows, error messages, missing-value errors and prompt retries",
+   "summary": "ParamType gains a public hook `get_input_hint(param, ctx) -> str | None`. The base implementation returns None, and so does every built-in type, so no existing output changes until a type overrides the hook. When a parameter's type returns a non-empty hint, help shows it as a bracketed `expected: HINT` item for options and in the help rows of arguments. BadParameter and MissingParameter error messages end with an extra line `Expected: HINT`, and so does the error line printed when an interactive prompt rejects an answer. BadParameter and MissingParameter gain an `input_hint` constructor argument and attribute, plus a read-only `effective_input_hint` property. ParamType.fail fills the hint from the failing type, and any BadParameter attached to a parameter falls back to the hint of that parameter's type, so the same text shows on every surface whatever the input source or the place that raised the error.",
+   "cell": "types_errors_help",
+   "building_block": "help_rendering",
+   "run": "ui-20261203-095633",
+   "version": "tasks",
+   "certified_valid": true,
+   "certified_hard": false,
+   "f2p": 58,
+   "p2p": 2461,
+   "gold": {
+    "files": 4,
+    "hunks": 15,
+    "added": 117,
+    "removed": 8,
+    "file_names": [
+     "core.py",
+     "exceptions.py",
+     "termui.py",
+     "types.py"
+    ]
+   },
+   "haiku": {
+    "k": 3,
+    "resolved_at_k": "3/3",
+    "mean_reward": 1.0,
+    "hard": false,
+    "date": "2026-12-03T05:48:52Z",
+    "flipped": false,
+    "history": [
+     "3/3 (2026-12-03)"
+    ]
+   },
+   "opus": null,
+   "mutation": {
+    "hunks_killed": "11/15",
+    "kill_rate": 0.9,
+    "status": "pass",
+    "cosmetic": 4,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "spec_words": 749,
+   "cost": {
+    "generation_usd": 4.7468,
+    "generation_usd_api_equiv": 4.7468,
+    "solver_usd": 0.0772,
+    "solver_usd_by_model": {
+     "claude-haiku-5-5": 0.0772
+    }
+   },
+   "wall_seconds": 978.4,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "trajectory_rollouts": 3,
+   "task_checksum": "31f6ae1b4366321192734421f6b82e59f5086d2f96e7e4bafeca913cdf34af67",
+   "repaired": false,
+   "notes": []
+  }
+ ],
+ "funnel": {
+  "stages": [
+   "candidates",
+   "rejected",
+   "valid",
+   "certified_valid",
+   "hard",
+   "certified_hard"
+  ],
+  "definitions": {
+   "candidates": "ideas that passed planning (plan, novelty and dedupe gates) and were built",
+   "rejected": "candidates a gate rejected (by gate)",
+   "valid": "packaged and Harbor-valid (oracle 1.0 x3, nop 0.0)",
+   "certified_valid": "valid and no failed fairness/validity check (audit, probe referee, today probe, novelty, traceability, mutation)",
+   "hard": "latest Haiku 5.5 terminus-2 k=3 check fails >= 2 of 3 (difficulty rule)",
+   "certified_hard": "certified valid + hard + Opus solved it from the spec + no check missing",
+   "replanned": "plans re-made after a novelty or dedupe ban (not counted as candidates)"
+  },
+  "total": {
+   "candidates": 16,
+   "rejected": {
+    "total": 1,
+    "by_gate": {
+     "mutation": 1
+    }
+   },
+   "valid": 15,
+   "certified_valid": 15,
+   "hard": 5,
+   "certified_hard": 5,
+   "replanned": 0
+  },
+  "per_run": {
+   "ui-20261127-181242": {
+    "candidates": 8,
+    "rejected": {
+     "total": 1,
+     "by_gate": {
+      "mutation": 1
+     }
+    },
+    "valid": 7,
+    "certified_valid": 7,
+    "hard": 3,
+    "certified_hard": 3,
+    "replanned": 0
+   },
+   "ui-20261203-095633": {
+    "candidates": 8,
+    "rejected": {
+     "total": 0,
+     "by_gate": {}
+    },
+    "valid": 8,
+    "certified_valid": 8,
+    "hard": 2,
+    "certified_hard": 2,
+    "replanned": 0
+   }
+  },
+  "dataset": {
+   "packaged": 15,
+   "shipped": 15,
+   "shipped_certified_hard": 5
+  }
+ },
+ "qa": {
+  "candidates": 16,
+  "valid": 15,
+  "gold_first_try": {
+   "tasks": 10,
+   "of_valid": 15,
+   "note": "the gold agent's first attempt passed the hidden tests; the rest needed a fix round"
+  },
+  "failure_cases": {
+   "total": 1,
+   "by_cause": {
+    "mutation": 1
+   }
+  },
+  "shipped": 15,
+  "certified_valid": 15,
+  "certified_hard": 5,
+  "fairness_repairs": 6,
+  "tasks_with_an_independent_full_solve": 15,
+  "haiku_on_shipped": {
+   "solved": 30,
+   "attempts": 45,
+   "rate": 0.667,
+   "ci95": [
+    0.521,
+    0.786
+   ],
+   "note": "pooled over every Haiku terminus-2 trial on the shipped spec and tests; Wilson 95% interval"
+  },
+  "cheat_probe": {
+   "tasks": 15,
+   "cheats_tested": 9,
+   "cheats_blocked": 9,
+   "controls": {
+    "control_gold": 1.0,
+    "control_nop": 0.0
+   }
+  }
+ },
+ "rejected_candidates": [
+  {
+   "run": "ui-20261127-181242",
+   "cand": "c06",
+   "slug": "echo-wrap-to-help-width",
+   "status": "rejected",
+   "cell": "output_styling_streams",
+   "title": "click.echo(wrap=...): paragraph-aware wrapping at the help-page width, with a configurable CliRunner terminal width",
+   "building_block": "terminal_io",
+   "gate": "mutation",
+   "reason": "mutation: 1 changed block(s) of the reference solution can be reverted without any test failing (src/click/formatting.py#1); mutant kill rate 0.95",
+   "reached": {
+    "f2p": 94,
+    "p2p": 2452,
+    "attempts": 1,
+    "gold_stats": {
+     "files": 4,
+     "hunks": 14,
+     "added": 119,
+     "removed": 11
+    },
+    "spread": {
+     "files": 4,
+     "hunks": 14,
+     "added": 119,
+     "removed": 11,
+     "file_names": [
+      "formatting.py",
+      "termui.py",
+      "testing.py",
+      "utils.py"
+     ],
+     "rewrite": 0.092,
+     "ok": false,
+     "reason": "files=4 (need 3), rewrite=0.092 (need 0.3)"
+    },
+    "trace": [
+     {
+      "lean_words": 590,
+      "untraceable": 0,
+      "in_full": 0
+     }
+    ],
+    "mutation": {
+     "ok": false,
+     "hunks_survived": 1,
+     "kill_rate": 0.95,
+     "error": null
+    }
+   },
+   "generation_usd": 2.8796,
+   "generation_usd_api_equiv": 2.8796,
+   "model_calls": 9,
+   "evidence": "evidence/_rejected/ui-20261127-181242/echo-wrap-to-help-width",
+   "files": [
+    "gold.diff",
+    "gold_attempts.json",
+    "idea.json",
+    "instruction.md",
+    "instruction_lean.md",
+    "mutation.json",
+    "mutation_repair.json",
+    "record.json",
+    "test_echo_wrap_to_help_width.py",
+    "trace.json"
+   ]
+  }
+ ],
+ "not_shipped": [],
+ "grader": {
+  "source": "task_factory.grader.upgrade",
+  "grade_py_sha256": "f52b8b5c206e563140a39c0965cfe0edf733eeff17ab4a6f55075cd8c8021873"
+ },
+ "trajectory": {
+  "rollouts": 45,
+  "tasks": 15,
+  "by_task": {
+   "pallets__click-ui-20261127-181242-01-named-tuple-type-fields": {
+    "claude-haiku-5-5": 3
+   },
+   "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases": {
+    "claude-haiku-5-5": 3
+   },
+   "pallets__click-ui-20261127-181242-03-complete-effective-default-values": {
+    "claude-haiku-5-5": 3
+   },
+   "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch": {
+    "claude-haiku-5-5": 3
+   },
+   "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping": {
+    "claude-haiku-5-5": 3
+   },
+   "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records": {
+    "claude-haiku-5-5": 3
+   },
+   "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows": {
+    "claude-haiku-5-5": 3
+   },
+   "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts": {
+    "claude-haiku-5-5": 3
+   },
+   "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values": {
+    "claude-haiku-5-5": 3
+   },
+   "pallets__click-ui-20261203-095633-03-path-suffix-restrictions": {
+    "claude-haiku-5-5": 3
+   },
+   "pallets__click-ui-20261203-095633-04-group-default-command-dispatch": {
+    "claude-haiku-5-5": 3
+   },
+   "pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors": {
+    "claude-haiku-5-5": 3
+   },
+   "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks": {
+    "claude-haiku-5-5": 3
+   },
+   "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers": {
+    "claude-haiku-5-5": 3
+   },
+   "pallets__click-ui-20261203-095633-08-param-type-input-hints": {
+    "claude-haiku-5-5": 3
+   }
+  }
+ },
+ "dataset_evidence": [
+  "cheat_probe.json",
+  "dedupe_report.json",
+  "gzipped_files.json",
+  "qa_ledger.json",
+  "secret_scan.json"
+ ],
+ "run_logs": [
+  "ui-20261127-181242",
+  "ui-20261203-095633"
+ ],
+ "notes": []
+}

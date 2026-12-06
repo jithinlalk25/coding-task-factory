@@ -1,0 +1,39 @@
+{
+ "task": "pallets__click-ui-20261127-181242-06-echo-wrap-to-help-width",
+ "f2p": 94,
+ "hunks": {
+  "total": 14,
+  "killed": 9,
+  "cosmetic": 4,
+  "survived": [
+   {
+    "file": "src/click/formatting.py",
+    "idx": 1,
+    "preview": "if max_width is None:",
+    "status": "survived",
+    "f2p_failing": 0
+   }
+  ],
+  "apply_error": []
+ },
+ "mutants": {
+  "candidates": 31,
+  "run": 20,
+  "killed": 19,
+  "kill_rate": 0.95,
+  "survivors": [
+   {
+    "file": "src/click/utils.py",
+    "line": 249,
+    "op": "constant",
+    "orig": "1",
+    "repl": "2",
+    "status": "survived",
+    "f2p_failing": 0
+   }
+  ],
+  "seed": 1
+ },
+ "secs": 26.9,
+ "ok": false
+}

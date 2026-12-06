@@ -1,0 +1,107 @@
+{
+ "cand": "c02",
+ "cell": "parser_usage_errors",
+ "slug": "option-require-equals-attached-values",
+ "title": "Option(require_equals=True): option values must be attached to the option token",
+ "status": "valid",
+ "plan_secs": 134.5,
+ "guard_precheck": {
+  "rounds": [
+   {
+    "guards": 13,
+    "failing_on_base": []
+   }
+  ]
+ },
+ "f2p": 91,
+ "p2p": 2447,
+ "attempts": 1,
+ "first_pass": true,
+ "gold_stats": {
+  "files": 5,
+  "hunks": 17,
+  "added": 145,
+  "removed": 3
+ },
+ "spread": {
+  "files": 4,
+  "hunks": 17,
+  "added": 145,
+  "removed": 3,
+  "file_names": [
+   "core.py",
+   "exceptions.py",
+   "parser.py",
+   "shell_completion.py"
+  ],
+  "rewrite": 0.021,
+  "ok": false,
+  "reason": "files=4 (need 3), rewrite=0.021 (need 0.3)"
+ },
+ "trace": [
+  {
+   "lean_words": 775,
+   "untraceable": 0,
+   "in_full": 0
+  }
+ ],
+ "guards": 13,
+ "mutation": {
+  "ok": true,
+  "hunks_survived": 0,
+  "kill_rate": 0.85,
+  "error": null
+ },
+ "task": "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values",
+ "gen_secs": 719.2,
+ "wall_seconds": 853.7,
+ "secs": 719.2,
+ "difficulty": {
+  "task": "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values",
+  "tag": "d1",
+  "dir": "tasks",
+  "model": "haiku",
+  "section": "tasks:haiku:terminus-2",
+  "harbor_rc": {
+   "oracle": 0,
+   "nop": 0,
+   "solver": 0
+  },
+  "lint_rc": 0,
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "harbor_valid": true,
+  "solver_job": "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values-t2-haiku-d1",
+  "solver": {
+   "agent": "terminus-2",
+   "effort": "API default",
+   "max_turns": 150,
+   "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+   "infra_retries": 2,
+   "harbor": "0.25.0",
+   "litellm": "1.111.0",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent_version": "2.0.0"
+  },
+  "k": 3,
+  "resolved_at_k": "2/3",
+  "resolve_rate": 0.667,
+  "mean_reward": 0.9744,
+  "graded": 3,
+  "fails": 1,
+  "timeouts": 0,
+  "infra_failures": 0,
+  "hard": false,
+  "tags": [
+   "f2p_partial:84/91",
+   "solved",
+   "solved"
+  ]
+ }
+}

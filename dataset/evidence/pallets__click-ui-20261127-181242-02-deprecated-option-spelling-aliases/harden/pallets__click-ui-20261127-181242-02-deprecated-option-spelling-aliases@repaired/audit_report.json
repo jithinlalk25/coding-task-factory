@@ -1,0 +1,272 @@
+{
+ "task": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+ "version": "repaired",
+ "audit": [
+  {
+   "test": "test_parser_error_aborts_before_warning",
+   "verdict": "fix",
+   "reason": "The parser raises BadOptionUsage without a ctx, so Click 8.5.1 prints only the 'Error:' line with no usage or 'Try' header (the guard test relies on the same behaviour); the spec only requires that the typed alias is named and that no warning is printed, so the test now checks just those two things."
+  },
+  {
+   "test": "test_parser_error_does_not_take_value_names_alias",
+   "verdict": "fix",
+   "reason": "Same issue: the parser's BadOptionUsage carries no ctx, so no usage header is printed; the test now checks only that the message names '--colour' and that no warning appears."
+  },
+  {
+   "test": "test_example_bool_flag_false_side",
+   "verdict": "keep",
+   "reason": "The spec states that the right side of a split boolean entry means False, that it warns, and that the replacement is the longest secondary opt '--no-color'."
+  },
+  {
+   "test": "test_bool_split_strips_whitespace",
+   "verdict": "keep",
+   "reason": "The spec explicitly says to split at the first separator and strip whitespace, with each side warning against its own replacement."
+  },
+  {
+   "test": "test_bool_entry_with_empty_right_side",
+   "verdict": "keep",
+   "reason": "The spec says either side may be empty, so '--colour/' defines only a True alias and '--no-colour' is unknown."
+  },
+  {
+   "test": "test_bool_semicolon_separator_for_slash_entries",
+   "verdict": "keep",
+   "reason": "The spec states ';' is the separator when an entry starts with '/', and the replacements are the primary and secondary '/'-prefixed opts."
+  },
+  {
+   "test": "test_replacement_longest_secondary_opt",
+   "verdict": "keep",
+   "reason": "The spec says the True side uses the longest of opts and the False side the longest of secondary_opts, giving '--color' and '--no-color'."
+  },
+  {
+   "test": "test_help_name_claimed_by_false_side_alias",
+   "verdict": "keep",
+   "reason": "The spec says a help name equal to either side of an alias is dropped and then parses as that alias, and '-h' here is the False side, which warns against '--no-color'."
+  }
+ ],
+ "audit_applied": [
+  {
+   "test": "test_parser_error_aborts_before_warning",
+   "verdict": "fix",
+   "reason": "The parser raises BadOptionUsage without a ctx, so Click 8.5.1 prints only the 'Error:' line with no usage or 'Try' header (the guard test relies on the same behaviour); the spec only requires that the typed alias is named and that no warning is printed, so the test now checks just those two things."
+  },
+  {
+   "test": "test_parser_error_does_not_take_value_names_alias",
+   "verdict": "fix",
+   "reason": "Same issue: the parser's BadOptionUsage carries no ctx, so no usage header is printed; the test now checks only that the message names '--colour' and that no warning appears."
+  }
+ ],
+ "scenarios": 85,
+ "differing": 13,
+ "verdict_counts": {
+  "gold": 12,
+  "other": 0,
+  "none": 0,
+  "unspecified": 1
+ },
+ "verdicts": [
+  {
+   "id": "s_flag_false_side",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "For a boolean flag with secondary opts, the right side of a split entry is a deprecated False spelling, so using it must print the spelling warning naming the longest secondary opt '--no-color'."
+  },
+  {
+   "id": "s_flag_true_side",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The left side of a split entry is a deprecated True spelling, so using it must print the warning naming the longest primary opt '--color'."
+  },
+  {
+   "id": "s_flag_empty_right",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "An empty right side is allowed, and the left side '--colour' is still a deprecated True spelling that must warn when used."
+  },
+  {
+   "id": "s_flag_whitespace_strip",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Both sides are stripped and become deprecated spellings, so each use must print its spelling warning."
+  },
+  {
+   "id": "s_semicolon_separator",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "An entry starting with '/' splits on ';', and each side is a deprecated spelling that must warn, naming '/nodebug' or '/debug' as the replacement."
+  },
+  {
+   "id": "s_replacement_false_tie",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Aliases must warn; the False replacement is the longest secondary opt, where the '--off'/'--nah' tie goes to '--off' as first declared, and the True replacement is the longest opt, '--yes'."
+  },
+  {
+   "id": "s_replacement_false_longest",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Aliases must warn and name the longest opt or secondary opt as the replacement ('--color' or '--no-color')."
+  },
+  {
+   "id": "s_hint_missing_parameter",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "For MissingParameter the spec requires the normal message 'Missing option '-o' / '--output'.'."
+  },
+  {
+   "id": "s_hint_nargs_conversion",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "Conversion errors get the alias hint, parser errors print no spelling warning and name the typed alias, and a valid use warns and succeeds; outcome A misreports all three cases."
+  },
+  {
+   "id": "s_flag_last_wins",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Every alias use warns, once per distinct spelling in order of first appearance, and the last occurrence wins."
+  },
+  {
+   "id": "s_completion_alias_value",
+   "verdict": "unspecified",
+   "required": "unspecified",
+   "impls": [],
+   "reason": "The spec only says completion never proposes aliases and that an alias counts as using the option; it does not say whether the value after an alias is completed with the type's choices."
+  },
+  {
+   "id": "s_help_option_false_side",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "A help option name equal to an alias side is dropped from the help option and parses as the alias, which warns and sets False, while '--help' remains the help option."
+  },
+  {
+   "id": "s_multiple_nargs",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "With multiple, values from every spelling are appended in command-line order and the alias warns once, so the command succeeds."
+  }
+ ],
+ "today_probe": {
+  "scenarios": 50,
+  "differing": 1,
+  "verdicts": [
+   {
+    "id": "s_add_option_signature",
+    "verdict": "unspecified",
+    "reason": "The spec only says `add_option` keeps its current positional and keyword arguments, and both outcomes keep all of them, so a new optional keyword-only parameter is neither required nor forbidden."
+   }
+  ],
+  "flags": []
+ },
+ "fairness_flags": [],
+ "repair": {
+  "task": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+  "flags": {
+   "tests": 2,
+   "gold": 4,
+   "today": 0
+  },
+  "rounds": [
+   {
+    "round": 1,
+    "gold_ok": true,
+    "repair_tries": 0,
+    "spec_repaired": false,
+    "differing": 13,
+    "verdict_counts": {
+     "gold": 12,
+     "other": 0,
+     "none": 0,
+     "unspecified": 1
+    },
+    "error": null,
+    "left": {
+     "gold": 0,
+     "today": 0
+    }
+   }
+  ],
+  "status": "repaired",
+  "result_stands": false,
+  "f2p_before": 69,
+  "f2p_after": 69,
+  "tests_changed": true,
+  "spec_changed": false,
+  "structure": [],
+  "trace_untraceable": [],
+  "mutation": {
+   "ok": true,
+   "kill_rate": 0.95
+  }
+ }
+}

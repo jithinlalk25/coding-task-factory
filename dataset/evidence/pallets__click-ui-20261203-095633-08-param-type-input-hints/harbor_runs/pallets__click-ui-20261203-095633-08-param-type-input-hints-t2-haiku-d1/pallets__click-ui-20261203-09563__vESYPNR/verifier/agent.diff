@@ -1,0 +1,139 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..29797ea 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -3411,6 +3411,8 @@ class Option(Parameter):
+             extra_items.append(_("default: {default}").format(default=extra["default"]))
+         if "range" in extra:
+             extra_items.append(extra["range"])
++        if "expected" in extra:
++            extra_items.append(_("expected: {hint}").format(hint=extra["expected"]))
+         if "required" in extra:
+             extra_items.append(_(extra["required"]))
+ 
+@@ -3498,6 +3500,9 @@ class Option(Parameter):
+             if range_str:
+                 extra["range"] = range_str
+ 
++        input_hint = self.type.get_input_hint(self, ctx)
++        if input_hint:
++            extra["expected"] = input_hint
+         if self.required:
+             extra["required"] = "required"
+ 
+@@ -3790,7 +3795,13 @@ class Argument(Parameter):
+             Always returns a tuple. It used to return ``None`` when ``help`` was
+             not set.
+         """
+-        return self.make_metavar(ctx), self.help or ""
++        input_hint = self.type.get_input_hint(self, ctx)
++        if not input_hint:
++            return self.make_metavar(ctx), self.help or ""
++        note = f"[expected: {input_hint}]"
++        if self.help:
++            return self.make_metavar(ctx), f"{self.help}  {note}"
++        return self.make_metavar(ctx), note
+ 
+     def get_error_hint(self, ctx: Context | None) -> str:
+         if ctx is not None:
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..8e5ee41 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -131,6 +131,7 @@ class BadParameter(UsageError):
+ 
+     param: Parameter | None
+     param_hint: cabc.Sequence[str] | str | None
++    input_hint: str | None
+ 
+     def __init__(
+         self,
+@@ -138,12 +139,29 @@ class BadParameter(UsageError):
+         ctx: Context | None = None,
+         param: Parameter | None = None,
+         param_hint: cabc.Sequence[str] | str | None = None,
++        input_hint: str | None = None,
+     ) -> None:
+         super().__init__(message, ctx)
+         self.param = param
+         self.param_hint = param_hint
++        self.input_hint = input_hint
++
++    @property
++    def effective_input_hint(self) -> str | None:
++        if self.input_hint is not None:
++            return self.input_hint
++        if self.param is not None:
++            return self.param.type.get_input_hint(self.param, self.ctx)
++        return None
+ 
+     def format_message(self) -> str:
++        base = self._format_core()
++        hint = self.effective_input_hint
++        if hint:
++            return base + "\nExpected: " + hint
++        return base
++
++    def _format_core(self) -> str:
+         if self.param_hint is not None:
+             param_hint = self.param_hint
+         elif self.param is not None:
+@@ -177,11 +195,12 @@ class MissingParameter(BadParameter):
+         param: Parameter | None = None,
+         param_hint: cabc.Sequence[str] | str | None = None,
+         param_type: str | None = None,
++        input_hint: str | None = None,
+     ) -> None:
+-        super().__init__(message or "", ctx, param, param_hint)
++        super().__init__(message or "", ctx, param, param_hint, input_hint)
+         self.param_type = param_type
+ 
+-    def format_message(self) -> str:
++    def _format_core(self) -> str:
+         if self.param_hint is not None:
+             param_hint: cabc.Sequence[str] | str | None = self.param_hint
+         elif self.param is not None:
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..9f141a7 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -273,6 +273,9 @@ def prompt(
+         except UsageError as e:
+             message = _mask_hidden_input(e.message, value) if hide_input else e.message
+             echo(_("Error: {message}").format(message=message), err=err)
++            hint = getattr(e, "effective_input_hint", None)
++            if hint:
++                echo(f"Expected: {hint}", err=err)
+             continue
+         if not confirmation_prompt:
+             return result
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..98b285b 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -219,7 +219,18 @@ class ParamType(t.Generic[_ValueT_co, _InputT_contra], abc.ABC):
+         ctx: Context | None = None,
+     ) -> t.NoReturn:
+         """Helper method to fail with an invalid value message."""
+-        raise BadParameter(message, ctx=ctx, param=param)
++        raise BadParameter(
++            message,
++            ctx=ctx,
++            param=param,
++            input_hint=self.get_input_hint(param, ctx),
++        )
++
++    def get_input_hint(
++        self, param: Parameter | None, ctx: Context | None
++    ) -> str | None:
++        # Hook: short description of accepted input, shown in help/errors/prompts.
++        return None
+ 
+     def shell_complete(
+         self, ctx: Context, param: Parameter, incomplete: str
+@@ -1434,4 +1445,5 @@ class OptionHelpExtra(t.TypedDict, total=False):
+     envvars: tuple[str, ...]
+     default: str
+     range: str
++    expected: str
+     required: str

@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.*
+!.env.example
+.pytest_cache/
+dist/
+build/
+*.egg-info/
+# local state: repo checkout, worktrees, caches, runs
+.factory/
+runs/
+# UI: sources are in ui/, the built bundle is committed under src/task_factory/server/static
+ui/node_modules/

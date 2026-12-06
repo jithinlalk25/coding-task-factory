@@ -1,0 +1,246 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..200eea0 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -3531,7 +3531,7 @@ class Option(Parameter):
+             # get [Y/n] or [y/N] depending on the truthy value of the default.
+             else:
+                 default = bool(default)
+-            return confirm(self.prompt, default)
++            return confirm(self.prompt, default, name=self.name)
+ 
+         # If show_default is given, provide this to `prompt` as well,
+         # otherwise we use `prompt`'s default behavior
+@@ -3549,6 +3549,7 @@ class Option(Parameter):
+             show_choices=self.show_choices,
+             confirmation_prompt=self.confirmation_prompt,
+             value_proc=lambda x: self.process_value(ctx, x),
++            name=self.name,
+             **prompt_kwargs,
+         )
+ 
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..e75086c 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -82,6 +82,15 @@ def hidden_prompt_func(prompt: str) -> str:
+     return getpass.getpass(prompt)
+ 
+ 
++# Name of the prompt currently being shown. CliRunner reads it to pick the
++# answer for that name. It is None outside named prompts.
++_prompt_name_stack: list[str | None] = []
++
++
++def _current_prompt_name() -> str | None:
++    return _prompt_name_stack[-1] if _prompt_name_stack else None
++
++
+ def _readline_prompt(func: t.Callable[[str], str], text: str, err: bool) -> str:
+     """Call a prompt function, passing the full prompt so readline can
+     handle line editing and cursor positioning correctly.
+@@ -147,6 +156,8 @@ def prompt(
+     show_default: bool | str = True,
+     err: bool = False,
+     show_choices: bool = True,
++    *,
++    name: str | None = None,
+ ) -> str: ...
+ 
+ 
+@@ -162,6 +173,8 @@ def prompt(
+     show_default: bool | str = True,
+     err: bool = False,
+     show_choices: bool = True,
++    *,
++    name: str | None = None,
+ ) -> V: ...
+ 
+ 
+@@ -176,6 +189,8 @@ def prompt(
+     show_default: bool | str = True,
+     err: bool = False,
+     show_choices: bool = True,
++    *,
++    name: str | None = None,
+ ) -> V:
+     """Prompts a user for input.  This is a convenience function that can
+     be used to prompt a user for input later.
+@@ -234,6 +249,7 @@ def prompt(
+ 
+     def prompt_func(text: str) -> str:
+         f = hidden_prompt_func if hide_input else visible_prompt_func
++        _prompt_name_stack.append(name)
+         try:
+             return _readline_prompt(f, text, err)
+         except (KeyboardInterrupt, EOFError):
+@@ -243,6 +259,8 @@ def prompt(
+             if hide_input:
+                 echo(None, err=err)
+             raise Abort() from None
++        finally:
++            _prompt_name_stack.pop()
+ 
+     if value_proc is None:
+         value_proc = convert_type(type, default)
+@@ -293,6 +311,8 @@ def confirm(
+     prompt_suffix: str = ": ",
+     show_default: bool = True,
+     err: bool = False,
++    *,
++    name: str | None = None,
+ ) -> bool:
+     """Prompts for confirmation (yes/no question).
+ 
+@@ -326,10 +346,13 @@ def confirm(
+     )
+ 
+     while True:
++        _prompt_name_stack.append(name)
+         try:
+             value = _readline_prompt(visible_prompt_func, prompt, err).lower().strip()
+         except (KeyboardInterrupt, EOFError):
+             raise Abort() from None
++        finally:
++            _prompt_name_stack.pop()
+         if value in ("y", "yes"):
+             rv = True
+         elif value in ("n", "no"):
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..8a85124 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -258,6 +258,7 @@ class Result:
+     exit_code: int
+     exception: BaseException | None
+     exc_info: ExceptionInfo | None
++    unused_answers: dict[str, list[str]]
+ 
+     def __init__(
+         self,
+@@ -269,6 +270,7 @@ class Result:
+         exit_code: int,
+         exception: BaseException | None,
+         exc_info: ExceptionInfo | None = None,
++        unused_answers: dict[str, list[str]] | None = None,
+     ) -> None:
+         self.runner = runner
+         self.stdout_bytes = stdout_bytes
+@@ -278,6 +280,7 @@ class Result:
+         self.exit_code = exit_code
+         self.exception = exception
+         self.exc_info = exc_info
++        self.unused_answers = {k: list(v) for k, v in (unused_answers or {}).items() if v}
+ 
+     @property
+     def output(self) -> str:
+@@ -314,6 +317,28 @@ class Result:
+         return f"<{type(self).__name__} {exc_str}>"
+ 
+ 
++def _normalize_answers(
++    answers: cabc.Mapping[str, str | cabc.Sequence[str]] | None,
++) -> dict[str, list[str]]:
++    """Validate ``answers`` and copy them into per-name lists of answers."""
++    if answers is None:
++        return {}
++    if not isinstance(answers, cabc.Mapping):
++        raise TypeError(f"answers must be a mapping, not {type(answers).__name__}")
++    result: dict[str, list[str]] = {}
++    for name, value in answers.items():
++        if isinstance(value, str):
++            result[name] = [value]
++        elif isinstance(value, (list, tuple)) and all(isinstance(v, str) for v in value):
++            result[name] = list(value)
++        else:
++            raise TypeError(
++                f"answers for {name!r} must be a str or a list/tuple of str,"
++                f" not {type(value).__name__}"
++            )
++    return result
++
++
+ class CliRunner:
+     """The CLI runner provides functionality to invoke a Click command line
+     script for unittesting purposes in a isolated environment.  This only
+@@ -400,6 +425,7 @@ class CliRunner:
+         input: str | bytes | t.IO[t.Any] | None = None,
+         env: cabc.Mapping[str, str | None] | None = None,
+         color: bool = False,
++        answers: dict[str, list[str]] | None = None,
+     ) -> cabc.Generator[tuple[io.BytesIO, io.BytesIO, io.BytesIO]]:
+         """A context manager that sets up the isolation for invoking of a
+         command line tool.  This sets up `<stdin>` with the given input data
+@@ -428,6 +454,7 @@ class CliRunner:
+         .. versionchanged:: 4.0
+             Added the ``color`` parameter.
+         """
++        answers = answers if answers is not None else {}
+         bytes_input = make_input_stream(input, self.charset)
+         echo_input = None
+ 
+@@ -473,10 +500,14 @@ class CliRunner:
+         @_pause_echo(echo_input)  # type: ignore
+         def visible_input(prompt: str | None = None) -> str:
+             sys.stdout.write(prompt or "")
+-            try:
+-                val = next(text_input).rstrip("\r\n")
+-            except StopIteration as e:
+-                raise EOFError() from e
++            name = termui._current_prompt_name()
++            if name is not None and answers.get(name):
++                val = answers[name].pop(0)
++            else:
++                try:
++                    val = next(text_input).rstrip("\r\n")
++                except StopIteration as e:
++                    raise EOFError() from e
+             sys.stdout.write(f"{val}\n")
+             sys.stdout.flush()
+             return val
+@@ -485,6 +516,9 @@ class CliRunner:
+         def hidden_input(prompt: str | None = None) -> str:
+             sys.stdout.write(f"{prompt or ''}\n")
+             sys.stdout.flush()
++            name = termui._current_prompt_name()
++            if name is not None and answers.get(name):
++                return answers[name].pop(0)
+             try:
+                 return next(text_input).rstrip("\r\n")
+             except StopIteration as e:
+@@ -600,6 +634,8 @@ class CliRunner:
+         env: cabc.Mapping[str, str | None] | None = None,
+         catch_exceptions: bool | None = None,
+         color: bool = False,
++        *,
++        answers: cabc.Mapping[str, str | cabc.Sequence[str]] | None = None,
+         **extra: t.Any,
+     ) -> Result:
+         """Invokes a command in an isolated environment.  The arguments are
+@@ -645,6 +681,7 @@ class CliRunner:
+             The result object has the ``exc_info`` attribute with the
+             traceback if available.
+         """
++        remaining = _normalize_answers(answers)
+         exc_info = None
+         if catch_exceptions is None:
+             catch_exceptions = self.catch_exceptions
+@@ -662,7 +699,9 @@ class CliRunner:
+             except OSError:
+                 cap_out = cap_err = None
+ 
+-        with self.isolation(input=input, env=env, color=color) as outstreams:
++        with self.isolation(
++            input=input, env=env, color=color, answers=remaining
++        ) as outstreams:
+             # Point the captured streams' fileno() at the saved (original)
+             # fd so that C-level consumers like faulthandler keep working
+             # while fd 1/2 are redirected to the capture tmpfile.
+@@ -735,6 +774,7 @@ class CliRunner:
+             exit_code=exit_code,
+             exception=exception,
+             exc_info=exc_info,  # type: ignore
++            unused_answers=remaining,
+         )
+ 
+     @contextlib.contextmanager

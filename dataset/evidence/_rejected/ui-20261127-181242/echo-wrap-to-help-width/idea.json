@@ -1,0 +1,145 @@
+{
+ "slug": "echo-wrap-to-help-width",
+ "title": "click.echo(wrap=...): paragraph-aware wrapping at the help-page width, with a configurable CliRunner terminal width",
+ "summary": "click.echo and click.secho gain a `wrap: bool | int = False` argument. With `wrap=True`, the message is re-wrapped with `formatting.wrap_text(..., preserve_paragraphs=True)` at the same width Click would use for the current command's help page. With a positive int, it is wrapped at exactly that many visible columns. A new public `click.formatting.get_text_width(width=None, max_width=None)` holds the width rule that HelpFormatter and echo now share. CliRunner gains `terminal_width: int | None = 80`, which is the width forced during isolation for help pages and for `echo(wrap=True)` alike. Wrapping happens before ANSI stripping and measures visible characters, so styled output breaks at the same places whether colour is kept or removed.",
+ "interactions": [
+  "ANSI colour handling: wrapping is applied to the full string, including style codes, before echo decides whether to strip ANSI codes. Width counts visible characters only. So `CliRunner.invoke(..., color=True)` and `color=False` produce the same line breaks, and the uncoloured output equals `click.unstyle` of the coloured output.",
+  "secho: `click.secho(msg, wrap=..., fg=...)` forwards `wrap` to echo and never to style. Styles are applied first, then wrapping, so a styled message wraps by visible width. bytes/bytearray messages are written unchanged and unstyled, as today.",
+  "Help width precedence: inside a running command, `echo(wrap=True)` uses `get_text_width(ctx.terminal_width, ctx.max_content_width)`, the same width `ctx.make_formatter()` gives the help page. ctx.terminal_width wins over formatting.FORCED_WIDTH. FORCED_WIDTH wins over the real terminal size. Otherwise the width is `max(min(columns, max_content_width or 80) - 2, 50)`. Outside any context the rule is `get_text_width()`. An explicit int `wrap=N` overrides all of these.",
+  "CliRunner terminal_width: `CliRunner(terminal_width=N)` sets formatting.FORCED_WIDTH to N during isolation(), so both `--help` output and `echo(wrap=True)` wrap at N. The default 80 keeps today's behaviour. `None` leaves FORCED_WIDTH untouched, so the real or monkeypatched terminal size applies. The previous value is always restored afterwards. A value that is not None and not a positive int raises ValueError in the constructor.",
+  "bool versus int: `wrap=True` means automatic width (it is not width 1). `wrap=False` (the default) means no wrapping at all. A positive int is a literal width. An int <= 0 raises ValueError before anything is written.",
+  "Paragraph rules: output text equals `formatting.wrap_text(str(message), width, preserve_paragraphs=True)`, followed by '\\n' when nl=True. Single newlines inside a paragraph are re-flowed, blank lines separate paragraphs, a paragraph's leading indentation is kept, and a paragraph whose first line is '\\b' is emitted verbatim without the marker line. `echo(None, wrap=True)` and `echo('', wrap=True)` still print just '\\n'.",
+  "Click's own messages (usage errors, prompts, help pages) are not changed by this feature, except that help pages follow CliRunner.terminal_width."
+ ],
+ "touched_files": [
+  "src/click/utils.py",
+  "src/click/termui.py",
+  "src/click/formatting.py",
+  "src/click/testing.py"
+ ],
+ "difficulty_notes": "Each piece is small, but the width rule lives in three places. HelpFormatter.__init__ computes it today, Context.terminal_width/max_content_width feed it, and CliRunner forces it through FORCED_WIDTH. A quick implementation usually reads FORCED_WIDTH or the terminal size directly in echo and ignores ctx.terminal_width, so help and echo disagree. Other common slips: treating `wrap=True` as `isinstance(wrap, int)` and getting width 1; wrapping after strip_ansi (or measuring raw length), so colour and no-colour output break differently; forgetting that secho passes unknown kwargs to style(), which raises TypeError for 'wrap'; applying the runner width only in invoke() rather than isolation(); and importing formatting at module level in utils.py, which creates an import cycle (formatting -> parser -> exceptions -> utils), so it must be a local import.",
+ "integration_points": [
+  "utils.py: echo \u2014 new `wrap` parameter. It validates the value, resolves the width (explicit int, else the current context via globals.get_current_context(silent=True) with ctx.terminal_width/ctx.max_content_width, else get_text_width()), and calls formatting.wrap_text with preserve_paragraphs=True on str messages before appending nl and before should_strip_ansi/strip_ansi.",
+  "termui.py: secho \u2014 accepts `wrap` explicitly and forwards it to echo, so it never reaches style(**styles). Docstrings are updated.",
+  "formatting.py: new public get_text_width(width=None, max_width=None) that holds the existing HelpFormatter width rule (explicit width, else FORCED_WIDTH, else max(min(terminal columns, max_width or 80) - 2, 50)).",
+  "formatting.py: HelpFormatter.__init__ \u2014 delegates its width computation to get_text_width, so help and echo share one rule.",
+  "testing.py: CliRunner.__init__ \u2014 new terminal_width parameter (default 80, None allowed) with validation, stored on the instance.",
+  "testing.py: CliRunner.isolation \u2014 sets formatting.FORCED_WIDTH to self.terminal_width instead of the hard-coded 80, leaves it untouched when None, and restores the old value in finally."
+ ],
+ "breakage_risks": [
+  "click.echo without wrap must write messages byte-for-byte as today: embedded newlines, tabs and long lines unchanged, and no expandtabs.",
+  "echo(None) prints only a newline, and echo('', nl=False) only flushes and writes nothing.",
+  "Bytes and bytearray messages go to the binary writer unchanged, and secho does not style bytes.",
+  "HelpFormatter() with no arguments still yields FORCED_WIDTH when set, else max(min(cols, 80) - 2, 50). An explicit width/max_width still wins as today.",
+  "CliRunner() default help output stays wrapped at width 80, so existing verbatim help-page tests keep passing.",
+  "formatting.FORCED_WIDTH is restored to its previous value after CliRunner.isolation exits, including when the command raises.",
+  "CliRunner color=False still strips ANSI codes from echo/secho output, and color=True keeps them.",
+  "secho still raises for an unknown style kwarg (e.g. TypeError from style) and still accepts file/nl/err/color."
+ ],
+ "per_file": [
+  {
+   "file": "src/click/utils.py",
+   "changes": "echo() gains `wrap: bool | int = False`. It rejects ints <= 0 with ValueError (bool handled before int). For str or converted messages it resolves the width and wraps with formatting.wrap_text(preserve_paragraphs=True) before adding nl and before ANSI stripping. Bytes and None are not wrapped. formatting is imported locally to avoid a cycle."
+  },
+  {
+   "file": "src/click/termui.py",
+   "changes": "secho() gains an explicit `wrap` keyword that is forwarded to echo() and kept out of style(). Docstring and versionchanged notes are added."
+  },
+  {
+   "file": "src/click/formatting.py",
+   "changes": "New public get_text_width(width=None, max_width=None) implementing the shared width rule. HelpFormatter.__init__ is refactored to call it, with unchanged results."
+  },
+  {
+   "file": "src/click/testing.py",
+   "changes": "CliRunner(terminal_width=80) parameter with validation. isolation() forces formatting.FORCED_WIDTH to it (or leaves it alone when None) and restores the old value afterwards, so help pages and echo(wrap=True) share the runner width."
+  }
+ ],
+ "hazards": [
+  {
+   "category": "(a) another entry point or input form",
+   "file": "src/click/termui.py",
+   "behaviour": "click.secho('long text ...', fg='red', wrap=20) wraps exactly like click.echo(click.style(...), wrap=20) instead of raising TypeError from style() for the 'wrap' keyword."
+  },
+  {
+   "category": "(a) another entry point or input form",
+   "file": "src/click/testing.py",
+   "behaviour": "Using `with CliRunner(terminal_width=40).isolation():` directly, without invoke(), makes both HelpFormatter().width and click.echo(text, wrap=True) use width 40."
+  },
+  {
+   "category": "(b) rendered value vs stored value",
+   "file": "src/click/utils.py",
+   "behaviour": "With CliRunner color=True a red-styled 60-character message wrapped at 30 has the same line breaks as with color=False. ANSI codes do not count toward width, and stripping happens after wrapping."
+  },
+  {
+   "category": "(b) rendered value vs stored value",
+   "file": "src/click/utils.py",
+   "behaviour": "echo(msg, wrap=True) uses the automatic width (80 under the default CliRunner) and never treats True as width 1. wrap=False leaves the message unwrapped."
+  },
+  {
+   "category": "(c) ordering and precedence",
+   "file": "src/click/formatting.py",
+   "behaviour": "A command with context_settings={'terminal_width': 30}, run under CliRunner(terminal_width=100), wraps echo(wrap=True) output at 30, the same width as its --help page. An explicit wrap=50 inside the same command wraps at 50."
+  },
+  {
+   "category": "(c) ordering and precedence",
+   "file": "src/click/testing.py",
+   "behaviour": "With CliRunner(terminal_width=None) and shutil.get_terminal_size monkeypatched to 200 columns, a command with max_content_width=60 wraps echo(wrap=True) at 58 (min(200, 60) - 2), matching its help page."
+  }
+ ],
+ "building_block": "terminal_io",
+ "subsystem": "output_styling_streams",
+ "shape": "composite",
+ "plan_gate": {
+  "tries": [
+   [
+    "formatting.py",
+    "termui.py",
+    "testing.py",
+    "utils.py"
+   ]
+  ],
+  "ok": true
+ },
+ "block_gate": {
+  "block": "terminal_io",
+  "used_before": 0,
+  "unused": [
+   "runner_result",
+   "terminal_io",
+   "help_rendering"
+  ],
+  "ok": true,
+  "tries": [
+   "terminal_io"
+  ]
+ },
+ "novelty": {
+  "verdict": "requested",
+  "evidence": [
+   {
+    "source": "issue",
+    "ref": "#1750 [issue closed] Ability to wrap lines when directly calling 'echo'",
+    "why": "Asks for wrapping text passed directly to click.echo, which is the core of the planned feature. It was closed, and no wrap argument exists on main."
+   },
+   {
+    "source": "issue",
+    "ref": "#1997 [issue open] Testing output is dependent on terminal width",
+    "why": "Asks for control over terminal width in tests, which relates to the planned CliRunner(terminal_width=...) option."
+   },
+   {
+    "source": "CHANGES.md",
+    "ref": "8.6.0 unreleased entries",
+    "why": "No entry adds wrapping to echo, a get_text_width helper or a CliRunner terminal_width. The context_settings entry (#3896) and the hyphen-break entry (#3902) only touch side areas."
+   },
+   {
+    "source": "docs",
+    "ref": "docs/testing.md paragraph 24; docs/documentation.md paragraphs 57-67",
+    "why": "These show passing terminal_width to the Context through invoke kwargs, and how help text is wrapped. Neither shows wrapping arbitrary echo output, so they are not the same recipe."
+   }
+  ],
+  "disclosure": "Wrapping echo output was requested in issue #1750 (closed, not implemented), and terminal-width-dependent test output is raised in open issue #1997; Click itself provides neither echo(wrap=...) nor a CliRunner terminal_width.",
+  "reason": "Click main has no wrap parameter on echo, no get_text_width function and no CliRunner terminal_width (the identifier check found get_text_width absent from main). The docs only cover help-text wrapping and passing a Context terminal_width, a different mechanism from wrapping echo output. Issue #1750 explicitly asks for echo wrapping, so the verdict is requested. Rich offers wrapped console output, but that does not outrank requested.",
+  "reject": false,
+  "main_commit": "08b803c"
+ }
+}

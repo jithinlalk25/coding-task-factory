@@ -1,0 +1,149 @@
+{
+ "slug": "clirunner-result-prompt-records",
+ "title": "Result.prompts: structured records of every prompt and confirm shown during CliRunner.invoke",
+ "summary": "CliRunner.invoke records every call to click.prompt and click.confirm made during the invocation, including the prompts Click issues itself for Option(prompt=...), and exposes them as `Result.prompts`, a list of new `click.testing.PromptRecord` objects in the order the prompts were shown. Each record has these fields: `kind`, the exact prompt `text` as it appeared in the output, the raw `answer`, the returned `value`, the `default` offered, `default_used`, `attempts`, the list of error messages echoed between attempts, `param`, `command_path`, `err` and `aborted`. termui produces the records, core tags prompts that come from Option prompting with the parameter name, and testing collects them per invocation. The rendered fields (`text`, `errors`) must match what was actually written to the captured output, including ANSI stripping and hidden-input masking. Records must also follow Click's real prompting order and precedence across groups, subcommands and chain mode.",
+ "interactions": [
+  "Option prompting vs value sources: when an Option(prompt=...) gets its value from the command line or from an environment variable (explicit envvar or auto_envvar_prefix), no record is produced. When the value would come from default_map or the parameter default, the option is prompted and a record is produced whose `default` equals that default_map value or parameter default, and ctx.get_parameter_source(name) is ParameterSource.PROMPT.",
+  "prompt_required=False: `--name` given without a value produces one record with param='name'. `--name=x` and `--name x` produce no record.",
+  "Boolean flag options with prompt use confirm: the record has kind='confirm', `value` is a bool, and `default` is True, False or None, matching the shown [Y/n], [y/N] or [y/n].",
+  "Processing order: records for options prompted by Click follow iter_params_for_processing order. Eager options come first, then options in command-line invocation order, then the remaining options in declaration order. For example, `cli --b --a` with both prompt_required=False options records 'b' before 'a'.",
+  "Groups and subcommands: a prompt for a group option has command_path 'cli', and a prompt for a subcommand option has command_path 'cli sub'. In general command_path equals the active Context.command_path, or None when no context is active.",
+  "Chain mode: Group(chain=True) builds and parses every subcommand context before invoking any of them. Option prompts for all chained subcommands therefore appear in Result.prompts in subcommand order, and before any record from a direct click.prompt call inside a subcommand callback.",
+  "Invalid input and confirmation: each rejected conversion appends exactly the message echoed after 'Error: ' to `errors` (for example \"'abc' is not a valid integer.\"). An invalid confirm answer appends 'invalid input', and a confirmation mismatch appends 'The two entered values do not match.'. `attempts` counts how many times the main prompt text was shown and read, including empty re-reads when there is no default. Reads of the confirmation prompt are not counted.",
+  "hide_input=True: `answer` is None, and `errors` holds the same masked messages that were echoed (containing \"'***'\" in place of the input). `value` is the converted value.",
+  "Abort: when input runs out (EOF), the record for the interrupted prompt is still appended with aborted=True, value=None and answer=None. The Result still has exit_code 1 and 'Aborted!' on stderr. confirm(abort=True) answered 'n' produces aborted=True and value=False.",
+  "Colour: `text` is the prompt string exactly as written for the first attempt. With invoke(color=False), ANSI codes from a styled prompt text are stripped. With color=True they are kept, so `text` is always a substring of result.output (or of result.stderr when err=True)."
+ ],
+ "touched_files": [
+  "src/click/testing.py",
+  "src/click/termui.py",
+  "src/click/core.py"
+ ],
+ "difficulty_notes": "Each piece is simple, but the record is assembled from three places. termui knows the rendered text, the attempts, the errors and the masking. core alone knows which Option is prompting and when the prompt happens relative to other parameters. testing owns the lifetime of the record list. A quick implementation typically gets several of these wrong:\n- It records the unstripped prompt text, because stripping happens inside _readline_prompt.\n- It stores unmasked error messages, or the hidden answer.\n- It forgets that confirm lower()s and strip()s the answer, so the raw answer is lost.\n- It leaves `param` set after an Option prompt, so a later direct click.prompt in the callback is mis-tagged.\n- It computes command_path from the root instead of the active context.\n- It appends the record only on success, so aborted prompts are lost.\n- It counts confirmation re-reads as attempts.\n- It installs the recorder in isolation() and changes that method's yielded tuple.\n- It leaves records in a global list that leaks between invocations.\nChain-mode ordering and the envvar-suppresses-prompt rule only come out right if records are emitted at the real prompt call sites and not reconstructed afterwards.",
+ "integration_points": [
+  "termui.py: prompt: build a record per call, count attempts (including empty re-reads), collect echoed error messages after masking, note default_used and aborted on Abort, and hand the record to the active recorder.",
+  "termui.py: confirm: keep the raw answer before .lower().strip(), record attempts and 'invalid input' errors, record default_used, and record aborted for EOF and for abort=True.",
+  "termui.py: _readline_prompt: expose the actually rendered (possibly ANSI-stripped) prompt text so the record's `text` matches the output.",
+  "termui.py: new private recorder hook (e.g. a module-level list of listeners plus a current-param marker) that prompt/confirm notify; no-op when no listener is installed.",
+  "core.py: Option.prompt_for_value: mark the prompting parameter's name around the confirm()/prompt() call and reset it afterwards even on Abort or exception, so the record's `param` is the option name only for Click-issued prompts.",
+  "testing.py: new PromptRecord class with fields kind, text, answer, value, default, default_used, attempts, errors, param, command_path, err, aborted.",
+  "testing.py: Result.__init__: new keyword-only/defaulted `prompts` argument stored as a list (default empty list), keeping the existing positional signature.",
+  "testing.py: CliRunner.invoke: install a fresh per-invocation recorder before calling cli.main, remove it in finally, and pass the collected records to Result."
+ ],
+ "breakage_risks": [
+  "Prompt output in result.output must stay byte-identical: the prompt text, echoed input, 'Error: {message}', 'Error: invalid input', 'Error: The two entered values do not match.' and 'Repeat for confirmation'.",
+  "CliRunner.isolation() must keep yielding the 3-tuple (stdout, stderr, output) and restore termui.visible_prompt_func / hidden_prompt_func afterwards.",
+  "Result(runner, stdout_bytes, stderr_bytes, output_bytes, return_value, exit_code, exception, exc_info) positional construction and Result.__repr__ must be unchanged.",
+  "hidden_input EOF handling must be unchanged: the extra newline is echoed on abort for hide_input, then 'Aborted!' is written to stderr with exit code 1.",
+  "Option.prompt_for_value must still run process_value (type conversion and callback) once per attempt, and ParameterSource.PROMPT must still be set.",
+  "An envvar-provided value must still suppress the prompt (source ENVIRONMENT < DEFAULT_MAP), and a default_map value must still be offered as the prompt default.",
+  "click.prompt / click.confirm called outside CliRunner.invoke must behave exactly as before, with no global state accumulation.",
+  "Masking via _mask_hidden_input must still apply to the echoed error text for hide_input prompts.",
+  "Option.to_info_dict / Context.to_info_dict must be unchanged (no new keys)."
+ ],
+ "per_file": [
+  {
+   "file": "src/click/termui.py",
+   "changes": "Add a private recorder mechanism: a listener stack and a current-param marker. prompt() and confirm() build a record dict for each call with kind, rendered text (after ANSI stripping, as written), raw answer (None when hide_input), value, default, default_used, attempts, errors (the masked messages as echoed), err, aborted, and command_path from get_current_context(silent=True). They emit it on return or on Abort. _readline_prompt is refactored to return or expose the rendered text."
+  },
+  {
+   "file": "src/click/core.py",
+   "changes": "Option.prompt_for_value sets the termui current-param marker to self.name for the duration of the confirm()/prompt() call and restores the previous marker in a finally block. No change to which options prompt or to the order in which they prompt."
+  },
+  {
+   "file": "src/click/testing.py",
+   "changes": "Add the public PromptRecord class. Result gains a `prompts` attribute (defaulted constructor argument, empty list by default). CliRunner.invoke registers a fresh recorder list before cli.main, unregisters it in finally (including on SystemExit and other exceptions), and passes the records to Result."
+  }
+ ],
+ "hazards": [
+  {
+   "category": "(b) rendered value vs stored value",
+   "file": "src/click/termui.py",
+   "behaviour": "For click.prompt(click.style('Name', fg='red')) under invoke(color=False), record.text is 'Name: ' without escape codes and appears verbatim in result.output. Under color=True, the record text contains the ANSI codes."
+  },
+  {
+   "category": "(b) rendered value vs stored value",
+   "file": "src/click/termui.py",
+   "behaviour": "For a hide_input int prompt given 'secret' then '5', record.answer is None, record.value == 5, and record.errors == [\"'***' is not a valid integer.\"], matching the echoed masked error and never containing 'secret'."
+  },
+  {
+   "category": "(c) ordering and precedence",
+   "file": "src/click/core.py",
+   "behaviour": "An Option(prompt=True, envvar='NAME') run with env {'NAME': 'x'} produces no record. Run with default_map={'name': 'dm'} and empty input, it produces one record with default='dm', default_used=True, value='dm', and the parameter source is PROMPT."
+  },
+  {
+   "category": "(c) ordering and precedence",
+   "file": "src/click/core.py",
+   "behaviour": "With two prompt_required=False options a and b, `cli --b --a` yields records in the order param='b', param='a' (invocation order), not declaration order."
+  },
+  {
+   "category": "(d) spreading into child scopes",
+   "file": "src/click/core.py",
+   "behaviour": "In a chain=True group, `cli s1 s2`, where s1 and s2 each have a prompting option and s1's callback calls click.prompt('More'), yields records [s1 option (command_path 'cli s1'), s2 option (command_path 'cli s2'), 'More' (param None, command_path 'cli s1')]."
+  },
+  {
+   "category": "(d) spreading into child scopes",
+   "file": "src/click/testing.py",
+   "behaviour": "A direct click.prompt in a subcommand callback, after that subcommand's own Option prompt, has param None and command_path 'cli sub'. A second runner.invoke on the same runner starts with an empty Result.prompts."
+  },
+  {
+   "category": "(e) introspection",
+   "file": "src/click/testing.py",
+   "behaviour": "When input ends before a required prompt is answered, Result.prompts ends with a record where aborted=True, value=None and answer=None, while exit_code == 1 and stderr ends with 'Aborted!'."
+  }
+ ],
+ "building_block": "runner_result",
+ "subsystem": "runner_prompts",
+ "shape": "composite",
+ "plan_gate": {
+  "tries": [
+   [
+    "core.py",
+    "termui.py",
+    "testing.py"
+   ]
+  ],
+  "ok": true
+ },
+ "block_gate": {
+  "block": "runner_result",
+  "used_before": 0,
+  "unused": [
+   "runner_result",
+   "help_rendering"
+  ],
+  "ok": true,
+  "tries": [
+   "runner_result"
+  ]
+ },
+ "novelty": {
+  "verdict": "novel",
+  "evidence": [
+   {
+    "source": "CHANGES.md (8.6.0 unreleased)",
+    "ref": "Version 8.6.0 entries",
+    "why": "No entry adds prompt recording or a Result.prompts attribute. The closest is CliRunner.invoke context_settings (#3896), which is unrelated."
+   },
+   {
+    "source": "identifier scan",
+    "ref": "PromptRecord, default_used",
+    "why": "Neither name occurs on Click main."
+   },
+   {
+    "source": "docs/testing.md",
+    "ref": "paragraph 63",
+    "why": "The docs only test prompts by feeding input and asserting on result.output. They show no structured prompt records."
+   },
+   {
+    "source": "issue/PR titles",
+    "ref": "#1312, #3653, #212",
+    "why": "These cover return-value capture, ANSI stripping in prompts and err= for prompts. They touch nearby areas, but none asks for structured prompt records in CliRunner results."
+   }
+  ],
+  "disclosure": "Checked Click main CHANGES, identifiers, testing/prompt docs and related issue/PR titles; no structured prompt recording for CliRunner exists or has been requested.",
+  "reason": "Click main has no Result.prompts or PromptRecord, and no docs recipe or issue proposes recording prompt and confirm interactions as structured data. I know of no well-known third-party Click extension that provides this. Related work on prompt ANSI stripping and return-value capture is only adjacent.",
+  "reject": false,
+  "main_commit": "08b803c"
+ }
+}

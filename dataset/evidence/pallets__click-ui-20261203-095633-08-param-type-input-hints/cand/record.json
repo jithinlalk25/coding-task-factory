@@ -1,0 +1,120 @@
+{
+ "cand": "c08",
+ "cell": "types_errors_help",
+ "slug": "param-type-input-hints",
+ "title": "ParamType.get_input_hint(): one expected-input hint shown consistently in help rows, error messages, missing-value errors and prompt retries",
+ "status": "valid",
+ "plan_secs": 267.8,
+ "guard_precheck": {
+  "rounds": [
+   {
+    "guards": 18,
+    "failing_on_base": [
+     "tests/test_param_type_input_hints_guards.py::test_guard_prompt_retry_hidden_builtin"
+    ]
+   },
+   {
+    "guards": 18,
+    "failing_on_base": []
+   }
+  ],
+  "repair": [
+   {
+    "test": "test_guard_prompt_retry_hidden_builtin",
+    "verdict": "fix",
+    "reason": "In unmodified Click, _mask_hidden_input also masks the raw value 'a' wherever it stands as a whole word, so 'a valid' becomes \"'***' valid\" and the asserted line was never existing behaviour; the input is changed to 'x', which does not occur as a word in the message, so the guard checks the true existing masked line and the absence of a hint."
+   }
+  ]
+ },
+ "f2p": 58,
+ "p2p": 2461,
+ "attempts": 1,
+ "first_pass": true,
+ "gold_stats": {
+  "files": 4,
+  "hunks": 15,
+  "added": 117,
+  "removed": 8
+ },
+ "spread": {
+  "files": 4,
+  "hunks": 15,
+  "added": 117,
+  "removed": 8,
+  "file_names": [
+   "core.py",
+   "exceptions.py",
+   "termui.py",
+   "types.py"
+  ],
+  "rewrite": 0.068,
+  "ok": false,
+  "reason": "files=4 (need 3), rewrite=0.068 (need 0.3)"
+ },
+ "trace": [
+  {
+   "lean_words": 749,
+   "untraceable": 0,
+   "in_full": 0
+  }
+ ],
+ "guards": 18,
+ "mutation": {
+  "ok": true,
+  "hunks_survived": 0,
+  "kill_rate": 0.9,
+  "error": null
+ },
+ "task": "pallets__click-ui-20261203-095633-08-param-type-input-hints",
+ "gen_secs": 710.7,
+ "wall_seconds": 978.4,
+ "secs": 710.7,
+ "difficulty": {
+  "task": "pallets__click-ui-20261203-095633-08-param-type-input-hints",
+  "tag": "d1",
+  "dir": "tasks",
+  "model": "haiku",
+  "section": "tasks:haiku:terminus-2",
+  "harbor_rc": {
+   "oracle": 0,
+   "nop": 0,
+   "solver": 0
+  },
+  "lint_rc": 0,
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "harbor_valid": true,
+  "solver_job": "pallets__click-ui-20261203-095633-08-param-type-input-hints-t2-haiku-d1",
+  "solver": {
+   "agent": "terminus-2",
+   "effort": "API default",
+   "max_turns": 150,
+   "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+   "infra_retries": 2,
+   "harbor": "0.25.0",
+   "litellm": "1.111.0",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent_version": "2.0.0"
+  },
+  "k": 3,
+  "resolved_at_k": "3/3",
+  "resolve_rate": 1.0,
+  "mean_reward": 1.0,
+  "graded": 3,
+  "fails": 0,
+  "timeouts": 0,
+  "infra_failures": 0,
+  "hard": false,
+  "tags": [
+   "solved",
+   "solved",
+   "solved"
+  ]
+ }
+}

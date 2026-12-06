@@ -1,0 +1,144 @@
+{
+ "cand": "c02",
+ "cell": "parser_usage_errors",
+ "slug": "deprecated-option-spelling-aliases",
+ "title": "Option(deprecated_opts=...): deprecated alias spellings that parse, warn, stay hidden and show up in error hints",
+ "status": "valid",
+ "plan_secs": 147.2,
+ "guard_precheck": {
+  "rounds": [
+   {
+    "guards": 17,
+    "failing_on_base": []
+   }
+  ]
+ },
+ "f2p": 69,
+ "p2p": 2456,
+ "attempts": 2,
+ "first_pass": false,
+ "gold_stats": {
+  "files": 2,
+  "hunks": 25,
+  "added": 260,
+  "removed": 10
+ },
+ "spread": {
+  "files": 2,
+  "hunks": 27,
+  "added": 266,
+  "removed": 10,
+  "file_names": [
+   "core.py",
+   "parser.py"
+  ],
+  "rewrite": 0.038,
+  "ok": false,
+  "reason": "files=2 (need 3), rewrite=0.038 (need 0.3)"
+ },
+ "trace": [
+  {
+   "lean_words": 831,
+   "untraceable": 0,
+   "in_full": 0
+  }
+ ],
+ "guards": 17,
+ "mutation_repair": {
+  "survived": [
+   "src/click/core.py#1",
+   "src/click/parser.py#3"
+  ],
+  "verdicts": {
+   "src/click/core.py#1": "unspecified",
+   "src/click/parser.py#3": "unspecified"
+  },
+  "pruned": [
+   "src/click/core.py#1: # Spellings each option was given with on the command line, in order of",
+   "src/click/parser.py#3: #: Uses of options recorded by the last call to :meth:`parse_args`,"
+  ]
+ },
+ "mutation": {
+  "ok": true,
+  "hunks_survived": 0,
+  "kill_rate": 0.85,
+  "error": null
+ },
+ "task": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+ "gen_secs": 1071.5,
+ "wall_seconds": 1218.7,
+ "secs": 1071.5,
+ "difficulty": {
+  "task": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+  "tag": "d1",
+  "dir": "tasks",
+  "model": "haiku",
+  "section": "tasks:haiku:terminus-2",
+  "harbor_rc": {
+   "oracle": 0,
+   "nop": 0,
+   "solver": 0
+  },
+  "lint_rc": 0,
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "harbor_valid": true,
+  "solver_job": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases-t2-haiku-d1",
+  "solver": {
+   "agent": "terminus-2",
+   "effort": "API default",
+   "max_turns": 150,
+   "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+   "infra_retries": 2,
+   "harbor": "0.25.0",
+   "litellm": "1.111.0",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent_version": "2.0.0"
+  },
+  "k": 3,
+  "resolved_at_k": "0/3",
+  "resolve_rate": 0.0,
+  "mean_reward": 0.9275,
+  "graded": 3,
+  "fails": 3,
+  "timeouts": 0,
+  "infra_failures": 0,
+  "hard": true,
+  "opus_spec_solve": {
+   "resolved_at_k": "0/1",
+   "mean_reward": 0.971,
+   "error": null
+  },
+  "fairness": {
+   "status": "repaired",
+   "flags": {
+    "tests": 2,
+    "gold": 4,
+    "today": 0
+   },
+   "result_stands": false,
+   "tests_changed": true,
+   "f2p_before": 69,
+   "f2p_after": 69,
+   "error": null,
+   "recheck": {
+    "harbor_valid": true,
+    "resolved_at_k": "2/3",
+    "mean_reward": 0.9952,
+    "hard": false,
+    "error": null
+   }
+  },
+  "tags": [
+   "f2p_partial:67/69",
+   "f2p_partial:67/69",
+   "f2p_partial:58/69"
+  ]
+ }
+}

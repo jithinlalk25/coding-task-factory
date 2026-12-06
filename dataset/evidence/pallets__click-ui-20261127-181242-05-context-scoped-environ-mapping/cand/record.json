@@ -1,0 +1,106 @@
+{
+ "cand": "c05",
+ "cell": "context_config_inheritance",
+ "slug": "context-scoped-environ-mapping",
+ "title": "Context(environ=...): an inherited environment mapping used for parameter envvar resolution, with a CliRunner mode that does not mutate os.environ",
+ "status": "valid",
+ "plan_secs": 148.8,
+ "guard_precheck": {
+  "rounds": [
+   {
+    "guards": 15,
+    "failing_on_base": []
+   }
+  ]
+ },
+ "f2p": 59,
+ "p2p": 2449,
+ "attempts": 3,
+ "first_pass": false,
+ "gold_stats": {
+  "files": 4,
+  "hunks": 20,
+  "added": 115,
+  "removed": 3
+ },
+ "spread": {
+  "files": 3,
+  "hunks": 20,
+  "added": 115,
+  "removed": 3,
+  "file_names": [
+   "core.py",
+   "globals.py",
+   "testing.py"
+  ],
+  "rewrite": 0.026,
+  "ok": false,
+  "reason": "files=3 (need 3), rewrite=0.026 (need 0.3)"
+ },
+ "trace": [
+  {
+   "lean_words": 709,
+   "untraceable": 0,
+   "in_full": 0
+  }
+ ],
+ "guards": 15,
+ "mutation": {
+  "ok": true,
+  "hunks_survived": 0,
+  "kill_rate": 0.8,
+  "error": null
+ },
+ "task": "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping",
+ "gen_secs": 1015.8,
+ "wall_seconds": 1164.6,
+ "secs": 1015.8,
+ "difficulty": {
+  "task": "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping",
+  "tag": "d1",
+  "dir": "tasks",
+  "model": "haiku",
+  "section": "tasks:haiku:terminus-2",
+  "harbor_rc": {
+   "oracle": 0,
+   "nop": 0,
+   "solver": 0
+  },
+  "lint_rc": 0,
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "harbor_valid": true,
+  "solver_job": "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping-t2-haiku-d1",
+  "solver": {
+   "agent": "terminus-2",
+   "effort": "API default",
+   "max_turns": 150,
+   "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+   "infra_retries": 2,
+   "harbor": "0.25.0",
+   "litellm": "1.111.0",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent_version": "2.0.0"
+  },
+  "k": 3,
+  "resolved_at_k": "3/3",
+  "resolve_rate": 1.0,
+  "mean_reward": 1.0,
+  "graded": 3,
+  "fails": 0,
+  "timeouts": 0,
+  "infra_failures": 0,
+  "hard": false,
+  "tags": [
+   "solved",
+   "solved",
+   "solved"
+  ]
+ }
+}

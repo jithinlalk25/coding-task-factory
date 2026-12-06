@@ -1,0 +1,41 @@
+{
+ "task": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+ "f2p": 69,
+ "hunks": {
+  "total": 17,
+  "killed": 11,
+  "cosmetic": 6,
+  "survived": [],
+  "apply_error": []
+ },
+ "mutants": {
+  "candidates": 42,
+  "run": 20,
+  "killed": 18,
+  "kill_rate": 0.9,
+  "survivors": [
+   {
+    "file": "src/click/termui.py",
+    "line": 311,
+    "op": "constant",
+    "orig": "True",
+    "repl": "False",
+    "status": "survived",
+    "f2p_failing": 0
+   },
+   {
+    "file": "src/click/termui.py",
+    "line": 214,
+    "op": "constant",
+    "orig": "False",
+    "repl": "True",
+    "status": "survived",
+    "f2p_failing": 0
+   }
+  ],
+  "seed": 1
+ },
+ "secs": 44.5,
+ "ok": true,
+ "solver_mutants": null
+}

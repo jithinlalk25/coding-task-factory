@@ -1,0 +1,156 @@
+{
+ "cand": "c01",
+ "cell": "types_errors_help",
+ "slug": "numbered-choice-menu-prompts",
+ "title": "click.prompt(menu=True) and Option(prompt_menu=True): numbered selection menus for Choice prompts",
+ "status": "valid",
+ "plan_secs": 588.9,
+ "guard_precheck": {
+  "rounds": [
+   {
+    "guards": 14,
+    "failing_on_base": []
+   }
+  ]
+ },
+ "f2p": 69,
+ "p2p": 2448,
+ "attempts": 1,
+ "first_pass": true,
+ "gold_stats": {
+  "files": 4,
+  "hunks": 17,
+  "added": 207,
+  "removed": 5
+ },
+ "spread": {
+  "files": 4,
+  "hunks": 18,
+  "added": 208,
+  "removed": 5,
+  "file_names": [
+   "core.py",
+   "formatting.py",
+   "termui.py",
+   "types.py"
+  ],
+  "rewrite": 0.024,
+  "ok": false,
+  "reason": "files=4 (need 3), rewrite=0.024 (need 0.3)"
+ },
+ "trace": [
+  {
+   "lean_words": 824,
+   "untraceable": 0,
+   "in_full": 0
+  }
+ ],
+ "guards": 14,
+ "mutation_repair": {
+  "survived": [
+   "src/click/termui.py#1"
+  ],
+  "verdicts": {
+   "src/click/termui.py#1": "unspecified"
+  },
+  "pruned": [
+   "src/click/termui.py#1: from .core import Context"
+  ]
+ },
+ "mutation": {
+  "ok": true,
+  "hunks_survived": 0,
+  "kill_rate": 0.9,
+  "error": null
+ },
+ "task": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+ "gen_secs": 778.7,
+ "wall_seconds": 1367.5,
+ "secs": 778.7,
+ "difficulty": {
+  "task": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+  "tag": "d1",
+  "dir": "tasks",
+  "model": "haiku",
+  "section": "tasks:haiku:terminus-2",
+  "harbor_rc": {
+   "oracle": 0,
+   "nop": 0,
+   "solver": 0
+  },
+  "lint_rc": 0,
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "harbor_valid": true,
+  "solver_job": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts-t2-haiku-d1",
+  "solver": {
+   "agent": "terminus-2",
+   "effort": "API default",
+   "max_turns": 150,
+   "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+   "infra_retries": 2,
+   "harbor": "0.25.0",
+   "litellm": "1.111.0",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent_version": "2.0.0"
+  },
+  "k": 3,
+  "resolved_at_k": "0/3",
+  "resolve_rate": 0.0,
+  "mean_reward": 0.9758,
+  "graded": 3,
+  "fails": 3,
+  "timeouts": 0,
+  "infra_failures": 0,
+  "hard": true,
+  "opus_spec_solve": {
+   "resolved_at_k": "0/1",
+   "mean_reward": 0.9855,
+   "error": null
+  },
+  "fairness": {
+   "status": "repaired",
+   "flags": {
+    "tests": 1,
+    "gold": 0,
+    "today": 0
+   },
+   "result_stands": false,
+   "tests_changed": true,
+   "f2p_before": 69,
+   "f2p_after": 69,
+   "error": null,
+   "recheck": {
+    "harbor_valid": true,
+    "resolved_at_k": "1/3",
+    "mean_reward": 0.9903,
+    "hard": true,
+    "error": null,
+    "opus": {
+     "resolved_at_k": "1/1",
+     "mean_reward": 1.0,
+     "error": null
+    }
+   },
+   "post_audit": {
+    "flags": {
+     "tests": 0,
+     "gold": 0,
+     "today": 0
+    },
+    "error": null
+   }
+  },
+  "tags": [
+   "f2p_partial:67/69",
+   "f2p_partial:68/69",
+   "f2p_partial:67/69"
+  ]
+ }
+}

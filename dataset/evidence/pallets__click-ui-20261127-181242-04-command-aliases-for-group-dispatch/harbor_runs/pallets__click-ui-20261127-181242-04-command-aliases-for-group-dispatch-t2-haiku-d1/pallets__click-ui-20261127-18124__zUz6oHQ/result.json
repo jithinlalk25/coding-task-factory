@@ -1,0 +1,170 @@
+{
+    "id": "85096e8b-9311-4e86-9332-bfe49c6b8439",
+    "task_name": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+    "trial_name": "pallets__click-ui-20261127-18124__zUz6oHQ",
+    "trial_uri": "file://coding-task-factory/runs/ui-20261127-181242/jobs/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-t2-haiku-d1/pallets__click-ui-20261127-18124__zUz6oHQ",
+    "task_id": {
+        "path": "coding-task-factory/runs/ui-20261127-181242/tasks/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch"
+    },
+    "source": null,
+    "task_checksum": "6bfd0e9a00e0da7ae8a7e10e436f2c8fe55fda4cebc4472e94e9b3633219f4d2",
+    "config": {
+        "task": {
+            "path": "coding-task-factory/runs/ui-20261127-181242/tasks/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "pallets__click-ui-20261127-18124__zUz6oHQ",
+        "trials_dir": "coding-task-factory/runs/ui-20261127-181242/jobs/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-t2-haiku-d1",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "terminus-2",
+            "import_path": null,
+            "model_name": "anthropic/claude-haiku-5-5",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "max_turns": 150
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "5756c5fb-34fd-49d7-95c6-b7016adae905",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "terminus-2",
+        "version": "2.0.0",
+        "model_info": {
+            "name": "claude-haiku-5-5",
+            "provider": "anthropic"
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 703422,
+        "n_cache_tokens": 666510,
+        "n_output_tokens": 58950,
+        "cost_usd": 0.0407508,
+        "model_usage": {
+            "claude-haiku-5-5": {
+                "n_input_tokens": 703422,
+                "n_cache_tokens": 666510,
+                "n_output_tokens": 58950,
+                "cost_usd": 0.0407508
+            }
+        },
+        "rollout_details": [],
+        "metadata": {
+            "n_episodes": 33,
+            "api_request_times_msec": [
+                3556.3690662384033,
+                2816.0080909729004,
+                4212.8589153289795,
+                5460.948944091797,
+                3284.461736679077,
+                4474.372148513794,
+                4319.253921508789,
+                6527.112007141113,
+                3820.042848587036,
+                4468.248128890991,
+                5734.099864959717,
+                6429.038763046265,
+                31681.930780410767,
+                24591.08304977417,
+                3748.4071254730225,
+                22808.42423439026,
+                4614.662170410156,
+                27796.04196548462,
+                8424.109697341919,
+                9491.261959075928,
+                3823.215961456299,
+                24883.883953094482,
+                16898.426055908203,
+                9007.177829742432,
+                7981.677055358887,
+                4942.151069641113,
+                4076.8179893493652,
+                11643.967151641846,
+                4604.501962661743,
+                10894.403219223022,
+                11485.81600189209,
+                5932.481050491333,
+                2678.2772541046143
+            ],
+            "summarization_count": 0
+        }
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.9655
+        }
+    },
+    "verifier_environment_mode": "separate",
+    "exception_info": null,
+    "started_at": "2026-11-27T13:26:00.693841Z",
+    "finished_at": "2026-11-27T13:39:13.268393Z",
+    "environment_setup": {
+        "started_at": "2026-11-27T13:26:00.851073Z",
+        "finished_at": "2026-11-27T13:26:02.735304Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-11-27T13:26:02.735389Z",
+        "finished_at": "2026-11-27T13:26:09.238172Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-11-27T13:26:09.238524Z",
+        "finished_at": "2026-11-27T13:38:57.824170Z"
+    },
+    "verifier": {
+        "started_at": "2026-11-27T13:39:01.697744Z",
+        "finished_at": "2026-11-27T13:39:13.268353Z"
+    },
+    "step_results": null
+}

@@ -1,0 +1,120 @@
+{
+    "id": "d5b9d8cc-70e2-4b1b-b7aa-2113376651f8",
+    "task_name": "pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors",
+    "trial_name": "pallets__click-ui-20261203-09563__b6R8iZR",
+    "trial_uri": "file://coding-task-factory/runs/ui-20261203-095633/jobs/pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors-oracle-d1/pallets__click-ui-20261203-09563__b6R8iZR",
+    "task_id": {
+        "path": "coding-task-factory/runs/ui-20261203-095633/tasks/pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors"
+    },
+    "source": null,
+    "task_checksum": "631bf0e04176014a949df1163ec3e261f5a14faaabd0999bbdf076e7f47ebc60",
+    "config": {
+        "task": {
+            "path": "coding-task-factory/runs/ui-20261203-095633/tasks/pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "pallets__click-ui-20261203-09563__b6R8iZR",
+        "trials_dir": "coding-task-factory/runs/ui-20261203-095633/jobs/pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors-oracle-d1",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "oracle",
+            "import_path": null,
+            "model_name": null,
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {},
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "022576c0-d8a4-4eaa-92ce-75d680c24cb4",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "oracle",
+        "version": "1.0.0",
+        "model_info": null
+    },
+    "agent_result": {
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 1.0
+        }
+    },
+    "verifier_environment_mode": "separate",
+    "exception_info": null,
+    "started_at": "2026-12-03T05:10:22.139556Z",
+    "finished_at": "2026-12-03T05:10:43.446413Z",
+    "environment_setup": {
+        "started_at": "2026-12-03T05:10:22.318674Z",
+        "finished_at": "2026-12-03T05:10:24.266365Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-03T05:10:24.266413Z",
+        "finished_at": "2026-12-03T05:10:24.266455Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-03T05:10:24.266527Z",
+        "finished_at": "2026-12-03T05:10:24.536578Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-03T05:10:29.079308Z",
+        "finished_at": "2026-12-03T05:10:43.446391Z"
+    },
+    "step_results": null
+}

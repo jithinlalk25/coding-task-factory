@@ -1,0 +1,1087 @@
+{
+ "task": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+ "solutions": [
+  {
+   "name": "sol1",
+   "trial": "pallets__click-ui-20261127-18124__7kgpqYg",
+   "reward": 0.9851,
+   "model": "haiku"
+  },
+  {
+   "name": "sol2",
+   "trial": "pallets__click-ui-20261127-18124__Cy2d7DP",
+   "reward": 0.9851,
+   "model": "haiku"
+  },
+  {
+   "name": "sol3",
+   "trial": "pallets__click-ui-20261127-18124__VmQqFna",
+   "reward": 0.5224,
+   "model": "haiku"
+  },
+  {
+   "name": "sol4",
+   "trial": "pallets__click-ui-20261127-18124__7Y3uhPk",
+   "reward": 1.0,
+   "model": "opus"
+  }
+ ],
+ "audit": [
+  {
+   "test": "test_skipped_parameters_return_todays_results",
+   "verdict": "keep",
+   "reason": "The spec says a parameter whose value is None (here `--name` has no default) gets no default item and today's results; rendering the internal UNSET sentinel as 'Sentinel.UNSET' is an implementation bug."
+  },
+  {
+   "test": "test_direct_param_shell_complete_unchanged",
+   "verdict": "keep",
+   "reason": "The spec's Unchanged row explicitly lists direct `param.shell_complete`, so the default item must be added at the get_completions level, not inside Parameter.shell_complete."
+  },
+  {
+   "test": "test_file_format_value_always_none",
+   "verdict": "keep",
+   "reason": "The spec states File.format_value always returns None, so an implementation returning 'data.txt' is wrong."
+  },
+  {
+   "test": "test_bool_option_default_rendering",
+   "verdict": "keep",
+   "reason": "A non-flag option with type=bool renders the converted default True as 'true' and env 'off' as 'false', exactly per the BoolParamType and Value rendered rules."
+  },
+  {
+   "test": "test_chain_mode_uses_chained_subcommand_setting",
+   "verdict": "keep",
+   "reason": "The spec states chained subcommands use their own setting, so 'b' (off) gives [] and 'a' (on) gives its default."
+  },
+  {
+   "test": "test_choice_enum_and_case_insensitive_defaults",
+   "verdict": "keep",
+   "reason": "Enum and case-insensitive normalization, dedup of plain items, and the case-sensitive prefix check (so 'F' yields no default item) are all stated by the spec."
+  },
+  {
+   "test": "test_dedup_only_removes_plain_items_with_same_value",
+   "verdict": "keep",
+   "reason": "The spec says to drop only plain items equal to the default string, to keep file/dir markers, and to preserve order."
+  },
+  {
+   "test": "test_default_item_attributes",
+   "verdict": "keep",
+   "reason": "The spec gives the exact CompletionItem(s, type='plain', help=label, source=ParameterSource member) and says click.ParameterSource is the same object."
+  },
+  {
+   "test": "test_default_item_for_argument_value",
+   "verdict": "keep",
+   "reason": "The spec applies the feature to arguments as well as options, with the prefix check."
+  },
+  {
+   "test": "test_default_item_for_choice_argument",
+   "verdict": "keep",
+   "reason": "A Choice argument default goes first and the remaining choices keep their order minus the duplicate, per the spec."
+  },
+  {
+   "test": "test_default_item_prefix_check_is_case_sensitive",
+   "verdict": "keep",
+   "reason": "The spec explicitly says the prefix check is case-sensitive."
+  },
+  {
+   "test": "test_default_item_prefix_match",
+   "verdict": "keep",
+   "reason": "The default item is offered only when its formatted string starts with incomplete, as the spec states."
+  },
+  {
+   "test": "test_env_var_label",
+   "verdict": "keep",
+   "reason": "The label rules for an explicit envvar, the first non-empty envvar in a list, and the auto name CLI_PORT come straight from the spec."
+  },
+  {
+   "test": "test_equals_forms",
+   "verdict": "keep",
+   "reason": "The spec says `--port=` and `--port=80` give the same results as the separate-token forms."
+  },
+  {
+   "test": "test_example_1_default_and_choice",
+   "verdict": "keep",
+   "reason": "This is the spec's own example, reproduced verbatim."
+  },
+  {
+   "test": "test_example_2_env_and_default_map_on_subcommand",
+   "verdict": "keep",
+   "reason": "Nested default_map, the auto env name CLI_SUB_PORT, and env-over-default_map precedence are all stated by the spec."
+  },
+  {
+   "test": "test_example_3_custom_completion_with_and_without_setting",
+   "verdict": "keep",
+   "reason": "Custom completions keep their order after the default item with the duplicate removed, and results are unchanged when the setting is off."
+  },
+  {
+   "test": "test_group_setting_is_not_inherited",
+   "verdict": "keep",
+   "reason": "The spec says a group's setting is not inherited by its subcommands but applies to the group's own options."
+  },
+  {
+   "test": "test_hidden_option_gets_default_item",
+   "verdict": "keep",
+   "reason": "The spec says hidden options still get the default item."
+  },
+  {
+   "test": "test_nested_group_created_with_group_group",
+   "verdict": "keep",
+   "reason": "Group.group() must accept complete_defaults, and the owning group's setting applies to its own options."
+  },
+  {
+   "test": "test_path_markers_are_kept_after_default_item",
+   "verdict": "keep",
+   "reason": "The spec says file and dir markers are kept after the default item."
+  },
+  {
+   "test": "test_precedence_env_then_default_map_then_default",
+   "verdict": "keep",
+   "reason": "The spec's precedence is env var > default_map > default."
+  },
+  {
+   "test": "test_prompt_option_does_not_prompt_during_completion",
+   "verdict": "keep",
+   "reason": "The spec says prompt=True options do not prompt and get the default item as normal."
+  },
+  {
+   "test": "test_shell_output_of_default_item",
+   "verdict": "keep",
+   "reason": "The bash, zsh and fish outputs match the spec's Shell output row exactly."
+  },
+  {
+   "test": "test_subcommand_setting_applies_under_plain_group",
+   "verdict": "keep",
+   "reason": "The spec says a subcommand's setting works under a plain group, while the group's own options are unaffected."
+  },
+  {
+   "test": "test_value_used_is_converted_value",
+   "verdict": "keep",
+   "reason": "The spec says the converted value is rendered (callable default 42, default_map '0042' as '42', env '0080' as '80') with the matching labels."
+  }
+ ],
+ "audit_passes": [
+  [
+   {
+    "test": "test_skipped_parameters_return_todays_results",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_direct_param_shell_complete_unchanged",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_file_format_value_always_none",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_bool_option_default_rendering",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_chain_mode_uses_chained_subcommand_setting",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_choice_enum_and_case_insensitive_defaults",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_dedup_only_removes_plain_items_with_same_value",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_default_item_attributes",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_default_item_for_argument_value",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_default_item_for_choice_argument",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_default_item_prefix_check_is_case_sensitive",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_default_item_prefix_match",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_env_var_label",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_equals_forms",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_example_1_default_and_choice",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_example_2_env_and_default_map_on_subcommand",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_example_3_custom_completion_with_and_without_setting",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_group_setting_is_not_inherited",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_hidden_option_gets_default_item",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_nested_group_created_with_group_group",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_path_markers_are_kept_after_default_item",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_precedence_env_then_default_map_then_default",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_prompt_option_does_not_prompt_during_completion",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_shell_output_of_default_item",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_subcommand_setting_applies_under_plain_group",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_value_used_is_converted_value",
+    "verdict": "keep"
+   }
+  ],
+  [
+   {
+    "test": "test_skipped_parameters_return_todays_results",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_direct_param_shell_complete_unchanged",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_file_format_value_always_none",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_bool_option_default_rendering",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_chain_mode_uses_chained_subcommand_setting",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_choice_enum_and_case_insensitive_defaults",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_dedup_only_removes_plain_items_with_same_value",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_default_item_attributes",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_default_item_for_argument_value",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_default_item_for_choice_argument",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_default_item_prefix_check_is_case_sensitive",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_default_item_prefix_match",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_env_var_label",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_equals_forms",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_example_1_default_and_choice",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_example_2_env_and_default_map_on_subcommand",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_example_3_custom_completion_with_and_without_setting",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_group_setting_is_not_inherited",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_hidden_option_gets_default_item",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_nested_group_created_with_group_group",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_path_markers_are_kept_after_default_item",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_precedence_env_then_default_map_then_default",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_prompt_option_does_not_prompt_during_completion",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_shell_output_of_default_item",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_subcommand_setting_applies_under_plain_group",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_value_used_is_converted_value",
+    "verdict": "keep"
+   }
+  ]
+ ],
+ "scenarios": 86,
+ "differing": 49,
+ "verdict_counts": {
+  "gold": 48,
+  "other": 0,
+  "none": 0,
+  "unspecified": 1
+ },
+ "verdicts": [
+  {
+   "id": "s_fmt_bool",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Strings are parsed as bool and Click's existing str_to_bool maps \"\" to False, so \"\" must format as \"false\"."
+  },
+  {
+   "id": "s_fmt_file",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "File.format_value always returns None."
+  },
+  {
+   "id": "s_ex_port",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The spec example gives [('8080','default','DEFAULT')] for --port with an empty incomplete."
+  },
+  {
+   "id": "s_ex_color",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The default item comes first and the duplicate plain 'green' is dropped, as in the example."
+  },
+  {
+   "id": "s_color_g",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "'green' starts with 'g', so the default item is prepended and the plain duplicate from Choice is dropped."
+  },
+  {
+   "id": "s_port_prefix",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The default item is offered only when '8080' starts with incomplete, which holds for '80' and '8080' but not for '9' or '80801'."
+  },
+  {
+   "id": "s_prefix_case_sensitive",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The prefix check is case-sensitive, so 'Hello' matches 'H' but not 'h'."
+  },
+  {
+   "id": "s_env_explicit",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The env value is converted (0080 becomes 80) and labelled with the explicit envvar name."
+  },
+  {
+   "id": "s_env_list_first",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "For an envvar list, the label uses the first non-empty name, PROBE_PA."
+  },
+  {
+   "id": "s_env_list_second_set",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2"
+   ],
+   "reason": "The label is the first non-empty name in the list (PROBE_QA), even though the value came from PROBE_QB."
+  },
+  {
+   "id": "s_env_auto",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Without an explicit envvar the auto name CLI_PORT is used in the label."
+  },
+  {
+   "id": "s_env_empty_explicit_auto",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "An empty explicit envvar does not count, so the label falls back to the auto name CLI_PORT."
+  },
+  {
+   "id": "s_env_auto_sub",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The subcommand auto name is CLI_SUB_PORT and the value is converted to '11'."
+  },
+  {
+   "id": "s_default_map",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "A default_map value is converted to '42' and labelled 'configured default'."
+  },
+  {
+   "id": "s_default_map_no_default",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "A default_map source applies even when the option has no default."
+  },
+  {
+   "id": "s_default_map_nested",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Nested default_map entries for a subcommand are explicitly supported."
+  },
+  {
+   "id": "s_default_map_deep",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Nested default_map lookup works at any depth via Context, and '07' converts to '7'."
+  },
+  {
+   "id": "s_precedence_env",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The env var takes precedence over default_map and the default."
+  },
+  {
+   "id": "s_precedence_map",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "With no env var set, default_map takes precedence over the default."
+  },
+  {
+   "id": "s_env_empty_value",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Click treats an empty env var as unset, so default_map wins."
+  },
+  {
+   "id": "s_callable_default",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "A callable default lambda: 42 is rendered as '42'."
+  },
+  {
+   "id": "s_falsy_defaults",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Only a None value suppresses the item, so 0, '' and False are offered; 'false' does not start with 't'."
+  },
+  {
+   "id": "s_converted_types",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The converted value is rendered: '1.50' becomes '1.5' and the clamped 50 becomes '10'."
+  },
+  {
+   "id": "s_bool_sources",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Bool values from default_map and env are converted and formatted as 'true' and 'false'."
+  },
+  {
+   "id": "s_other_given",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Only the option's own command-line value suppresses its item; another option being given does not."
+  },
+  {
+   "id": "s_path_type",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The default item is prepended and the 'file'/'dir' markers are kept."
+  },
+  {
+   "id": "s_hidden_value",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "A hidden option still gets the default item."
+  },
+  {
+   "id": "s_equals_form",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "--port= and --port=80 behave like --port '' and --port 80."
+  },
+  {
+   "id": "s_scope_group_not_inherited",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The group's own option gets the item, but the setting is not inherited by the subcommand."
+  },
+  {
+   "id": "s_scope_sub_under_plain",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "A subcommand's setting works under a plain group, and the plain group's own option gets no item."
+  },
+  {
+   "id": "s_scope_nested_group",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Only the owning command's setting counts: mid has it, leaf does not."
+  },
+  {
+   "id": "s_chain",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Chained subcommands use their own setting, so only 'a' offers its default."
+  },
+  {
+   "id": "s_command_collection",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The subcommand's own setting counts and subcommand-name completion is unchanged."
+  },
+  {
+   "id": "s_argument_default",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Argument values also get the default item, subject to the prefix match."
+  },
+  {
+   "id": "s_argument_sources",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The env var and default_map sources apply to arguments with the same labels."
+  },
+  {
+   "id": "s_argument_second",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The argument being completed gets its own default item."
+  },
+  {
+   "id": "s_choice_enum_default",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "An enum default formats as 'GREEN', comes first with the duplicate dropped, and the prefix check is case-sensitive."
+  },
+  {
+   "id": "s_choice_casefold_default",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "A case-insensitive Choice normalizes 'GREEN' to 'green', which comes first with its duplicate dropped."
+  },
+  {
+   "id": "s_choice_token_normalize_default",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "token_normalize_func=str.upper makes 'a' format as 'A', which is offered first and deduped."
+  },
+  {
+   "id": "s_custom_completer_dedup",
+   "verdict": "unspecified",
+   "required": "unspecified",
+   "impls": [],
+   "reason": "Both outcomes are errors from a raw str in a mixed list, and the spec does not fix which attribute access fails first."
+  },
+  {
+   "id": "s_custom_format_value",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The type's own format_value is used, and None from it suppresses the item."
+  },
+  {
+   "id": "s_source_identity",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "source is the ParameterSource member and the item type is 'plain'."
+  },
+  {
+   "id": "s_shell_bash",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Bash output formats the default item like any other item, e.g. plain,8080."
+  },
+  {
+   "id": "s_shell_zsh",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Zsh output formats the item as plain\\n8080\\ndefault."
+  },
+  {
+   "id": "s_shell_fish",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Fish output formats the item as plain,8080\\tdefault."
+  },
+  {
+   "id": "s_shell_env_path",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The env-labelled default item is prepended and the file marker is kept in every shell."
+  },
+  {
+   "id": "s_shell_standalone_false",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Shell completion output includes the default item regardless of standalone_mode."
+  },
+  {
+   "id": "s_flags",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Flags take no value, so completion falls to the argument, which gets its default only when complete_defaults=True."
+  },
+  {
+   "id": "s_hidden_env",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "A hidden option gets the item, labelled with the first non-empty envvar in the list."
+  }
+ ],
+ "today_probe": {
+  "scenarios": 42,
+  "differing": 0,
+  "verdicts": [],
+  "flags": []
+ },
+ "version": "repaired",
+ "repair": {
+  "task": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+  "flags": {
+   "tests": 4,
+   "gold": 0,
+   "today": 0
+  },
+  "rounds": [
+   {
+    "round": 1,
+    "gold_ok": true,
+    "repair_tries": 0,
+    "spec_repaired": false,
+    "differing": 2,
+    "verdict_counts": {
+     "gold": 1,
+     "other": 1,
+     "none": 0,
+     "unspecified": 0
+    },
+    "error": null,
+    "left": {
+     "gold": 1,
+     "today": 0
+    }
+   },
+   {
+    "round": 2,
+    "gold_ok": true,
+    "repair_tries": 0,
+    "spec_repaired": false,
+    "differing": 2,
+    "verdict_counts": {
+     "gold": 2,
+     "other": 0,
+     "none": 0,
+     "unspecified": 0
+    },
+    "error": null,
+    "left": {
+     "gold": 0,
+     "today": 0
+    }
+   }
+  ],
+  "status": "repaired",
+  "result_stands": false,
+  "f2p_before": 71,
+  "f2p_after": 67,
+  "tests_changed": true,
+  "spec_changed": false,
+  "structure": [],
+  "trace_untraceable": [],
+  "mutation": {
+   "ok": true,
+   "kill_rate": 0.8
+  }
+ },
+ "audit_before_repair": [
+  {
+   "test": "test_direct_param_shell_complete_unchanged",
+   "verdict": "keep",
+   "reason": "The spec's Unchanged row explicitly lists direct `param.shell_complete` / `Choice.shell_complete`, so calling it directly must not prepend the default item; the implementation must change."
+  },
+  {
+   "test": "test_env_var_label[envvar2-env2-None-expect2]",
+   "verdict": "fix",
+   "reason": "The spec's 'for a list, the first non-empty one' can mean the first non-empty name or the first variable with a non-empty value, so expecting CDT_SECOND when CDT_FIRST is set to '' is not unambiguously stated; this case is removed."
+  },
+  {
+   "test": "test_env_var_label[envvar3-env3-None-expect3]",
+   "verdict": "fix",
+   "reason": "Labelling by the variable that supplied the value (CDT_SECOND) rather than the first non-empty name in the list (CDT_FIRST) depends on the same ambiguous wording; this case is removed."
+  },
+  {
+   "test": "test_env_var_label[CDT_PORT-env5-CLI-expect5]",
+   "verdict": "fix",
+   "reason": "The spec says to use 'the explicit envvar if non-empty', and the name CDT_PORT is non-empty, so expecting the auto name CLI_PORT relies on a value-based reading the spec does not clearly state; this case is removed."
+  },
+  {
+   "test": "test_env_var_label[envvar6-env6-CLI-expect6]",
+   "verdict": "fix",
+   "reason": "The explicit list has a non-empty first name, so the spec text does not clearly require falling back to the auto name CLI_PORT; this case is removed."
+  },
+  {
+   "test": "test_skipped_parameters_return_todays_results",
+   "verdict": "keep",
+   "reason": "The spec states that a `None` value and `multiple`/`nargs`/`expose_value=False` parameters get no default item, and an option without a default must never render the internal UNSET sentinel."
+  }
+ ],
+ "audit_applied": [
+  {
+   "test": "test_env_var_label[envvar2-env2-None-expect2]",
+   "verdict": "fix",
+   "reason": "The spec's 'for a list, the first non-empty one' can mean the first non-empty name or the first variable with a non-empty value, so expecting CDT_SECOND when CDT_FIRST is set to '' is not unambiguously stated; this case is removed."
+  },
+  {
+   "test": "test_env_var_label[envvar3-env3-None-expect3]",
+   "verdict": "fix",
+   "reason": "Labelling by the variable that supplied the value (CDT_SECOND) rather than the first non-empty name in the list (CDT_FIRST) depends on the same ambiguous wording; this case is removed."
+  },
+  {
+   "test": "test_env_var_label[CDT_PORT-env5-CLI-expect5]",
+   "verdict": "fix",
+   "reason": "The spec says to use 'the explicit envvar if non-empty', and the name CDT_PORT is non-empty, so expecting the auto name CLI_PORT relies on a value-based reading the spec does not clearly state; this case is removed."
+  },
+  {
+   "test": "test_env_var_label[envvar6-env6-CLI-expect6]",
+   "verdict": "fix",
+   "reason": "The explicit list has a non-empty first name, so the spec text does not clearly require falling back to the auto name CLI_PORT; this case is removed."
+  }
+ ],
+ "post_recheck_audit": true
+}

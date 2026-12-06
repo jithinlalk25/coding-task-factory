@@ -1,0 +1,370 @@
+{
+ "task": "pallets__click-ui-20261203-095633-04-group-default-command-dispatch",
+ "solutions": [
+  {
+   "name": "sol1",
+   "trial": "pallets__click-ui-20261203-09563__Qpi3RTN",
+   "reward": 0.9355,
+   "model": "haiku"
+  },
+  {
+   "name": "sol2",
+   "trial": "pallets__click-ui-20261203-09563__T2GAdoc",
+   "reward": 0.9677,
+   "model": "haiku"
+  },
+  {
+   "name": "sol3",
+   "trial": "pallets__click-ui-20261203-09563__cecS7kL",
+   "reward": 0.9516,
+   "model": "haiku"
+  },
+  {
+   "name": "sol4",
+   "trial": "pallets__click-ui-20261203-09563__HRyXpbb",
+   "reward": 1.0,
+   "model": "opus"
+  }
+ ],
+ "audit": [
+  {
+   "test": "test_chain_default_only_without_command_tokens[args0-expected0]",
+   "verdict": "keep",
+   "reason": "The spec says empty args run the default regardless of invoke_without_command, and that a chain default runs when no command tokens remain, with invoked_subcommand '*' and a one-element result list; the reference implementation's 'Missing command.' error is an implementation bug."
+  },
+  {
+   "test": "test_completion_dedup_and_positional_dispatch",
+   "verdict": "keep",
+   "reason": "The spec requires the default's help to get the ' (default)' suffix, group items first, then the items from completing 'cli run <incomplete>' with duplicates ('status') dropped, and 'cli value <TAB>' to complete inside the default, which is exactly what the test asserts."
+  },
+  {
+   "test": "test_completion_examples",
+   "verdict": "keep",
+   "reason": "Each expectation follows directly from the completion rules: the suffixed run help, merged alice/bob after the group items, '--' giving --verbose, --help, --fast with the duplicate --help dropped, and '--fast <TAB>' and 'a' completing inside the default."
+  },
+  {
+   "test": "test_registered_name_differs_from_command_name",
+   "verdict": "keep",
+   "reason": "The spec says the item help becomes '(default)' alone when the short help is empty, and completing 'tool go \"\"' yields nothing more, so [('go', '(default)')] is exactly what the spec states."
+  }
+ ],
+ "audit_passes": [
+  [
+   {
+    "test": "test_chain_default_only_without_command_tokens[args0-expected0]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_completion_dedup_and_positional_dispatch",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_completion_examples",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_registered_name_differs_from_command_name",
+    "verdict": "keep"
+   }
+  ],
+  [
+   {
+    "test": "test_chain_default_only_without_command_tokens[args0-expected0]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_completion_dedup_and_positional_dispatch",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_completion_examples",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_registered_name_differs_from_command_name",
+    "verdict": "keep"
+   }
+  ]
+ ],
+ "scenarios": 99,
+ "differing": 18,
+ "verdict_counts": {
+  "gold": 13,
+  "other": 0,
+  "none": 0,
+  "unspecified": 5
+ },
+ "verdicts": [
+  {
+   "id": "s_unknown_both",
+   "verdict": "unspecified",
+   "required": "unspecified",
+   "impls": [],
+   "reason": "The two outcomes differ only in NoSuchOption message wording, and the spec is not consistent on it: the example shows 'No such option: --bogus', while raising 8.5.1's own NoSuchOption gives \"No such option '--bogus'.\"."
+  },
+  {
+   "id": "s_unknown_after_value",
+   "verdict": "unspecified",
+   "required": "unspecified",
+   "impls": [],
+   "reason": "The default gets all remaining tokens and both outcomes agree on that; the only difference is message wording, which the spec does not settle consistently."
+  },
+  {
+   "id": "s_group_opt_after_value",
+   "verdict": "unspecified",
+   "required": "unspecified",
+   "impls": [],
+   "reason": "Both outcomes route '--verbose' to the default as a remaining token; they differ only in NoSuchOption message wording."
+  },
+  {
+   "id": "s_chain_empty",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "Chain rule: when no command tokens remain the default runs, invoked_subcommand is '*' and the result callback gets a one-element list."
+  },
+  {
+   "id": "s_chain_group_opts_only",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "Chain rule: after the group option is consumed no command tokens remain, so the default runs with sub='*'."
+  },
+  {
+   "id": "s_chain_unknown_token",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "Usage rule: group usage errors include the write_usage_alternative 'or:' line for a resolvable, non-hidden default, and chain mode is not excluded."
+  },
+  {
+   "id": "s_chain_unknown_option",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "The group-level NoSuchOption is a group usage error, so it must include the 'or:' line for the resolvable default."
+  },
+  {
+   "id": "s_chain_help",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "Usage rule: --help shows the second 'or:' line for a resolvable, non-hidden default, with no exception for chain groups."
+  },
+  {
+   "id": "s_comp_top_empty",
+   "verdict": "gold",
+   "required": "C",
+   "impls": [
+    "gold",
+    "sol4"
+   ],
+   "reason": "Completion rule: the default's own item gets the ' (default)' suffix, group items come first, then the items from completing 'cli run ' with their own help (None)."
+  },
+  {
+   "id": "s_comp_top_dash",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Group options come first, then the default's option items with their own help; the duplicate --help is dropped and no suffix is added to options."
+  },
+  {
+   "id": "s_comp_top_prefixes",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol4"
+   ],
+   "reason": "Merged default completions supply 'alice' for 'a', and the 'run' row carries the ' (default)' suffix."
+  },
+  {
+   "id": "s_comp_no_help",
+   "verdict": "gold",
+   "required": "C",
+   "impls": [
+    "gold",
+    "sol4"
+   ],
+   "reason": "With empty help the default's item shows '(default)' alone, followed by the merged default completions."
+  },
+  {
+   "id": "s_comp_after_unknown_opt",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "'cli --fast <TAB>' completes inside the default, giving its argument values and its remaining options."
+  },
+  {
+   "id": "s_comp_after_group_opt",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol4"
+   ],
+   "reason": "After only a group option, completion stays at group level with the suffix on the default's item and the default's items merged in."
+  },
+  {
+   "id": "s_comp_custom_name",
+   "verdict": "gold",
+   "required": "C",
+   "impls": [
+    "gold",
+    "sol4"
+   ],
+   "reason": "The registered name 'go' gets the suffix, and the items from completing 'cli go ' are merged with their own help."
+  },
+  {
+   "id": "s_name_error_usage",
+   "verdict": "unspecified",
+   "required": "unspecified",
+   "impls": [],
+   "reason": "Both outcomes use the registered name 'go' in the error usage; they differ only in NoSuchOption message wording."
+  },
+  {
+   "id": "s_nested_unknown",
+   "verdict": "unspecified",
+   "required": "unspecified",
+   "impls": [],
+   "reason": "Both outcomes descend to the leaf and raise its NoSuchOption; they differ only in message wording."
+  },
+  {
+   "id": "s_nested_comp",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The outer default 'inner' must carry the ' (default)' suffix, followed by the merged inner completions including 'leaf' with its own suffix."
+  }
+ ],
+ "today_probe": {
+  "scenarios": 50,
+  "differing": 0,
+  "verdicts": [],
+  "flags": []
+ },
+ "version": "repaired",
+ "repair": {
+  "task": "pallets__click-ui-20261203-095633-04-group-default-command-dispatch",
+  "flags": {
+   "tests": 3,
+   "gold": 0,
+   "today": 0
+  },
+  "rounds": [
+   {
+    "round": 1,
+    "gold_ok": true,
+    "repair_tries": 0,
+    "spec_repaired": false,
+    "differing": 11,
+    "verdict_counts": {
+     "gold": 6,
+     "other": 0,
+     "none": 0,
+     "unspecified": 5
+    },
+    "error": null,
+    "left": {
+     "gold": 0,
+     "today": 0
+    }
+   }
+  ],
+  "status": "repaired",
+  "result_stands": false,
+  "f2p_before": 63,
+  "f2p_after": 62,
+  "tests_changed": true,
+  "spec_changed": false,
+  "structure": [],
+  "trace_untraceable": [],
+  "mutation": {
+   "ok": false,
+   "kill_rate": 0.7
+  }
+ },
+ "audit_before_repair": [
+  {
+   "test": "test_unknown_option_raises_default_no_such_option",
+   "verdict": "fix",
+   "reason": "The spec requires the default's NoSuchOption to be raised after the group callback, with the default's usage lines and exit 2, but the exact `No such option: --bogus` wording in the example contradicts this repository's existing NoSuchOption message format (`No such option '--bogus'.`), so the test now checks the callback output, usage lines, the error prefix and the option name without pinning the wording."
+  },
+  {
+   "test": "test_registered_name_differs_from_command_name",
+   "verdict": "fix",
+   "reason": "The info_name, default_map, envvar, usage-line and completion assertions follow the spec, but the exact `No such option: --bogus` wording contradicts the repository's existing NoSuchOption format, so only that line is relaxed to check the error prefix and the option name."
+  },
+  {
+   "test": "test_completion_examples",
+   "verdict": "keep",
+   "reason": "The spec says group items come first, followed by the items from completing `cli <registered_name> <incomplete>` with duplicates dropped, and that `cli --fast <TAB>` completes inside the default, which is exactly what this test asserts and what the implementation fails to merge."
+  },
+  {
+   "test": "test_completion_dedup_and_positional_dispatch",
+   "verdict": "keep",
+   "reason": "The spec explicitly requires merging the default's completions after the group items with duplicate values dropped, and requires `cli value <TAB>` to complete inside the default, so `zed` must appear and `s1`/`s2` must complete."
+  },
+  {
+   "test": "test_chain_sibling_completion_marks_default",
+   "verdict": "drop",
+   "reason": "The spec describes the `(default)` suffix in the context of the group's own completion listing and says nothing about chain sibling completions produced from inside a subcommand, so the assertion is not clearly stated and has no fair spec-only replacement."
+  }
+ ],
+ "audit_applied": [
+  {
+   "test": "test_unknown_option_raises_default_no_such_option",
+   "verdict": "fix",
+   "reason": "The spec requires the default's NoSuchOption to be raised after the group callback, with the default's usage lines and exit 2, but the exact `No such option: --bogus` wording in the example contradicts this repository's existing NoSuchOption message format (`No such option '--bogus'.`), so the test now checks the callback output, usage lines, the error prefix and the option name without pinning the wording."
+  },
+  {
+   "test": "test_registered_name_differs_from_command_name",
+   "verdict": "fix",
+   "reason": "The info_name, default_map, envvar, usage-line and completion assertions follow the spec, but the exact `No such option: --bogus` wording contradicts the repository's existing NoSuchOption format, so only that line is relaxed to check the error prefix and the option name."
+  },
+  {
+   "test": "test_chain_sibling_completion_marks_default",
+   "verdict": "drop",
+   "reason": "The spec describes the `(default)` suffix in the context of the group's own completion listing and says nothing about chain sibling completions produced from inside a subcommand, so the assertion is not clearly stated and has no fair spec-only replacement."
+  }
+ ],
+ "post_recheck_audit": true
+}

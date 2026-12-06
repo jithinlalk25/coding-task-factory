@@ -1,0 +1,159 @@
+{
+ "slug": "inherit-default-map-from-ancestors",
+ "title": "Context(inherit_default_map=...): fall back to ancestor default_map entries for parameter defaults",
+ "summary": "click.Context gains an `inherit_default_map: bool | None = None` setting, accepted through context_settings, Command.main/make_context extras and the Context constructor, and stored as the bool attribute `Context.inherit_default_map`. None means the context copies its parent's value, and a root context with None gets False. When the setting is True, `Context.lookup_default(name)` first checks the context's own default_map, exactly as today. If the name is not found there, it walks the ancestor contexts nearest-first and uses the first ancestor default_map entry for `name` whose value is neither UNSET nor a Mapping; Mapping values are subcommand sections and are skipped. A new public `Context.get_default_map_origin(name)` returns the context whose default_map supplies the value: self, an ancestor, or None. A new `click.pass_default_map_key(key)` decorator passes the resolved value to a callback. `CliRunner(context_settings=...)` applies context settings to every invoke, and per-invoke keyword extras override them key by key.",
+ "interactions": [
+  "default_map sections: when a context's own default_map contains the name, that value is used even when it is None, 0, False or '' (an existing present key counts as found), and ancestors are not consulted. An ancestor entry whose value is a Mapping (for example the section {'sub': {...}}) is skipped and the walk continues to the next ancestor.",
+  "ParameterSource and precedence: a value taken from an ancestor's default_map has ParameterSource.DEFAULT_MAP. The order is command line > envvar (explicit envvar or auto_envvar_prefix) > own default_map > nearest ancestor default_map > ... > root default_map > the parameter's own default. With the setting False, ancestors are never consulted and today's behaviour is unchanged.",
+  "Help defaults (show_default): Option help shows an inherited value as `[default: <value>]` exactly like an own default_map value. An inherited callable is not called for help and renders as `(dynamic)`; at parse time it is called with no arguments.",
+  "Prompts: an option with prompt=True whose value comes from an ancestor's default_map still prompts, as default_map values do today. The inherited value is offered as the prompt default, and accepting it with an empty line gives ParameterSource.PROMPT.",
+  "Chain mode: every chained subcommand's context resolves inherited defaults against the chain group's context and then its ancestors. Each chained command that inherits the setting uses the same ancestor values.",
+  "Context.invoke(other_cmd) and Context.forward: the sub-context created for other_cmd inherits the flag from the invoking context. Parameters not passed as kwargs are filled from the inherited lookup, and an inherited None stays None.",
+  "Deprecated parameters: a deprecated option whose value comes from an ancestor's default_map does not print the DeprecationWarning, because the source is DEFAULT_MAP (the existing `source < DEFAULT_MAP` rule).",
+  "Multi-value parameters: an inherited string value for an option with nargs != 1 is split with the type's split_envvar_value, exactly like an own default_map string.",
+  "Setting inheritance: a subcommand whose context_settings set inherit_default_map=False disables the fallback for itself and for its descendants that do not set the key. A deeper descendant that sets it True again walks all of its ancestors, including the one that disabled it.",
+  "CliRunner(context_settings=...): the mapping is stored on `CliRunner.context_settings` (an empty dict by default) and passed as Command.main extras on every invoke. A keyword given to invoke with the same name wins. Because the settings arrive as main extras, they override the root command's own context_settings but not a subcommand's context_settings.",
+  "pass_default_map_key(key): it passes `get_current_context().lookup_default(key)` as the first positional argument, through ctx.invoke like pass_meta_key. The inheritance rules apply, a callable value is called, and a key found nowhere passes None."
+ ],
+ "touched_files": [
+  "src/click/core.py",
+  "src/click/decorators.py",
+  "src/click/testing.py",
+  "src/click/__init__.py"
+ ],
+ "difficulty_notes": "The obvious edit changes only `lookup_default`. Parameter.get_default and Parameter.consume_value also call the private `_default_map_has` to tell a present None from a missing key. If that check is not taught the same cascade, an inherited None or callable is silently dropped, or the source falls back to DEFAULT. The `call=False` path must return an inherited callable uncalled so that help shows `(dynamic)`. Ancestor Mapping values must be skipped while own Mapping values keep being returned. The flag has to reach sub-contexts created by `_make_sub_context` (Context.invoke) and chain-mode contexts, not only those created through make_context. The CliRunner settings must flow as main extras, which gives them a precedence different from both the subcommand's context_settings and the per-invoke kwargs. The origin introspection must agree with the value actually used on every path.",
+ "integration_points": [
+  "core.py: Context.__init__ \u2014 new `inherit_default_map` keyword (appended last), resolved from the parent when None, False at the root",
+  "core.py: Context._default_map_has / Context.lookup_default \u2014 ancestor cascade when inherit_default_map is True, skipping UNSET and Mapping values in ancestors, honouring call=False",
+  "core.py: Context.get_default_map_origin \u2014 new public method returning the supplying context or None",
+  "core.py: Parameter.get_default / Parameter.consume_value \u2014 must use the cascaded presence check so that inherited None and callable values keep DEFAULT_MAP semantics",
+  "core.py: Option.get_help_extra / Option.prompt_for_value \u2014 read defaults through get_default and must reflect inherited values",
+  "core.py: Context._make_sub_context / Context.invoke \u2014 sub-contexts inherit the flag",
+  "decorators.py: pass_default_map_key \u2014 new decorator mirroring pass_meta_key",
+  "testing.py: CliRunner.__init__ / CliRunner.invoke \u2014 new context_settings stored on the runner and merged under the per-invoke extras before calling main",
+  "__init__.py: export pass_default_map_key"
+ ],
+ "breakage_risks": [
+  "With inherit_default_map unset, a subcommand whose parent section lacks its name keeps default_map None and uses the parameter defaults with ParameterSource.DEFAULT.",
+  "Context.lookup_default returns None for a missing key and returns the callable itself with call=False, for its own default_map.",
+  "An own default_map key holding None still counts as present (DEFAULT_MAP source, value None) instead of falling back to the parameter default.",
+  "Context.to_info_dict must not gain an 'inherit_default_map' key (test_info_dict compares whole dicts).",
+  "The Context constructor's existing positional parameter order must not change (the new parameter is appended).",
+  "CliRunner.invoke still pops prog_name from extra and defaults it to cli.name or 'root', and a runner without context_settings passes exactly the same extras to main as before.",
+  "Deprecated parameters fed from default_map keep emitting no DeprecationWarning.",
+  "A string default_map value for an nargs>1 option is still split with split_envvar_value.",
+  "Help pages of commands without the setting stay byte-identical, including '(dynamic)' for callable defaults."
+ ],
+ "per_file": [
+  {
+   "file": "src/click/core.py",
+   "changes": "Context: new `inherit_default_map` constructor keyword and attribute, inherited from the parent and False at the root. New private helper that finds the context supplying `name` (own default_map first, then ancestors nearest-first when enabled, skipping UNSET and Mapping ancestor values). `_default_map_has` and `lookup_default` (both call modes) are rewritten on top of that helper. New public `get_default_map_origin(name)`. Parameter.get_default/consume_value keep working through the cascaded presence check. Sub-contexts made by _make_sub_context and in chain mode inherit the flag through the constructor."
+  },
+  {
+   "file": "src/click/decorators.py",
+   "changes": "New public `pass_default_map_key(key, *, doc_description=None)`. It reads `get_current_context().lookup_default(key)` (inheritance-aware, callable values called, None when absent) and invokes the callback through ctx.invoke with that value as the first argument, with a generated docstring like pass_meta_key."
+  },
+  {
+   "file": "src/click/testing.py",
+   "changes": "CliRunner gains `context_settings: Mapping[str, Any] | None = None`, stored as a dict on `self.context_settings`. CliRunner.invoke builds the main() extras as {**self.context_settings, **extra} after popping prog_name, so per-invoke keywords win key by key and the runner settings act as main extras."
+  },
+  {
+   "file": "src/click/__init__.py",
+   "changes": "Export `pass_default_map_key`."
+  }
+ ],
+ "hazards": [
+  {
+   "category": "ordering and precedence",
+   "file": "src/click/core.py",
+   "behaviour": "An own default_map entry with a falsy value (False, 0, None) beats a truthy ancestor entry for the same name, and an envvar beats any inherited value. A cascade written as `own or inherited` gets this wrong."
+  },
+  {
+   "category": "spreading into child scopes",
+   "file": "src/click/core.py",
+   "behaviour": "In a chain group, each chained subcommand and any command run through ctx.invoke(other_cmd) resolve inherited defaults from the group's and root's default_map. Sub-contexts built by _make_sub_context must carry the flag."
+  },
+  {
+   "category": "introspection",
+   "file": "src/click/core.py",
+   "behaviour": "ctx.get_parameter_source(name) is DEFAULT_MAP for an inherited value, including an inherited None. ctx.get_default_map_origin(name) returns the exact ancestor Context object that supplied it, and None when the setting is off."
+  },
+  {
+   "category": "rendered value vs stored value",
+   "file": "src/click/core.py",
+   "behaviour": "With show_default=True, the subcommand's help shows `[default: <inherited value>]`, and `(dynamic)` for an inherited callable, while the parsed value is the called result."
+  },
+  {
+   "category": "another entry point or input form",
+   "file": "src/click/testing.py",
+   "behaviour": "CliRunner(context_settings={'inherit_default_map': True, 'default_map': {...}}) takes effect for invoke() without extras, overrides the root command's own context_settings, and is overridden by invoke(default_map=...) for that call only."
+  },
+  {
+   "category": "spreading into child scopes",
+   "file": "src/click/decorators.py",
+   "behaviour": "A subcommand callback decorated with pass_default_map_key('region') receives the root default_map's 'region' value when inheritance is enabled, and None when it is disabled on that subcommand."
+  }
+ ],
+ "building_block": "context_setting",
+ "subsystem": "context_config_inheritance",
+ "shape": "composite",
+ "plan_gate": {
+  "tries": [
+   [
+    "core.py",
+    "decorators.py",
+    "testing.py"
+   ]
+  ],
+  "ok": true
+ },
+ "block_gate": {
+  "block": "context_setting",
+  "used_before": 1,
+  "unused": [],
+  "ok": true,
+  "tries": [
+   "context_setting"
+  ]
+ },
+ "novelty": {
+  "verdict": "novel",
+  "evidence": [
+   {
+    "source": "CHANGES.md (8.6.0 unreleased)",
+    "ref": "CliRunner.invoke accepts a new context_settings argument {issue}`2110` {pr}`3896`",
+    "why": "This overlaps only on a side detail. Upstream adds per-invoke context_settings; the plan adds a CliRunner-level context_settings default merged with per-invoke extras. It does not provide ancestor default_map inheritance."
+   },
+   {
+    "source": "docs/options.md",
+    "ref": "paragraph 162",
+    "why": "The documented precedence uses only the default_map of the active Context. There is no ancestor fallback, so the docs contain no recipe for this behaviour."
+   },
+   {
+    "source": "docs/commands.md",
+    "ref": "paragraph 76",
+    "why": "This shows nested default_map sections for subcommands, which is today's mechanism. It does not fall back to parent entries."
+   },
+   {
+    "source": "pallets/click PRs",
+    "ref": "#1070 [PR closed] additional param for Parameters to specify complex default_map lookup",
+    "why": "The title suggests a per-parameter custom lookup rather than context-level inheritance from ancestor default_maps, so it is not clearly the same request."
+   },
+   {
+    "source": "identifier search",
+    "ref": "inherit_default_map, get_default_map_origin, pass_default_map_key",
+    "why": "None of these names occurs on Click main."
+   }
+  ],
+  "disclosure": "Checked Click main CHANGES, docs and issue/PR titles: Click has no ancestor default_map inheritance (only per-invoke CliRunner context_settings exists upstream, in PR #3896), and no known extension provides this.",
+  "reason": "The core of the feature is an opt-in context setting that makes lookup_default walk ancestor contexts' default_maps, plus an origin query and a pass decorator. Click main does not provide this, and the docs only show nested per-subcommand sections. The only upstream overlap is CliRunner context_settings, which is a side detail with a different API shape (per-invoke rather than runner-level), so it does not justify an upstream verdict. No listed issue or PR clearly asks for parent default_map fallback; #1070 concerns custom per-parameter lookup. I know of no well-known third-party package that provides this.",
+  "reject": false,
+  "main_commit": "08b803c"
+ },
+ "dedupe": {
+  "duplicate": false,
+  "duplicate_of": "",
+  "reason": "The new feature lets a context fall back to ancestor default_map entries for parameter defaults. No earlier feature covers default_map inheritance. The closest one, context-scoped environ mapping, is about envvar resolution, which is a different capability.",
+  "compared": 8
+ }
+}

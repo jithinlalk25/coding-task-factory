@@ -1,0 +1,70 @@
+{
+ "cand": "c06",
+ "cell": "output_styling_streams",
+ "slug": "echo-wrap-to-help-width",
+ "title": "click.echo(wrap=...): paragraph-aware wrapping at the help-page width, with a configurable CliRunner terminal width",
+ "status": "rejected",
+ "plan_secs": 92.1,
+ "guard_precheck": {
+  "rounds": [
+   {
+    "guards": 18,
+    "failing_on_base": []
+   }
+  ]
+ },
+ "f2p": 94,
+ "p2p": 2452,
+ "attempts": 1,
+ "first_pass": true,
+ "gold_stats": {
+  "files": 4,
+  "hunks": 14,
+  "added": 119,
+  "removed": 11
+ },
+ "spread": {
+  "files": 4,
+  "hunks": 14,
+  "added": 119,
+  "removed": 11,
+  "file_names": [
+   "formatting.py",
+   "termui.py",
+   "testing.py",
+   "utils.py"
+  ],
+  "rewrite": 0.092,
+  "ok": false,
+  "reason": "files=4 (need 3), rewrite=0.092 (need 0.3)"
+ },
+ "trace": [
+  {
+   "lean_words": 590,
+   "untraceable": 0,
+   "in_full": 0
+  }
+ ],
+ "guards": 18,
+ "mutation_repair": {
+  "survived": [
+   "src/click/formatting.py#1"
+  ],
+  "verdicts": {
+   "src/click/formatting.py#1": "covered"
+  },
+  "tests_added": [],
+  "tests_dropped": [
+   "test_help_formatter_width_uses_get_text_width_for_zero_max_width"
+  ],
+  "pruned": []
+ },
+ "mutation": {
+  "ok": false,
+  "hunks_survived": 1,
+  "kill_rate": 0.95,
+  "error": null
+ },
+ "reason": "mutation: 1 changed block(s) of the reference solution can be reverted without any test failing (src/click/formatting.py#1); mutant kill rate 0.95",
+ "secs": 653.3
+}

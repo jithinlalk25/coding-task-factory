@@ -1,0 +1,30 @@
+{
+ "run_id": "ui-20261127-181242",
+ "status": "ok",
+ "config": {
+  "run_id": "ui-20261127-181242",
+  "n": 8,
+  "seed": 1,
+  "cells": "",
+  "k": 3,
+  "workers": 2,
+  "gen_model": null,
+  "fresh": false,
+  "max_usd": null
+ },
+ "pack": "click",
+ "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+ "backend": "api",
+ "started_at": 1795783362.8978229,
+ "finished_at": 1795790283.814202,
+ "summary": {
+  "candidates": 8,
+  "valid": 7,
+  "certified_valid": 7,
+  "certified_hard": 3,
+  "hard_tasks": 3,
+  "generation_usd_api_equiv": 57.2621,
+  "wall_seconds": 6918.8,
+  "aborted": null
+ }
+}

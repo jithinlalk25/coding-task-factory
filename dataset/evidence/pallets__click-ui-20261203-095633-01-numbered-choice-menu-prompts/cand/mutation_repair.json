@@ -1,0 +1,11 @@
+{
+ "survived": [
+  "src/click/termui.py#1"
+ ],
+ "verdicts": {
+  "src/click/termui.py#1": "unspecified"
+ },
+ "pruned": [
+  "src/click/termui.py#1: from .core import Context"
+ ]
+}

@@ -1,0 +1,255 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..4ecd614 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -69,6 +69,7 @@ from .types import UNPROCESSED as UNPROCESSED
+ from .types import UUID as UUID
+ from .utils import echo as echo
+ from .utils import format_filename as format_filename
++from .utils import indent as indent
+ from .utils import get_app_dir as get_app_dir
+ from .utils import open_file as open_file
+ 
+diff --git a/src/click/_termui_impl.py b/src/click/_termui_impl.py
+index 99ba7f9..39c0d04 100644
+--- a/src/click/_termui_impl.py
++++ b/src/click/_termui_impl.py
+@@ -27,6 +27,7 @@ from ._compat import strip_ansi
+ from ._compat import term_len
+ from ._compat import WIN
+ from .exceptions import ClickException
++from .utils import _echo_impl
+ from .utils import echo
+ 
+ V = t.TypeVar("V")
+@@ -255,7 +256,7 @@ class ProgressBar(t.Generic[V]):
+             # Only output the label once if the output is not a TTY.
+             if self._last_line != self.label:
+                 self._last_line = self.label
+-                echo(self.label, file=self.file, color=self.color)
++                _echo_impl(self.label, self.file, True, self.color, False)
+             return
+ 
+         buf = []
+@@ -290,7 +291,7 @@ class ProgressBar(t.Generic[V]):
+ 
+         if line != self._last_line:
+             self._last_line = line
+-            echo(line, file=self.file, color=self.color, nl=False)
++            _echo_impl(line, self.file, False, self.color, False)
+             self.file.flush()
+ 
+     def make_step(self, n_steps: int) -> None:
+diff --git a/src/click/formatting.py b/src/click/formatting.py
+index c4aa2de..f7eb960 100644
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -136,9 +136,12 @@ class HelpFormatter:
+         if width is None:
+             import shutil
+ 
++            from .utils import _get_indent_total
++
+             width = FORCED_WIDTH
+             if width is None:
+                 width = max(min(shutil.get_terminal_size().columns, max_width) - 2, 50)
++            width -= _get_indent_total()
+         self.width = width
+         self.current_indent = 0
+         self.buffer = []
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..2a4d1ad 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -22,6 +22,9 @@ from .types import Choice
+ from .types import convert_type
+ from .types import ParamType
+ from .utils import _LazyFile
++from .utils import _get_indent_total
++from .utils import _is_line_start
++from .utils import _set_line_start
+ from .utils import echo
+ 
+ if t.TYPE_CHECKING:
+@@ -93,16 +96,21 @@ def _readline_prompt(func: t.Callable[[str], str], text: str, err: bool) -> str:
+     rest of the output.
+     """
+     stream = sys.stderr if err else sys.stdout
++    if _is_line_start(stream):
++        text = " " * _get_indent_total() + text
+ 
+-    # Look up ``should_strip_ansi`` on the module so that ``CliRunner``,
+-    # which patches it there during test isolation, is honored.
+-    if _compat.should_strip_ansi(stream, resolve_color_default()):
+-        text = strip_ansi(text)
+-
+-    if err:
+-        with redirect_stdout(sys.stderr):
+-            return func(text)
+-    return func(text)
++    try:
++        # Look up ``should_strip_ansi`` on the module so that ``CliRunner``,
++        # which patches it there during test isolation, is honored.
++        if _compat.should_strip_ansi(stream, resolve_color_default()):
++            text = strip_ansi(text)
++
++        if err:
++            with redirect_stdout(sys.stderr):
++                return func(text)
++        return func(text)
++    finally:
++        _set_line_start(stream, True)
+ 
+ 
+ def _build_prompt(
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..4580c20 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -435,6 +435,10 @@ class CliRunner:
+         old_stdout = sys.stdout
+         old_stderr = sys.stderr
+         old_forced_width = formatting.FORCED_WIDTH
++        old_indent_total = utils._indent_total
++        old_line_start = dict(utils._line_start)
++        utils._indent_total = 0
++        utils._line_start.clear()
+         formatting.FORCED_WIDTH = 80
+ 
+         env = self.make_env(env)
+@@ -590,6 +594,9 @@ class CliRunner:
+             utils.should_strip_ansi = old_should_strip_ansi  # type: ignore
+             _compat.should_strip_ansi = old__compat_should_strip_ansi
+             formatting.FORCED_WIDTH = old_forced_width
++            utils._indent_total = old_indent_total
++            utils._line_start.clear()
++            utils._line_start.update(old_line_start)
+             pdb.Pdb.__init__ = old_pdb_init  # type: ignore[method-assign]
+ 
+     def invoke(
+diff --git a/src/click/utils.py b/src/click/utils.py
+index 617ff5e..6c4dbd1 100644
+--- a/src/click/utils.py
++++ b/src/click/utils.py
+@@ -1,6 +1,7 @@
+ from __future__ import annotations
+ 
+ import collections.abc as cabc
++import contextlib
+ import os
+ import re
+ import sys
+@@ -237,6 +238,57 @@ class _KeepOpenFile:
+         return iter(self._file)
+ 
+ 
++_indent_total = 0
++_line_start: dict[int, tuple[object, bool]] = {}
++
++
++def _get_indent_total() -> int:
++    return _indent_total
++
++
++def _is_line_start(stream: object) -> bool:
++    entry = _line_start.get(id(stream))
++    if entry is None or entry[0] is not stream:
++        return True
++    return entry[1]
++
++
++def _set_line_start(stream: object, value: bool) -> None:
++    _line_start[id(stream)] = (stream, value)
++
++
++def _indent_text(text: str, stream: object) -> str:
++    total = _indent_total
++    if not total:
++        return text
++    at_start = _is_line_start(stream)
++    pieces = text.split("\n")
++    for i, piece in enumerate(pieces):
++        if piece and (i > 0 or at_start):
++            pieces[i] = " " * total + piece
++    return "\n".join(pieces)
++
++
++@contextlib.contextmanager
++def _indent_block(amount: int) -> cabc.Iterator[int]:
++    global _indent_total
++    previous = _indent_total
++    _indent_total = previous + amount
++    try:
++        yield _indent_total
++    finally:
++        _indent_total = previous
++
++
++def indent(amount: int = 2) -> contextlib.AbstractContextManager[int]:
++    """Indent everything Click prints inside a ``with`` block by *amount*
++    spaces. Nested blocks add up. Yields the new total indent.
++    """
++    if amount < 0:
++        raise ValueError(f"indent amount must be >= 0, got {amount}")
++    return _indent_block(amount)
++
++
+ def echo(
+     message: object = None,
+     file: t.IO[t.Any] | None = None,
+@@ -295,6 +347,16 @@ def echo(
+         if file is None:
+             return
+ 
++    _echo_impl(message, file, nl, color, track=True)
++
++
++def _echo_impl(
++    message: object,
++    file: t.IO[t.Any],
++    nl: bool,
++    color: bool | None,
++    track: bool,
++) -> None:
+     match message:
+         case str() | bytes() | bytearray():
+             out = message
+@@ -313,25 +375,29 @@ def echo(
+         file.flush()
+         return
+ 
+-    # If there is a message and the value looks like bytes, we manually
+-    # need to find the binary stream and write the message in there.
+-    # This is done separately so that most stream types will work as you
+-    # would expect. Eg: you can write to StringIO for other cases.
++    ends_nl = (
++        out.endswith(b"\n") if isinstance(out, (bytes, bytearray)) else out.endswith("\n")
++    )
++
+     if isinstance(out, (bytes, bytearray)):
+         binary_file = _find_binary_writer(file)
+         if binary_file is not None:
+             file.flush()
+             binary_file.write(out)
+             binary_file.flush()
++            if track:
++                _set_line_start(file, ends_nl)
+             return
+-
+-    # ANSI style code support. For no message or bytes, nothing happens.
+-    # When outputting to a file instead of a terminal, strip codes.
+-    elif should_strip_ansi(file, resolve_color_default(color)):
+-        out = strip_ansi(out)
++    else:
++        if track:
++            out = _indent_text(out, file)
++        if should_strip_ansi(file, resolve_color_default(color)):
++            out = strip_ansi(out)
+ 
+     file.write(out)  # type: ignore
+     file.flush()
++    if track:
++        _set_line_start(file, ends_nl)
+ 
+ 
+ def _get_binary_stream(name: t.Literal["stdin", "stdout", "stderr"]) -> t.BinaryIO:

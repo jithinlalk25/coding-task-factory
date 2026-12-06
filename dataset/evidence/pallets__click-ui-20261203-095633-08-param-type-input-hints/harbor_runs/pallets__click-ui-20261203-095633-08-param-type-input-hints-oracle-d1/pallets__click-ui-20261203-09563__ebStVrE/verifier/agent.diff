@@ -1,0 +1,258 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..706df1f 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -3411,6 +3411,8 @@ class Option(Parameter):
+             extra_items.append(_("default: {default}").format(default=extra["default"]))
+         if "range" in extra:
+             extra_items.append(extra["range"])
++        if "expected" in extra:
++            extra_items.append(_("expected: {hint}").format(hint=extra["expected"]))
+         if "required" in extra:
+             extra_items.append(_(extra["required"]))
+ 
+@@ -3498,6 +3500,11 @@ class Option(Parameter):
+             if range_str:
+                 extra["range"] = range_str
+ 
++        input_hint = self.type.get_input_hint(self, ctx)
++
++        if input_hint:
++            extra["expected"] = input_hint
++
+         if self.required:
+             extra["required"] = "required"
+ 
+@@ -3786,11 +3793,25 @@ class Argument(Parameter):
+         argument cannot be hidden, so an undocumented one still gets a row, with
+         an empty description.
+ 
++        If the argument's type provides an input hint (see
++        :meth:`ParamType.get_input_hint`), ``[expected: HINT]`` is appended to
++        the help text.
++
++        .. versionchanged:: 8.6
++            Shows the type's input hint.
++
+         .. versionchanged:: 8.5.1
+             Always returns a tuple. It used to return ``None`` when ``help`` was
+             not set.
+         """
+-        return self.make_metavar(ctx), self.help or ""
++        help = self.help or ""
++        input_hint = self.type.get_input_hint(self, ctx)
++
++        if input_hint:
++            extra = _("expected: {hint}").format(hint=input_hint)
++            help = f"{help}  [{extra}]" if help else f"[{extra}]"
++
++        return self.make_metavar(ctx), help
+ 
+     def get_error_hint(self, ctx: Context | None) -> str:
+         if ctx is not None:
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..bbcb717 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -127,10 +127,20 @@ class BadParameter(UsageError):
+                        where custom validation should happen.  If it is
+                        a string it's used as such, if it's a list then
+                        each item is quoted and separated.
++    :param input_hint: a description of the expected input, shown on an
++                       ``Expected: ...`` line below the error. If not
++                       given, the hint of the parameter's type is used,
++                       see :meth:`~click.ParamType.get_input_hint`. Pass
++                       an empty string to suppress the hint.
++
++    .. versionchanged:: 8.6
++        Added the ``input_hint`` parameter and the
++        :attr:`effective_input_hint` property.
+     """
+ 
+     param: Parameter | None
+     param_hint: cabc.Sequence[str] | str | None
++    input_hint: str | None
+ 
+     def __init__(
+         self,
+@@ -138,10 +148,38 @@ class BadParameter(UsageError):
+         ctx: Context | None = None,
+         param: Parameter | None = None,
+         param_hint: cabc.Sequence[str] | str | None = None,
++        input_hint: str | None = None,
+     ) -> None:
+         super().__init__(message, ctx)
+         self.param = param
+         self.param_hint = param_hint
++        self.input_hint = input_hint
++
++    @property
++    def effective_input_hint(self) -> str | None:
++        """The expected-input hint shown with this error. This is
++        :attr:`input_hint` if it is not ``None``, otherwise the hint of
++        the parameter's type if a parameter is attached, otherwise
++        ``None``. An empty string means no hint is shown.
++
++        .. versionadded:: 8.6
++        """
++        if self.input_hint is not None:
++            return self.input_hint
++
++        if self.param is not None:
++            return self.param.type.get_input_hint(self.param, self.ctx)
++
++        return None
++
++    def _append_input_hint(self, message: str) -> str:
++        hint = self.effective_input_hint
++
++        if hint:
++            expected = _("Expected: {hint}").format(hint=hint)
++            return f"{message}\n{expected}"
++
++        return message
+ 
+     def format_message(self) -> str:
+         if self.param_hint is not None:
+@@ -149,10 +187,14 @@ class BadParameter(UsageError):
+         elif self.param is not None:
+             param_hint = self.param.get_error_hint(self.ctx)
+         else:
+-            return _("Invalid value: {message}").format(message=self.message)
++            return self._append_input_hint(
++                _("Invalid value: {message}").format(message=self.message)
++            )
+ 
+-        return _("Invalid value for {param_hint}: {message}").format(
+-            param_hint=_join_param_hints(param_hint), message=self.message
++        return self._append_input_hint(
++            _("Invalid value for {param_hint}: {message}").format(
++                param_hint=_join_param_hints(param_hint), message=self.message
++            )
+         )
+ 
+ 
+@@ -166,6 +208,11 @@ class MissingParameter(BadParameter):
+                        The default is to inherit the parameter type from
+                        the given `param`.  Valid values are ``'parameter'``,
+                        ``'option'`` or ``'argument'``.
++    :param input_hint: a description of the expected input, see
++                       :class:`BadParameter`.
++
++    .. versionchanged:: 8.6
++        Added the ``input_hint`` parameter.
+     """
+ 
+     param_type: t.Final[str | None]
+@@ -177,8 +224,9 @@ class MissingParameter(BadParameter):
+         param: Parameter | None = None,
+         param_hint: cabc.Sequence[str] | str | None = None,
+         param_type: str | None = None,
++        input_hint: str | None = None,
+     ) -> None:
+-        super().__init__(message or "", ctx, param, param_hint)
++        super().__init__(message or "", ctx, param, param_hint, input_hint=input_hint)
+         self.param_type = param_type
+ 
+     def format_message(self) -> str:
+@@ -219,7 +267,7 @@ class MissingParameter(BadParameter):
+         else:
+             missing = _("Missing {param_type}").format(param_type=param_type)
+ 
+-        return f"{missing}{param_hint}.{msg}"
++        return self._append_input_hint(f"{missing}{param_hint}.{msg}")
+ 
+     def __str__(self) -> str:
+         if not self.message:
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..d08e7cd 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -16,6 +16,7 @@ from . import _compat
+ from ._compat import isatty
+ from ._compat import strip_ansi
+ from .exceptions import Abort
++from .exceptions import BadParameter
+ from .exceptions import UsageError
+ from .globals import resolve_color_default
+ from .types import Choice
+@@ -206,6 +207,10 @@ def prompt(
+                          show_choices is true and text is "Group by" then the
+                          prompt will be "Group by (day, week): ".
+ 
++    .. versionchanged:: 8.6
++        After an invalid value, the expected-input hint of the error (see
++        :meth:`ParamType.get_input_hint`) is shown below the error message.
++
+     .. versionchanged:: 8.5.0
+         Generically typed: the return type is narrowed by ``type``,
+         ``value_proc``, or ``default`` instead of being ``Any``. Runtime
+@@ -273,6 +278,10 @@ def prompt(
+         except UsageError as e:
+             message = _mask_hidden_input(e.message, value) if hide_input else e.message
+             echo(_("Error: {message}").format(message=message), err=err)
++            if isinstance(e, BadParameter):
++                input_hint = e.effective_input_hint
++                if input_hint:
++                    echo(_("Expected: {hint}").format(hint=input_hint), err=err)
+             continue
+         if not confirmation_prompt:
+             return result
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..1bb5830 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -176,6 +176,26 @@ class ParamType(t.Generic[_ValueT_co, _InputT_contra], abc.ABC):
+         .. versionadded:: 2.0
+         """
+ 
++    def get_input_hint(
++        self, param: Parameter | None, ctx: Context | None
++    ) -> str | None:
++        """Optionally return a short description of the expected input,
++        such as ``"an integer 1-65535"``. It is shown as ``expected:`` in
++        option and argument help, on an ``Expected:`` line below
++        :exc:`BadParameter` and :exc:`MissingParameter` errors, and when
++        a prompt is repeated after invalid input. ``None`` or an empty
++        string means no hint.
++
++        The ``param`` and ``ctx`` arguments may be ``None``, such as when
++        converting prompt input.
++
++        :param param: The parameter using this type. May be ``None``.
++        :param ctx: The current context. May be ``None``.
++
++        .. versionadded:: 8.6
++        """
++        return None
++
+     def convert(
+         self, value: _InputT_contra, param: Parameter | None, ctx: Context | None
+     ) -> _ValueT_co:
+@@ -218,8 +238,17 @@ class ParamType(t.Generic[_ValueT_co, _InputT_contra], abc.ABC):
+         param: Parameter | None = None,
+         ctx: Context | None = None,
+     ) -> t.NoReturn:
+-        """Helper method to fail with an invalid value message."""
+-        raise BadParameter(message, ctx=ctx, param=param)
++        """Helper method to fail with an invalid value message.
++
++        .. versionchanged:: 8.6
++            The raised error carries the hint from :meth:`get_input_hint`.
++        """
++        raise BadParameter(
++            message,
++            ctx=ctx,
++            param=param,
++            input_hint=self.get_input_hint(param, ctx),
++        )
+ 
+     def shell_complete(
+         self, ctx: Context, param: Parameter, incomplete: str
+@@ -1434,4 +1463,6 @@ class OptionHelpExtra(t.TypedDict, total=False):
+     envvars: tuple[str, ...]
+     default: str
+     range: str
++    #: .. versionadded:: 8.6
++    expected: str
+     required: str

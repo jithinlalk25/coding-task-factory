@@ -1,0 +1,688 @@
+{
+ "instance_id": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+ "title": "Result.prompts: structured records of every prompt and confirm shown during CliRunner.invoke",
+ "idea": {
+  "slug": "clirunner-result-prompt-records",
+  "title": "Result.prompts: structured records of every prompt and confirm shown during CliRunner.invoke",
+  "summary": "CliRunner.invoke records every call to click.prompt and click.confirm made during the invocation, including the prompts Click issues itself for Option(prompt=...), and exposes them as `Result.prompts`, a list of new `click.testing.PromptRecord` objects in the order the prompts were shown. Each record has these fields: `kind`, the exact prompt `text` as it appeared in the output, the raw `answer`, the returned `value`, the `default` offered, `default_used`, `attempts`, the list of error messages echoed between attempts, `param`, `command_path`, `err` and `aborted`. termui produces the records, core tags prompts that come from Option prompting with the parameter name, and testing collects them per invocation. The rendered fields (`text`, `errors`) must match what was actually written to the captured output, including ANSI stripping and hidden-input masking. Records must also follow Click's real prompting order and precedence across groups, subcommands and chain mode.",
+  "interactions": [
+   "Option prompting vs value sources: when an Option(prompt=...) gets its value from the command line or from an environment variable (explicit envvar or auto_envvar_prefix), no record is produced. When the value would come from default_map or the parameter default, the option is prompted and a record is produced whose `default` equals that default_map value or parameter default, and ctx.get_parameter_source(name) is ParameterSource.PROMPT.",
+   "prompt_required=False: `--name` given without a value produces one record with param='name'. `--name=x` and `--name x` produce no record.",
+   "Boolean flag options with prompt use confirm: the record has kind='confirm', `value` is a bool, and `default` is True, False or None, matching the shown [Y/n], [y/N] or [y/n].",
+   "Processing order: records for options prompted by Click follow iter_params_for_processing order. Eager options come first, then options in command-line invocation order, then the remaining options in declaration order. For example, `cli --b --a` with both prompt_required=False options records 'b' before 'a'.",
+   "Groups and subcommands: a prompt for a group option has command_path 'cli', and a prompt for a subcommand option has command_path 'cli sub'. In general command_path equals the active Context.command_path, or None when no context is active.",
+   "Chain mode: Group(chain=True) builds and parses every subcommand context before invoking any of them. Option prompts for all chained subcommands therefore appear in Result.prompts in subcommand order, and before any record from a direct click.prompt call inside a subcommand callback.",
+   "Invalid input and confirmation: each rejected conversion appends exactly the message echoed after 'Error: ' to `errors` (for example \"'abc' is not a valid integer.\"). An invalid confirm answer appends 'invalid input', and a confirmation mismatch appends 'The two entered values do not match.'. `attempts` counts how many times the main prompt text was shown and read, including empty re-reads when there is no default. Reads of the confirmation prompt are not counted.",
+   "hide_input=True: `answer` is None, and `errors` holds the same masked messages that were echoed (containing \"'***'\" in place of the input). `value` is the converted value.",
+   "Abort: when input runs out (EOF), the record for the interrupted prompt is still appended with aborted=True, value=None and answer=None. The Result still has exit_code 1 and 'Aborted!' on stderr. confirm(abort=True) answered 'n' produces aborted=True and value=False.",
+   "Colour: `text` is the prompt string exactly as written for the first attempt. With invoke(color=False), ANSI codes from a styled prompt text are stripped. With color=True they are kept, so `text` is always a substring of result.output (or of result.stderr when err=True)."
+  ],
+  "touched_files": [
+   "src/click/testing.py",
+   "src/click/termui.py",
+   "src/click/core.py"
+  ],
+  "difficulty_notes": "Each piece is simple, but the record is assembled from three places. termui knows the rendered text, the attempts, the errors and the masking. core alone knows which Option is prompting and when the prompt happens relative to other parameters. testing owns the lifetime of the record list. A quick implementation typically gets several of these wrong:\n- It records the unstripped prompt text, because stripping happens inside _readline_prompt.\n- It stores unmasked error messages, or the hidden answer.\n- It forgets that confirm lower()s and strip()s the answer, so the raw answer is lost.\n- It leaves `param` set after an Option prompt, so a later direct click.prompt in the callback is mis-tagged.\n- It computes command_path from the root instead of the active context.\n- It appends the record only on success, so aborted prompts are lost.\n- It counts confirmation re-reads as attempts.\n- It installs the recorder in isolation() and changes that method's yielded tuple.\n- It leaves records in a global list that leaks between invocations.\nChain-mode ordering and the envvar-suppresses-prompt rule only come out right if records are emitted at the real prompt call sites and not reconstructed afterwards.",
+  "integration_points": [
+   "termui.py: prompt: build a record per call, count attempts (including empty re-reads), collect echoed error messages after masking, note default_used and aborted on Abort, and hand the record to the active recorder.",
+   "termui.py: confirm: keep the raw answer before .lower().strip(), record attempts and 'invalid input' errors, record default_used, and record aborted for EOF and for abort=True.",
+   "termui.py: _readline_prompt: expose the actually rendered (possibly ANSI-stripped) prompt text so the record's `text` matches the output.",
+   "termui.py: new private recorder hook (e.g. a module-level list of listeners plus a current-param marker) that prompt/confirm notify; no-op when no listener is installed.",
+   "core.py: Option.prompt_for_value: mark the prompting parameter's name around the confirm()/prompt() call and reset it afterwards even on Abort or exception, so the record's `param` is the option name only for Click-issued prompts.",
+   "testing.py: new PromptRecord class with fields kind, text, answer, value, default, default_used, attempts, errors, param, command_path, err, aborted.",
+   "testing.py: Result.__init__: new keyword-only/defaulted `prompts` argument stored as a list (default empty list), keeping the existing positional signature.",
+   "testing.py: CliRunner.invoke: install a fresh per-invocation recorder before calling cli.main, remove it in finally, and pass the collected records to Result."
+  ],
+  "breakage_risks": [
+   "Prompt output in result.output must stay byte-identical: the prompt text, echoed input, 'Error: {message}', 'Error: invalid input', 'Error: The two entered values do not match.' and 'Repeat for confirmation'.",
+   "CliRunner.isolation() must keep yielding the 3-tuple (stdout, stderr, output) and restore termui.visible_prompt_func / hidden_prompt_func afterwards.",
+   "Result(runner, stdout_bytes, stderr_bytes, output_bytes, return_value, exit_code, exception, exc_info) positional construction and Result.__repr__ must be unchanged.",
+   "hidden_input EOF handling must be unchanged: the extra newline is echoed on abort for hide_input, then 'Aborted!' is written to stderr with exit code 1.",
+   "Option.prompt_for_value must still run process_value (type conversion and callback) once per attempt, and ParameterSource.PROMPT must still be set.",
+   "An envvar-provided value must still suppress the prompt (source ENVIRONMENT < DEFAULT_MAP), and a default_map value must still be offered as the prompt default.",
+   "click.prompt / click.confirm called outside CliRunner.invoke must behave exactly as before, with no global state accumulation.",
+   "Masking via _mask_hidden_input must still apply to the echoed error text for hide_input prompts.",
+   "Option.to_info_dict / Context.to_info_dict must be unchanged (no new keys)."
+  ],
+  "per_file": [
+   {
+    "file": "src/click/termui.py",
+    "changes": "Add a private recorder mechanism: a listener stack and a current-param marker. prompt() and confirm() build a record dict for each call with kind, rendered text (after ANSI stripping, as written), raw answer (None when hide_input), value, default, default_used, attempts, errors (the masked messages as echoed), err, aborted, and command_path from get_current_context(silent=True). They emit it on return or on Abort. _readline_prompt is refactored to return or expose the rendered text."
+   },
+   {
+    "file": "src/click/core.py",
+    "changes": "Option.prompt_for_value sets the termui current-param marker to self.name for the duration of the confirm()/prompt() call and restores the previous marker in a finally block. No change to which options prompt or to the order in which they prompt."
+   },
+   {
+    "file": "src/click/testing.py",
+    "changes": "Add the public PromptRecord class. Result gains a `prompts` attribute (defaulted constructor argument, empty list by default). CliRunner.invoke registers a fresh recorder list before cli.main, unregisters it in finally (including on SystemExit and other exceptions), and passes the records to Result."
+   }
+  ],
+  "hazards": [
+   {
+    "category": "(b) rendered value vs stored value",
+    "file": "src/click/termui.py",
+    "behaviour": "For click.prompt(click.style('Name', fg='red')) under invoke(color=False), record.text is 'Name: ' without escape codes and appears verbatim in result.output. Under color=True, the record text contains the ANSI codes."
+   },
+   {
+    "category": "(b) rendered value vs stored value",
+    "file": "src/click/termui.py",
+    "behaviour": "For a hide_input int prompt given 'secret' then '5', record.answer is None, record.value == 5, and record.errors == [\"'***' is not a valid integer.\"], matching the echoed masked error and never containing 'secret'."
+   },
+   {
+    "category": "(c) ordering and precedence",
+    "file": "src/click/core.py",
+    "behaviour": "An Option(prompt=True, envvar='NAME') run with env {'NAME': 'x'} produces no record. Run with default_map={'name': 'dm'} and empty input, it produces one record with default='dm', default_used=True, value='dm', and the parameter source is PROMPT."
+   },
+   {
+    "category": "(c) ordering and precedence",
+    "file": "src/click/core.py",
+    "behaviour": "With two prompt_required=False options a and b, `cli --b --a` yields records in the order param='b', param='a' (invocation order), not declaration order."
+   },
+   {
+    "category": "(d) spreading into child scopes",
+    "file": "src/click/core.py",
+    "behaviour": "In a chain=True group, `cli s1 s2`, where s1 and s2 each have a prompting option and s1's callback calls click.prompt('More'), yields records [s1 option (command_path 'cli s1'), s2 option (command_path 'cli s2'), 'More' (param None, command_path 'cli s1')]."
+   },
+   {
+    "category": "(d) spreading into child scopes",
+    "file": "src/click/testing.py",
+    "behaviour": "A direct click.prompt in a subcommand callback, after that subcommand's own Option prompt, has param None and command_path 'cli sub'. A second runner.invoke on the same runner starts with an empty Result.prompts."
+   },
+   {
+    "category": "(e) introspection",
+    "file": "src/click/testing.py",
+    "behaviour": "When input ends before a required prompt is answered, Result.prompts ends with a record where aborted=True, value=None and answer=None, while exit_code == 1 and stderr ends with 'Aborted!'."
+   }
+  ],
+  "building_block": "runner_result",
+  "subsystem": "runner_prompts",
+  "shape": "composite",
+  "plan_gate": {
+   "tries": [
+    [
+     "core.py",
+     "termui.py",
+     "testing.py"
+    ]
+   ],
+   "ok": true
+  },
+  "block_gate": {
+   "block": "runner_result",
+   "used_before": 0,
+   "unused": [
+    "runner_result",
+    "help_rendering"
+   ],
+   "ok": true,
+   "tries": [
+    "runner_result"
+   ]
+  },
+  "novelty": {
+   "verdict": "novel",
+   "evidence": [
+    {
+     "source": "CHANGES.md (8.6.0 unreleased)",
+     "ref": "Version 8.6.0 entries",
+     "why": "No entry adds prompt recording or a Result.prompts attribute. The closest is CliRunner.invoke context_settings (#3896), which is unrelated."
+    },
+    {
+     "source": "identifier scan",
+     "ref": "PromptRecord, default_used",
+     "why": "Neither name occurs on Click main."
+    },
+    {
+     "source": "docs/testing.md",
+     "ref": "paragraph 63",
+     "why": "The docs only test prompts by feeding input and asserting on result.output. They show no structured prompt records."
+    },
+    {
+     "source": "issue/PR titles",
+     "ref": "#1312, #3653, #212",
+     "why": "These cover return-value capture, ANSI stripping in prompts and err= for prompts. They touch nearby areas, but none asks for structured prompt records in CliRunner results."
+    }
+   ],
+   "disclosure": "Checked Click main CHANGES, identifiers, testing/prompt docs and related issue/PR titles; no structured prompt recording for CliRunner exists or has been requested.",
+   "reason": "Click main has no Result.prompts or PromptRecord, and no docs recipe or issue proposes recording prompt and confirm interactions as structured data. I know of no well-known third-party Click extension that provides this. Related work on prompt ANSI stripping and return-value capture is only adjacent.",
+   "reject": false,
+   "main_commit": "08b803c"
+  }
+ },
+ "checks": {
+  "valid": {
+   "status": "pass",
+   "lint_rc": 0,
+   "oracle": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "nop": [
+    0.0
+   ],
+   "tag": "d1-rep"
+  },
+  "novelty": {
+   "status": "pass",
+   "verdict": "novel",
+   "disclosure": "Checked Click main CHANGES, identifiers, testing/prompt docs and related issue/PR titles; no structured prompt recording for CliRunner exists or has been requested."
+  },
+  "traceability": {
+   "status": "pass",
+   "untraceable": 0,
+   "note": "re-traced after repair"
+  },
+  "mutation": {
+   "status": "pass",
+   "hunks_killed": "16/19",
+   "cosmetic": 3,
+   "survived": [],
+   "mutant_kill_rate": 0.75,
+   "solver_mutants_killed": null
+  },
+  "audit": {
+   "status": "pass",
+   "decisions": {
+    "keep": 7
+   }
+  },
+  "probe_referee": {
+   "status": "pass",
+   "scenarios": 91,
+   "differing": 22,
+   "verdicts": {
+    "gold": 21,
+    "other": 0,
+    "none": 0,
+    "unspecified": 1
+   },
+   "referee": "blind"
+  },
+  "today_probe": {
+   "status": "pass",
+   "scenarios": 46,
+   "differing": 0,
+   "flags": []
+  },
+  "opus_spec_solve": {
+   "status": "pass",
+   "claude-code": {
+    "resolved_at_k": "1/1",
+    "mean_reward": 1.0,
+    "tag": "d1-rep-opus"
+   }
+  },
+  "difficulty": {
+   "status": "pass",
+   "resolved_at_k": "1/3",
+   "mean_reward": 0.9368,
+   "rule": "k=3, fails >= 2 of 3"
+  }
+ },
+ "certification": {
+  "certified_valid": true,
+  "certified_hard": true,
+  "version": "repaired",
+  "failed": [],
+  "missing": [],
+  "source": "ui-20261127-181242/certification.json",
+  "rule": "valid = no fail among valid, novelty, traceability, audit, probe_referee, today_probe, mutation; hard = valid + Haiku k=3 fails >= 2 of 3 + Opus spec-only solve + no check missing"
+ },
+ "validation_matrix": {
+  "base": {
+   "f2p_pass": 0,
+   "f2p_total": 58,
+   "p2p_pass": 2446,
+   "p2p_total": 2446,
+   "reward": 0.0
+  },
+  "gold": {
+   "f2p_pass": 58,
+   "f2p_total": 58,
+   "p2p_pass": 2446,
+   "p2p_total": 2446,
+   "reward": 1.0
+  },
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "lint_rc": 0,
+  "harbor_check": {
+   "date": "2026-11-27T14:35:33Z",
+   "tag": "d1-rep-opus",
+   "version": "repaired",
+   "what": "the pipeline's Harbor check: oracle 3 times, nop once",
+   "grader_current": true
+  },
+  "selfcheck": {
+   "oracle_reward": 1.0,
+   "nop_reward": 0.0,
+   "checksum_matches_shipped": true,
+   "canary": {
+    "oracle": "FAILED",
+    "nop": "FAILED"
+   }
+  },
+  "source": "a Harbor self-check on the shipped package (one oracle and one nop run)"
+ },
+ "difficulty": [
+  {
+   "date": "2026-11-27T14:00:45Z",
+   "ts": 1795788045.6374779,
+   "section": "tasks:haiku:terminus-2",
+   "version": "tasks",
+   "tag": "d1",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent": "terminus-2",
+   "k": 3,
+   "resolved_at_k": "0/3",
+   "mean_reward": 0.8908,
+   "hard": true,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": "0.25.0",
+   "max_turns": 150,
+   "job": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records-t2-haiku-d1",
+   "carried_from": null,
+   "ran_on_version": "tasks",
+   "same_spec_and_tests_as_shipped": false,
+   "same_gold_as_shipped": false,
+   "on_shipped_bytes": false,
+   "used_for_label": false,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261127-18124__DNsaFfi",
+     "reward": 0.9483,
+     "f2p": "55/58",
+     "p2p_ok": true,
+     "tag": "f2p_partial:55/58",
+     "cost_usd": 0.05339859499999998,
+     "secs": 498.7,
+     "episodes": 45,
+     "failed_f2p": [
+      "tests/test_clirunner_result_prompt_records.py::test_end_of_input_record[<lambda>-confirm-Go? [y/N]: -False]",
+      "tests/test_clirunner_result_prompt_records.py::test_nested_prompt_from_option_callback",
+      "tests/test_clirunner_result_prompt_records.py::test_text_ansi_follows_color[False-Name: ]"
+     ],
+     "task_checksum": "7741b6edeb5b31d793f8abc6414a2d2c31410639b864698f024dee332aead014"
+    },
+    {
+     "trial": "pallets__click-ui-20261127-18124__eNTGwiS",
+     "reward": 0.931,
+     "f2p": "54/58",
+     "p2p_ok": true,
+     "tag": "f2p_partial:54/58",
+     "cost_usd": 0.08216938499999998,
+     "secs": 894.6,
+     "episodes": 61,
+     "failed_f2p": [
+      "tests/test_clirunner_result_prompt_records.py::test_confirmation_mismatch[Again-Again: ]",
+      "tests/test_clirunner_result_prompt_records.py::test_confirmation_mismatch[True-Repeat for confirmation: ]",
+      "tests/test_clirunner_result_prompt_records.py::test_confirmation_read_end_of_input",
+      "tests/test_clirunner_result_prompt_records.py::test_nested_prompt_from_option_callback"
+     ],
+     "task_checksum": "7741b6edeb5b31d793f8abc6414a2d2c31410639b864698f024dee332aead014"
+    },
+    {
+     "trial": "pallets__click-ui-20261127-18124__hfgQDQN",
+     "reward": 0.7931,
+     "f2p": "46/58",
+     "p2p_ok": true,
+     "tag": "f2p_partial:46/58",
+     "cost_usd": 0.08610312499999999,
+     "secs": 892.3,
+     "episodes": 81,
+     "failed_f2p": [
+      "tests/test_clirunner_result_prompt_records.py::test_confirm_abort_resolving_false[\\n--True]",
+      "tests/test_clirunner_result_prompt_records.py::test_confirm_abort_resolving_false[n\\n-n-False]",
+      "tests/test_clirunner_result_prompt_records.py::test_confirm_invalid_input_error",
+      "tests/test_clirunner_result_prompt_records.py::test_default_used[<lambda>-  \\n-  -True-True]",
+      "tests/test_clirunner_result_prompt_records.py::test_default_used[<lambda>-n\\n-n-False-False]",
+      "tests/test_clirunner_result_prompt_records.py::test_end_of_input_record[<lambda>-confirm-Go? [y/N]: -False]",
+      "tests/test_clirunner_result_prompt_records.py::test_example_retry_then_confirm",
+      "tests/test_clirunner_result_prompt_records.py::test_nested_prompt_from_option_callback",
+      "tests/test_clirunner_result_prompt_records.py::test_text_ansi_follows_color[False-Name: ]",
+      "tests/test_clirunner_result_prompt_records.py::test_text_is_full_prompt_string[<lambda>-y\\n-Go? [Y/n]: ]",
+      "tests/test_clirunner_result_prompt_records.py::test_text_is_full_prompt_string[<lambda>-y\\n-Go? [y/n]: ]",
+      "tests/test_clirunner_result_prompt_records.py::test_text_is_full_prompt_string[<lambda>-y\\n-Go?: ]"
+     ],
+     "task_checksum": "7741b6edeb5b31d793f8abc6414a2d2c31410639b864698f024dee332aead014"
+    }
+   ]
+  },
+  {
+   "date": "2026-11-27T14:04:52Z",
+   "ts": 1795788292.74806,
+   "section": "tasks:opus:claude-code",
+   "version": "tasks",
+   "tag": "d1-opus",
+   "model": "anthropic/claude-opus-5-5",
+   "agent": "claude-code",
+   "k": 1,
+   "resolved_at_k": "0/1",
+   "mean_reward": 0.9828,
+   "hard": false,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": null,
+   "max_turns": null,
+   "job": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records-cc-opus-d1-opus",
+   "carried_from": null,
+   "ran_on_version": "tasks",
+   "same_spec_and_tests_as_shipped": false,
+   "same_gold_as_shipped": false,
+   "on_shipped_bytes": false,
+   "used_for_label": false,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261127-18124__wb2d4KF",
+     "reward": 0.9828,
+     "f2p": "57/58",
+     "p2p_ok": true,
+     "tag": "f2p_partial:57/58",
+     "cost_usd": 0.8110696000000002,
+     "secs": 169.5,
+     "episodes": null,
+     "failed_f2p": [
+      "tests/test_clirunner_result_prompt_records.py::test_nested_prompt_from_option_callback"
+     ],
+     "task_checksum": "34977cb262a9c01a01f2748857305939d44f0dd7b6a301987c48cc469cc14019"
+    }
+   ]
+  },
+  {
+   "date": "2026-11-27T14:31:31Z",
+   "ts": 1795789891.361422,
+   "section": "repaired:haiku:terminus-2",
+   "version": "repaired",
+   "tag": "d1-rep",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent": "terminus-2",
+   "k": 3,
+   "resolved_at_k": "1/3",
+   "mean_reward": 0.9368,
+   "hard": true,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": "0.25.0",
+   "max_turns": 150,
+   "job": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records-t2-haiku-d1-rep",
+   "carried_from": null,
+   "ran_on_version": "repaired",
+   "same_spec_and_tests_as_shipped": true,
+   "same_gold_as_shipped": true,
+   "on_shipped_bytes": true,
+   "used_for_label": true,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261127-18124__XcZZmfm",
+     "reward": 0.8276,
+     "f2p": "48/58",
+     "p2p_ok": true,
+     "tag": "f2p_partial:48/58",
+     "cost_usd": 0.06081878999999999,
+     "secs": 619.4,
+     "episodes": 42,
+     "failed_f2p": [
+      "tests/test_clirunner_result_prompt_records.py::test_confirm_abort_resolving_false[\\n--True]",
+      "tests/test_clirunner_result_prompt_records.py::test_confirm_abort_resolving_false[n\\n-n-False]",
+      "tests/test_clirunner_result_prompt_records.py::test_confirm_invalid_input_error",
+      "tests/test_clirunner_result_prompt_records.py::test_default_used[<lambda>-  \\n-  -True-True]",
+      "tests/test_clirunner_result_prompt_records.py::test_default_used[<lambda>-n\\n-n-False-False]",
+      "tests/test_clirunner_result_prompt_records.py::test_end_of_input_record[<lambda>-confirm-Go? [y/N]: -False]",
+      "tests/test_clirunner_result_prompt_records.py::test_example_retry_then_confirm",
+      "tests/test_clirunner_result_prompt_records.py::test_text_is_full_prompt_string[<lambda>-y\\n-Go? [Y/n]: ]",
+      "tests/test_clirunner_result_prompt_records.py::test_text_is_full_prompt_string[<lambda>-y\\n-Go? [y/n]: ]",
+      "tests/test_clirunner_result_prompt_records.py::test_text_is_full_prompt_string[<lambda>-y\\n-Go?: ]"
+     ],
+     "task_checksum": "23dc101f64a9e5732de722a2f58e2771c4a4b55c8d4c2a77b706b2a948651d20"
+    },
+    {
+     "trial": "pallets__click-ui-20261127-18124__eV7jEfq",
+     "reward": 0.9828,
+     "f2p": "57/58",
+     "p2p_ok": true,
+     "tag": "f2p_partial:57/58",
+     "cost_usd": 0.05175725999999997,
+     "secs": 916.9,
+     "episodes": 47,
+     "failed_f2p": [
+      "tests/test_clirunner_result_prompt_records.py::test_text_ansi_follows_color[False-Name: ]"
+     ],
+     "task_checksum": "23dc101f64a9e5732de722a2f58e2771c4a4b55c8d4c2a77b706b2a948651d20"
+    },
+    {
+     "trial": "pallets__click-ui-20261127-18124__kourKgK",
+     "reward": 1.0,
+     "f2p": "58/58",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.06583509,
+     "secs": 623.0,
+     "episodes": 55,
+     "failed_f2p": [],
+     "task_checksum": "23dc101f64a9e5732de722a2f58e2771c4a4b55c8d4c2a77b706b2a948651d20"
+    }
+   ]
+  },
+  {
+   "date": "2026-11-27T14:35:33Z",
+   "ts": 1795790133.436285,
+   "section": "repaired:opus:claude-code",
+   "version": "repaired",
+   "tag": "d1-rep-opus",
+   "model": "anthropic/claude-opus-5-5",
+   "agent": "claude-code",
+   "k": 1,
+   "resolved_at_k": "1/1",
+   "mean_reward": 1.0,
+   "hard": false,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": null,
+   "max_turns": null,
+   "job": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records-cc-opus-d1-rep-opus",
+   "carried_from": null,
+   "ran_on_version": "repaired",
+   "same_spec_and_tests_as_shipped": true,
+   "same_gold_as_shipped": true,
+   "on_shipped_bytes": false,
+   "used_for_label": false,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261127-18124__jNXYfDT",
+     "reward": 1.0,
+     "f2p": "58/58",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.7821064,
+     "secs": 176.2,
+     "episodes": null,
+     "failed_f2p": null,
+     "task_checksum": "3f0037d21536eca7e3870cd5d5a26ee0d8eed5b67708c700514e6136ad03da49"
+    }
+   ]
+  }
+ ],
+ "difficulty_label": {
+  "current": {
+   "date": "2026-11-27T14:31:31Z",
+   "resolved_at_k": "1/3",
+   "mean_reward": 0.9368,
+   "hard": true,
+   "tag": "d1-rep",
+   "harbor": "0.25.0",
+   "max_turns": 150
+  },
+  "history": [
+   {
+    "date": "2026-11-27T14:31:31Z",
+    "version": "repaired",
+    "resolved_at_k": "1/3",
+    "hard": true,
+    "harbor": "0.25.0",
+    "carried_from": null
+   }
+  ],
+  "flipped": false,
+  "matches_certification": true,
+  "note": "Haiku k=3 labels are noisy; every label on the same spec+tests is kept here with its date"
+ },
+ "trajectories": {
+  "rollouts": [
+   {
+    "path": "trajectory/pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records/claude-haiku-5-5/rollout_1",
+    "job": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records-t2-haiku-d1-rep",
+    "trial": "pallets__click-ui-20261127-18124__eV7jEfq",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 0.9828,
+    "f2p": "57/58",
+    "p2p": "2446/2446",
+    "episodes": 47,
+    "max_turns": 150,
+    "cost_usd": 0.05175725999999997,
+    "started_at": "2026-11-27T14:15:49.218967Z",
+    "task_checksum": "23dc101f64a9e5732de722a2f58e2771c4a4b55c8d4c2a77b706b2a948651d20"
+   },
+   {
+    "path": "trajectory/pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records/claude-haiku-5-5/rollout_2",
+    "job": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records-t2-haiku-d1-rep",
+    "trial": "pallets__click-ui-20261127-18124__kourKgK",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 1.0,
+    "f2p": "58/58",
+    "p2p": "2446/2446",
+    "episodes": 55,
+    "max_turns": 150,
+    "cost_usd": 0.06583509,
+    "started_at": "2026-11-27T14:15:49.298015Z",
+    "task_checksum": "23dc101f64a9e5732de722a2f58e2771c4a4b55c8d4c2a77b706b2a948651d20"
+   },
+   {
+    "path": "trajectory/pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records/claude-haiku-5-5/rollout_3",
+    "job": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records-t2-haiku-d1-rep",
+    "trial": "pallets__click-ui-20261127-18124__XcZZmfm",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 0.8276,
+    "f2p": "48/58",
+    "p2p": "2446/2446",
+    "episodes": 42,
+    "max_turns": 150,
+    "cost_usd": 0.06081878999999999,
+    "started_at": "2026-11-27T14:15:49.311554Z",
+    "task_checksum": "23dc101f64a9e5732de722a2f58e2771c4a4b55c8d4c2a77b706b2a948651d20"
+   }
+  ],
+  "shipped_checksum": "23dc101f64a9e5732de722a2f58e2771c4a4b55c8d4c2a77b706b2a948651d20",
+  "note": "trajectory/ holds only rollouts whose Harbor task_checksum equals the shipped package; every other trial (older grader or older version) is in harbor_runs/"
+ },
+ "cost": {
+  "generation": {
+   "calls": 22,
+   "cached_calls": 3,
+   "n_input_tokens": 4109542,
+   "n_output_tokens": 250675,
+   "n_cache_tokens": 2607124,
+   "usd_api_equiv": 13.0811,
+   "usd_spent": 11.7175,
+   "llm_secs": 2000.3,
+   "models": {
+    "claude-opus-5-5": 22
+   }
+  },
+  "generation_usd": 11.7175,
+  "generation_usd_api_equiv": 13.0811,
+  "solver_usd": 1.9933,
+  "solver_usd_by_model": {
+   "claude-haiku-5-5": 0.4001,
+   "claude-opus-5-5": 1.5932
+  },
+  "solver_calls": 8,
+  "solver_note": "all solver checks of this task in its run (calls.jsonl kind=eval): Haiku on terminus-2 and Opus on claude-code, both billed to the API key",
+  "attribution": {
+   "cand_field": 33
+  },
+  "wall_seconds": 1254.8
+ },
+ "provenance": {
+  "run": "ui-20261127-181242",
+  "seed": 1,
+  "cell": "runner_prompts",
+  "shape": "composite",
+  "slug": "clirunner-result-prompt-records",
+  "task": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+  "version": "repaired",
+  "latest_version_on_disk": "repaired",
+  "versions_on_disk": [
+   "tasks",
+   "repaired"
+  ],
+  "source_folder": "coding-task-factory/runs/ui-20261127-181242/repaired/pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+  "repairs": [
+   {
+    "kind": "fair_repair",
+    "status": "repaired",
+    "flags": {
+     "tests": 1,
+     "gold": 5,
+     "today": 3
+    },
+    "tests_changed": true,
+    "spec_changed": false,
+    "result_stands": false,
+    "f2p_before": 58,
+    "f2p_after": 58,
+    "report": "harden/repair_pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records.json"
+   },
+   {
+    "kind": "diff_vs_packaged",
+    "spec_same": true,
+    "tests_same": false,
+    "gold_same": false
+   }
+  ],
+  "grader": {
+   "source": "task_factory.grader.upgrade",
+   "grade_py_sha256": "f52b8b5c206e563140a39c0965cfe0edf733eeff17ab4a6f55075cd8c8021873"
+  },
+  "gold_tries": 2,
+  "first_pass": false
+ },
+ "raw_files": [
+  "cand/gold.diff",
+  "cand/gold_attempts.json",
+  "cand/idea.json",
+  "cand/instruction.md",
+  "cand/instruction_lean.md",
+  "cand/mutation.json",
+  "cand/mutation_repair.json",
+  "cand/record.json",
+  "cand/test_clirunner_result_prompt_records.py",
+  "cand/tests_after_guard_repair.py",
+  "cand/trace.json",
+  "harden/pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records/audit_report.json",
+  "harden/pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records/probe.py",
+  "harden/pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records/probe_outputs.json",
+  "harden/pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records/probe_today.py",
+  "harden/pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records/probe_today_outputs.json",
+  "harden/pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records/tests_audited.py",
+  "harden/pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records@repaired/audit_report.json",
+  "harden/pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records@repaired/probe.py",
+  "harden/pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records@repaired/probe_outputs.json",
+  "harden/pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records@repaired/probe_today.py",
+  "harden/pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records@repaired/probe_today_outputs.json",
+  "harden/repair_pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records.json",
+  "mutation/mutation_repaired.json"
+ ],
+ "notes": []
+}

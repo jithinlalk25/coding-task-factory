@@ -1,0 +1,288 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..964b9ed 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2464,11 +2464,18 @@ class Parameter(ABC):
+         if metavar is None:
+             metavar = self.type.name.upper()
+ 
+-        if self.nargs != 1:
++        if self.nargs != 1 and not self._has_named_tuple_type:
+             metavar += "..."
+ 
+         return metavar
+ 
++    @property
++    def _has_named_tuple_type(self) -> bool:
++        """Whether the type is a :class:`~click.Tuple` with field names. Its
++        metavar already lists every field, so no ``...`` is appended.
++        """
++        return isinstance(self.type, types.Tuple) and self.type.names is not None
++
+     @t.overload
+     def get_default(
+         self, ctx: Context, call: t.Literal[True] = True
+@@ -3464,8 +3471,12 @@ class Option(Parameter):
+         if show_default_is_str or (
+             show_default and (default_value not in (None, UNSET))
+         ):
++            named_default = self._format_named_tuple_default(default_value)
++
+             if show_default_is_str:
+                 default_string = f"({self.show_default})"
++            elif named_default is not None:
++                default_string = named_default
+             elif isinstance(default_value, (list, tuple)):
+                 default_string = ", ".join(str(d) for d in default_value)
+             elif isinstance(default_value, enum.Enum):
+@@ -3503,6 +3514,40 @@ class Option(Parameter):
+ 
+         return extra
+ 
++    def _format_named_tuple_default(self, value: t.Any) -> str | None:
++        """Render a default for a named :class:`~click.Tuple` type with its
++        field names, like ``width=1, height=2``. Returns ``None`` if the type
++        is not a named tuple or the default does not match its shape, so the
++        regular rendering is used instead.
++        """
++        if not isinstance(self.type, types.Tuple) or self.type.names is None:
++            return None
++
++        names = self.type.names
++
++        def fits(item: t.Any) -> bool:
++            return isinstance(item, (list, tuple)) and len(item) == len(names)
++
++        def render(item: cabc.Sequence[t.Any]) -> str:
++            return ", ".join(
++                f"{name}={field}" for name, field in zip(names, item, strict=True)
++            )
++
++        if self.multiple:
++            if (
++                not isinstance(value, (list, tuple))
++                or not value
++                or not all(fits(item) for item in value)
++            ):
++                return None
++
++            return ", ".join(f"({render(item)})" for item in value)
++
++        if not fits(value):
++            return None
++
++        return render(value)
++
+     def prompt_for_value(self, ctx: Context) -> t.Any:
+         """This is an alternative flow that can be activated in the full
+         value processing if a value does not exist.  It will prompt the
+@@ -3753,7 +3798,7 @@ class Argument(Parameter):
+             var += "!"
+         if not self.required and not already_bracketed:
+             var = f"[{var}]"
+-        if self.nargs != 1:
++        if self.nargs != 1 and not self._has_named_tuple_type:
+             var += "..."
+         return var
+ 
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..984bd59 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -127,10 +127,18 @@ class BadParameter(UsageError):
+                        where custom validation should happen.  If it is
+                        a string it's used as such, if it's a list then
+                        each item is quoted and separated.
++    :param field_hint: the name of the field within a composite value
++                       (for instance a named :class:`~click.Tuple` field)
++                       that caused this error. It is shown in parentheses
++                       after the parameter hint.
++
++    .. versionadded:: 8.6
++        Added the ``field_hint`` parameter.
+     """
+ 
+     param: Parameter | None
+     param_hint: cabc.Sequence[str] | str | None
++    field_hint: str | None
+ 
+     def __init__(
+         self,
+@@ -138,10 +146,12 @@ class BadParameter(UsageError):
+         ctx: Context | None = None,
+         param: Parameter | None = None,
+         param_hint: cabc.Sequence[str] | str | None = None,
++        field_hint: str | None = None,
+     ) -> None:
+         super().__init__(message, ctx)
+         self.param = param
+         self.param_hint = param_hint
++        self.field_hint = field_hint
+ 
+     def format_message(self) -> str:
+         if self.param_hint is not None:
+@@ -149,8 +159,20 @@ class BadParameter(UsageError):
+         elif self.param is not None:
+             param_hint = self.param.get_error_hint(self.ctx)
+         else:
++            if self.field_hint:
++                return _("Invalid value ({field_hint}): {message}").format(
++                    field_hint=self.field_hint, message=self.message
++                )
++
+             return _("Invalid value: {message}").format(message=self.message)
+ 
++        if self.field_hint:
++            return _("Invalid value for {param_hint} ({field_hint}): {message}").format(
++                param_hint=_join_param_hints(param_hint),
++                field_hint=self.field_hint,
++                message=self.message,
++            )
++
+         return _("Invalid value for {param_hint}: {message}").format(
+             param_hint=_join_param_hints(param_hint), message=self.message
+         )
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..9104b98 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1,6 +1,7 @@
+ from __future__ import annotations
+ 
+ import abc
++import collections
+ import collections.abc as cabc
+ import enum
+ import os
+@@ -1253,6 +1254,7 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+ 
+ class TupleInfoDict(ParamTypeInfoDict):
+     types: cabc.Sequence[ParamTypeInfoDict]
++    names: te.NotRequired[list[str]]
+ 
+ 
+ class Tuple(CompositeParamType[tuple[t.Any, ...]]):
+@@ -1267,17 +1269,93 @@ class Tuple(CompositeParamType[tuple[t.Any, ...]]):
+     This can be selected by using a Python tuple literal as a type.
+ 
+     :param types: a list of types that should be used for the tuple items.
++    :param names: an optional list of field names, one per type. When
++        given, the names are used as the metavar in help and usage, a
++        conversion error is labelled with the name of the failing field,
++        and the converted value is a named tuple with these fields.
++
++    .. versionadded:: 8.6
++        Added the ``names`` parameter.
+     """
+ 
+-    def __init__(self, types: cabc.Sequence[type[t.Any] | ParamType[t.Any]]) -> None:
++    #: The field names given to the type, or ``None`` if unnamed.
++    names: tuple[str, ...] | None = None
++
++    #: The named tuple class that converted values are instances of, or
++    #: ``None`` if unnamed.
++    _named_tuple: type[tuple[t.Any, ...]] | None = None
++
++    def __init__(
++        self,
++        types: cabc.Sequence[type[t.Any] | ParamType[t.Any]],
++        names: cabc.Sequence[str] | None = None,
++    ) -> None:
+         self.types: cabc.Sequence[ParamType[t.Any]] = [convert_type(ty) for ty in types]
+ 
++        if names is None:
++            self.names = None
++            self._named_tuple = None
++            return
++
++        field_names = tuple(names)
++
++        if len(field_names) != len(self.types):
++            raise ValueError(
++                f"Tuple got {len(self.types)} types but {len(field_names)} names."
++            )
++
++        # Imported lazily to keep the import of click itself light.
++        import keyword
++
++        seen: set[str] = set()
++
++        for name in field_names:
++            if not isinstance(name, str):
++                raise ValueError(f"Tuple field name {name!r} must be a string.")
++
++            if not name.isidentifier() or keyword.iskeyword(name):
++                raise ValueError(
++                    f"Tuple field name {name!r} must be a valid identifier and"
++                    " not a keyword."
++                )
++
++            if name.startswith("_"):
++                raise ValueError(
++                    f"Tuple field name {name!r} must not start with an underscore."
++                )
++
++            if name in seen:
++                raise ValueError(f"Tuple field name {name!r} is repeated.")
++
++            seen.add(name)
++
++        self.names = field_names
++        # Create the named tuple class once, so that every value converted by
++        # this type is an instance of the same class.
++        self._named_tuple = collections.namedtuple("Tuple", field_names)  # type: ignore[misc]
++
+     def to_info_dict(self) -> TupleInfoDict:
+-        return {
++        info_dict: TupleInfoDict = {
+             "types": [ty.to_info_dict() for ty in self.types],
+             **super().to_info_dict(),
+         }
+ 
++        if self.names is not None:
++            info_dict["names"] = list(self.names)
++
++        return info_dict
++
++    def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
++        """Return the upper-cased field names separated by spaces, or
++        ``None`` if the tuple is unnamed.
++
++        .. versionadded:: 8.6
++        """
++        if self.names is None:
++            return None
++
++        return " ".join(name.upper() for name in self.names)
++
+     @property
+     def name(self) -> str:  # type: ignore[override]
+         return f"<{' '.join(ty.name for ty in self.types)}>"
+@@ -1303,9 +1381,24 @@ class Tuple(CompositeParamType[tuple[t.Any, ...]]):
+                 ctx=ctx,
+             )
+ 
+-        return tuple(
+-            ty(x, param, ctx) for ty, x in zip(self.types, value, strict=False)
+-        )
++        if self.names is None or self._named_tuple is None:
++            return tuple(
++                ty(x, param, ctx) for ty, x in zip(self.types, value, strict=False)
++            )
++
++        items: list[t.Any] = []
++
++        for ty, x, name in zip(self.types, value, self.names, strict=False):
++            try:
++                items.append(ty(x, param, ctx))
++            except BadParameter as e:
++                # Label the error with the failing field, replacing any
++                # label set by a nested type.
++                e.field_hint = name.upper()
++                raise
++
++        rv: tuple[t.Any, ...] = self._named_tuple._make(items)  # type: ignore[attr-defined]
++        return rv
+ 
+ 
+ def _guess_type(

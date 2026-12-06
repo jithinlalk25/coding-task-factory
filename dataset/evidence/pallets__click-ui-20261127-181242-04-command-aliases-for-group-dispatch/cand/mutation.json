@@ -1,0 +1,21 @@
+{
+ "task": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+ "f2p": 58,
+ "hunks": {
+  "total": 26,
+  "killed": 20,
+  "cosmetic": 6,
+  "survived": [],
+  "apply_error": []
+ },
+ "mutants": {
+  "candidates": 32,
+  "run": 20,
+  "killed": 20,
+  "kill_rate": 1.0,
+  "survivors": [],
+  "seed": 1
+ },
+ "secs": 48.1,
+ "ok": true
+}

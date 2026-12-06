@@ -1,0 +1,266 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..4c09546 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2997,6 +2997,7 @@ class Option(Parameter):
+         help: str | None = None,
+         hidden: bool = False,
+         show_choices: bool = True,
++        prompt_menu: bool = False,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
+         **attrs: t.Any,
+@@ -3025,6 +3026,7 @@ class Option(Parameter):
+         self.prompt = prompt_text
+         self.confirmation_prompt = confirmation_prompt
+         self.prompt_required = prompt_required
++        self.prompt_menu = prompt_menu
+         self.hide_input = hide_input
+         self.hidden = hidden
+ 
+@@ -3503,6 +3505,16 @@ class Option(Parameter):
+ 
+         return extra
+ 
++    def _uses_prompt_menu(self) -> bool:
++        return (
++            self.prompt_menu
++            and self.prompt is not None
++            and isinstance(self.type, types.Choice)
++            and self.nargs == 1
++            and not self.multiple
++            and not self.is_bool_flag
++        )
++
+     def prompt_for_value(self, ctx: Context) -> t.Any:
+         """This is an alternative flow that can be activated in the full
+         value processing if a value does not exist.  It will prompt the
+@@ -3547,6 +3559,7 @@ class Option(Parameter):
+             type=self.type,
+             hide_input=self.hide_input,
+             show_choices=self.show_choices,
++            menu=self._uses_prompt_menu(),
+             confirmation_prompt=self.confirmation_prompt,
+             value_proc=lambda x: self.process_value(ctx, x),
+             **prompt_kwargs,
+diff --git a/src/click/formatting.py b/src/click/formatting.py
+index c4aa2de..a2fb529 100644
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -226,6 +226,26 @@ class HelpFormatter:
+         )
+         self.write("\n")
+ 
++    def write_menu(self, items: cabc.Iterable[str]) -> None:
++        """Writes a numbered menu, one entry per line, wrapped to the
++        formatter width.
++        """
++        indent = " " * self.current_indent
++        for number, label in enumerate(items, 1):
++            prefix = f"{number}) "
++            if label:
++                self.write(
++                    wrap_text(
++                        label,
++                        self.width,
++                        initial_indent=indent + prefix,
++                        subsequent_indent=indent + " " * len(prefix),
++                    )
++                    + "\n"
++                )
++            else:
++                self.write(f"{indent}{number})\n")
++
+     def write_dl(
+         self,
+         rows: cabc.Iterable[tuple[str, str]],
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..cbeaa95 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -17,6 +17,8 @@ from ._compat import isatty
+ from ._compat import strip_ansi
+ from .exceptions import Abort
+ from .exceptions import UsageError
++from .formatting import HelpFormatter
++from .globals import get_current_context
+ from .globals import resolve_color_default
+ from .types import Choice
+ from .types import convert_type
+@@ -112,19 +114,46 @@ def _build_prompt(
+     default: object | None = None,
+     show_choices: bool = True,
+     type: object | None = None,
++    menu: bool = False,
++    ctx: t.Any = None,
+ ) -> str:
+     prompt = text
+-    if type is not None and show_choices and isinstance(type, Choice):
++    if type is not None and show_choices and not menu and isinstance(type, Choice):
+         prompt += f" ({', '.join(map(str, type.choices))})"
+     default_preview = ""
+     if show_default:
+         if isinstance(show_default, str):
+             default_preview = f" [({show_default})]"
+         elif default is not None:
+-            default_preview = f" [{_format_default(default)}]"
++            shown = _format_default(default)
++            if menu and isinstance(type, Choice):
++                shown = _menu_default(type, default, ctx)
++            default_preview = f" [{shown}]"
+     return f"{prompt}{default_preview}{suffix}"
+ 
+ 
++def _menu_default(choice_type: Choice, default: t.Any, ctx: t.Any) -> t.Any:
++    try:
++        selected = choice_type.convert(default, None, ctx)
++    except UsageError:
++        return _format_default(default)
++
++    for number, choice in enumerate(choice_type.choices, 1):
++        if choice is selected:
++            return number
++
++    return _format_default(default)
++
++
++def _write_menu(choice_type: Choice, ctx: t.Any, err: bool) -> None:
++    formatter = ctx.make_formatter() if ctx is not None else HelpFormatter()
++    labels = [
++        choice_type.normalize_choice(choice, ctx) for choice in choice_type.choices
++    ]
++    formatter.write_menu(labels)
++    echo(formatter.getvalue(), err=err, nl=False)
++
++
+ def _format_default(default: V) -> V | str:
+     if isinstance(default, (io.IOBase, _LazyFile)):
+         name = getattr(default, "name", None)
+@@ -147,6 +176,7 @@ def prompt(
+     show_default: bool | str = True,
+     err: bool = False,
+     show_choices: bool = True,
++    menu: bool = False,
+ ) -> str: ...
+ 
+ 
+@@ -162,6 +192,7 @@ def prompt(
+     show_default: bool | str = True,
+     err: bool = False,
+     show_choices: bool = True,
++    menu: bool = False,
+ ) -> V: ...
+ 
+ 
+@@ -176,6 +207,7 @@ def prompt(
+     show_default: bool | str = True,
+     err: bool = False,
+     show_choices: bool = True,
++    menu: bool = False,
+ ) -> V:
+     """Prompts a user for input.  This is a convenience function that can
+     be used to prompt a user for input later.
+@@ -205,6 +237,9 @@ def prompt(
+                          For example if type is a Choice of either day or week,
+                          show_choices is true and text is "Group by" then the
+                          prompt will be "Group by (day, week): ".
++    :param menu: show a numbered menu of the choices before the prompt and
++                 accept a choice number as well as a name. Ignored unless
++                 the type is a Choice.
+ 
+     .. versionchanged:: 8.5.0
+         Generically typed: the return type is narrowed by ``type``,
+@@ -244,11 +279,29 @@ def prompt(
+                 echo(None, err=err)
+             raise Abort() from None
+ 
++    menu_type = type if menu and isinstance(type, Choice) else None
++    menu_ctx = get_current_context(silent=True) if menu_type is not None else None
++
+     if value_proc is None:
+         value_proc = convert_type(type, default)
+ 
++    plain_proc = value_proc
++
++    if menu_type is not None:
++        def value_proc(value: t.Any) -> t.Any:  # type: ignore[misc]
++            return plain_proc(menu_type.resolve_menu_input(value, ctx=menu_ctx))
++
++        _write_menu(menu_type, menu_ctx, err)
++
+     prompt = _build_prompt(
+-        text, prompt_suffix, show_default, default, show_choices, type
++        text,
++        prompt_suffix,
++        show_default,
++        default,
++        show_choices,
++        type,
++        menu=menu_type is not None,
++        ctx=menu_ctx,
+     )
+ 
+     if confirmation_prompt:
+@@ -258,6 +311,7 @@ def prompt(
+         confirmation_prompt = _build_prompt(confirmation_prompt, prompt_suffix)
+ 
+     while True:
++        value_is_default = False
+         while True:
+             value = prompt_func(prompt)
+             if value:
+@@ -267,9 +321,10 @@ def prompt(
+                 # value_proc like typed input, so the annotation is only
+                 # accurate for typed input.
+                 value = t.cast("str", default)
++                value_is_default = True
+                 break
+         try:
+-            result = value_proc(value)
++            result = (plain_proc if value_is_default else value_proc)(value)
+         except UsageError as e:
+             message = _mask_hidden_input(e.message, value) if hide_input else e.message
+             echo(_("Error: {message}").format(message=message), err=err)
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..4e81cf8 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -475,6 +475,38 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+                 ctx=ctx,
+             )
+ 
++    def resolve_menu_input(
++        self, value: t.Any, param: Parameter | None = None, ctx: Context | None = None
++    ) -> t.Any:
++        """Resolve input typed at a numbered menu prompt. A choice name is
++        returned unchanged, a valid number selects the choice at that
++        position, and any other input is returned unchanged.
++
++        .. versionadded:: 8.5.0
++        """
++        if not isinstance(value, str):
++            return value
++
++        normed_value = self.normalize_choice(choice=value, ctx=ctx)
++
++        if normed_value in self._normalized_mapping(ctx=ctx).values():
++            return value
++
++        if value and value.isascii() and value.isdigit():
++            number = int(value)
++
++            if 1 <= number <= len(self.choices):
++                return self.choices[number - 1]
++
++            self.fail(
++                f"{value!r} is not a valid menu number."
++                f" Choose a number from 1 to {len(self.choices)}.",
++                param=param,
++                ctx=ctx,
++            )
++
++        return value
++
+     def get_invalid_choice_message(self, value: t.Any, ctx: Context | None) -> str:
+         """Get the error message when the given choice is invalid.
+ 

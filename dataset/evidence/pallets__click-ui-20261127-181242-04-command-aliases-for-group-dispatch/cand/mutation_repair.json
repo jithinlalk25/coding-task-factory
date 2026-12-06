@@ -1,0 +1,13 @@
+{
+ "survived": [
+  "src/click/shell_completion.py#3"
+ ],
+ "verdicts": {
+  "src/click/shell_completion.py#3": "covered"
+ },
+ "tests_added": [
+  "test_chain_completion_context_has_raw_invoked_as"
+ ],
+ "tests_dropped": [],
+ "pruned": []
+}

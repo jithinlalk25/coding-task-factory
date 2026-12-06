@@ -1,0 +1,478 @@
+{
+ "instance_id": "pallets__click-ui-20261203-095633-08-param-type-input-hints",
+ "title": "ParamType.get_input_hint(): one expected-input hint shown consistently in help rows, error messages, missing-value errors and prompt retries",
+ "idea": {
+  "slug": "param-type-input-hints",
+  "title": "ParamType.get_input_hint(): one expected-input hint shown consistently in help rows, error messages, missing-value errors and prompt retries",
+  "summary": "ParamType gains a public hook `get_input_hint(param, ctx) -> str | None`. The base implementation returns None, and so does every built-in type, so no existing output changes until a type overrides the hook. When a parameter's type returns a non-empty hint, help shows it as a bracketed `expected: HINT` item for options and in the help rows of arguments. BadParameter and MissingParameter error messages end with an extra line `Expected: HINT`, and so does the error line printed when an interactive prompt rejects an answer. BadParameter and MissingParameter gain an `input_hint` constructor argument and attribute, plus a read-only `effective_input_hint` property. ParamType.fail fills the hint from the failing type, and any BadParameter attached to a parameter falls back to the hint of that parameter's type, so the same text shows on every surface whatever the input source or the place that raised the error.",
+  "interactions": [
+   "Option help extras ordering: the hint item is rendered as `expected: HINT` inside the existing brackets, after `env var: ...`, `default: ...` and the range item, and before `required`, joined with '; '. Example: `[default: 3; 1<=x<=9; expected: N; required]`. With no help text, the brackets stand alone, exactly as other extras do today.",
+   "Option.get_help_extra returns the raw hint under a new key 'expected', for example {'expected': 'N'}. The key is absent when the hint is None or ''. The existing keys envvars, default, range and required are unchanged.",
+   "Hidden options (hidden=True) produce no help record, as today. Their conversion errors still end with the `Expected: HINT` line.",
+   "Argument help rows: when the argument's type has a hint, the description becomes `<help>  [expected: HINT]`, or `[expected: HINT]` when help is None. The 'Positional arguments' section is still written only when at least one argument has help, so a hint alone never makes the section appear. The usage line and metavars are unchanged.",
+   "BadParameter.format_message keeps today's text, 'Invalid value for {param_hint}: {message}' or 'Invalid value: {message}', and appends '\\nExpected: HINT' when effective_input_hint is non-empty. With show_envvar=True, the '(env var: ...)' suffix stays inside param_hint, before the colon. str(exc) and exc.message never include the hint.",
+   "effective_input_hint resolution: an explicit input_hint wins, and an explicit '' suppresses the hint. Otherwise, if exc.param is set, the result is exc.param.type.get_input_hint(exc.param, exc.ctx). Otherwise it is None. Because ParamType.fail passes input_hint=self.get_input_hint(param, ctx), conversion errors carry the hint even when param is None. A BadParameter raised by a user callback without input_hint gets the hint of its parameter's type once augment_usage_errors attaches the param.",
+   "MissingParameter: the hint line comes after the type's get_missing_message text. A missing Choice option with a hinted Choice subclass renders as \"Missing option '--mode'. Choose from:\\n\\ta,\\n\\tb\\nExpected: HINT\". MissingParameter.__str__ is unchanged.",
+   "Input sources: values from the command line in both the `--opt=value` and `--opt value` forms, from envvar, from default_map and from the parameter default all fail through the same type conversion. All of them show the same `Expected: HINT` line. Exit code stays 2.",
+   "Core-raised parameter errors, such as \"Takes 2 values but 1 was given.\" for nargs mismatch and \"Value must be an iterable.\", have param set and no explicit hint, so they end with the hint of the parameter's type.",
+   "Prompt retry loop in termui.prompt: when value conversion raises a BadParameter whose effective_input_hint is non-empty, the line 'Expected: HINT' is echoed right after the existing 'Error: ...' line, on the same stream (err flag), and the prompt repeats. With hide_input=True the hint line still follows the generic 'Error: The value you entered was invalid.' line. This applies to Option prompts and to click.prompt(type=...) with no parameter.",
+   "Tuple: Tuple.get_input_hint is the base (None). When an item type with a hint fails, that item's hint is the explicit one and is shown. Help for the tuple option shows no expected item.",
+   "Non-parameter usage errors (NoSuchOption, NoSuchCommand, plain UsageError, ctx.fail) never get a hint line.",
+   "to_info_dict output of types and parameters is unchanged; the hint is not added to it."
+  ],
+  "touched_files": [
+   "src/click/types.py",
+   "src/click/exceptions.py",
+   "src/click/core.py",
+   "src/click/termui.py"
+  ],
+  "difficulty_notes": "The hint has to be produced from three different places, and each one covers a path the others cannot reach. ParamType.fail is the only place that sees the type when param is None (click.prompt). The param fallback in the exception is the only way callback-raised and core-raised BadParameters, such as the nargs mismatch, get it. MissingParameter overrides format_message, so changing only BadParameter.format_message misses it. The prompt loop prints e.message rather than format_message, so the hint never reaches prompts unless termui is changed as well, including the hide_input branch. On the help side, the item must be inserted at a specific position among the existing extras. The extras dict and the rendered string must agree. Arguments need the same text without making the Positional arguments section appear. A quick implementation usually covers option help plus BadParameter.format_message and misses prompts, MissingParameter, hidden or envvar or callback errors, or the precedence between an explicit '' hint and the fallback.",
+  "integration_points": [
+   "types.py: ParamType.get_input_hint, a new public hook returning None by default",
+   "types.py: ParamType.fail, which passes input_hint=self.get_input_hint(param, ctx) to BadParameter",
+   "types.py: OptionHelpExtra, which gains the optional key 'expected'",
+   "exceptions.py: BadParameter.__init__, which takes a new input_hint=None argument and stores it on the attribute",
+   "exceptions.py: BadParameter.effective_input_hint, a new property that resolves explicit-over-param-type precedence and treats '' as suppression",
+   "exceptions.py: BadParameter.format_message, which appends '\\nExpected: HINT'",
+   "exceptions.py: MissingParameter.__init__ and format_message, which forward input_hint and append the hint line after the get_missing_message text",
+   "core.py: Option.get_help_extra, which adds extra['expected'] from self.type.get_input_hint(self, ctx)",
+   "core.py: Option.get_help_record, which renders 'expected: HINT' between the range and required items",
+   "core.py: Argument.get_help_record, which appends '[expected: HINT]' to the description",
+   "termui.py: prompt, which echoes 'Expected: HINT' after the error line in both the visible-input and hide_input branches"
+  ],
+  "breakage_risks": [
+   "Error output for every built-in type must stay byte-identical, for example \"Error: Invalid value for '--x': 'a' is not a valid integer.\" with no trailing line, because built-in types return None.",
+   "str(BadParameter) and str(MissingParameter) must stay unchanged, including 'Missing parameter: {name}' for MissingParameter without a message. Tests check them.",
+   "The IntRange help item (for example '[0<=x<=5]') must keep its position, and the count-option range skip must still apply.",
+   "Argument.get_help_record must still return (metavar, '') for undocumented arguments, and the Positional arguments section must still appear only when some argument has help.",
+   "Prompt retry output for built-in types must stay unchanged: 'Error: ... is not a valid integer.', and 'Error: The value you entered was invalid.' for hidden input.",
+   "Existing positional construction of MissingParameter(message, ctx, param, param_hint, param_type) and BadParameter(message, ctx, param, param_hint) must keep working.",
+   "augment_usage_errors must keep filling e.ctx and e.param exactly as before.",
+   "to_info_dict dicts must stay unchanged (tests/test_info_dict.py)."
+  ],
+  "per_file": [
+   {
+    "file": "src/click/types.py",
+    "changes": "Add the public ParamType.get_input_hint(param: Parameter | None, ctx: Context | None) -> str | None, returning None, with no built-in overrides. ParamType.fail passes input_hint=self.get_input_hint(param, ctx) to BadParameter. OptionHelpExtra gains `expected: str`."
+   },
+   {
+    "file": "src/click/exceptions.py",
+    "changes": "BadParameter and MissingParameter take a keyword input_hint=None, stored as an attribute. A new read-only property effective_input_hint returns the explicit value when it is not None ('' means none), otherwise param.type.get_input_hint(param, ctx) when param is set, otherwise None. Both format_message implementations append '\\nExpected: {hint}' when the hint is truthy; for MissingParameter the line goes after the missing-message extra. __str__ is unchanged."
+   },
+   {
+    "file": "src/click/core.py",
+    "changes": "Option.get_help_extra sets extra['expected'] when the type's hint is truthy. Option.get_help_record inserts 'expected: {hint}' after the range item and before required. Argument.get_help_record appends '  [expected: {hint}]', or '[expected: {hint}]' without help. format_arguments keeps its any-help rule."
+   },
+   {
+    "file": "src/click/termui.py",
+    "changes": "In prompt's conversion-error branch, after echoing the existing error line (visible or hide_input variant), echo 'Expected: {hint}' when the error is a BadParameter whose effective_input_hint is truthy."
+   }
+  ],
+  "hazards": [
+   {
+    "category": "another entry point or input form",
+    "file": "src/click/termui.py",
+    "behaviour": "click.prompt('Date', type=HintedType()) with an invalid answer prints 'Error: <msg>' followed by 'Expected: HINT' even though no Parameter exists, because the hint comes from ParamType.fail. The same holds with hide_input=True after the generic invalid-value line."
+   },
+   {
+    "category": "another entry point or input form",
+    "file": "src/click/core.py",
+    "behaviour": "An invalid value for a hinted option from envvar, from default_map or from a user callback raising BadParameter('bad') still ends with 'Expected: HINT', exactly as with the --opt=value and --opt value command-line forms."
+   },
+   {
+    "category": "another entry point or input form",
+    "file": "src/click/exceptions.py",
+    "behaviour": "A required hinted option that is missing raises MissingParameter, whose own format_message must also append 'Expected: HINT' after the type's missing message. Changing only BadParameter.format_message misses this."
+   },
+   {
+    "category": "rendered value vs stored value",
+    "file": "src/click/exceptions.py",
+    "behaviour": "exc.message and str(exc) never contain the hint, exc.effective_input_hint returns the raw hint, and only format_message (what the CLI prints) includes the 'Expected: HINT' line."
+   },
+   {
+    "category": "rendered value vs stored value",
+    "file": "src/click/core.py",
+    "behaviour": "Option.get_help_extra(ctx)['expected'] equals the raw hint, and the rendered help row shows it as 'expected: HINT' inside the same bracket as the other extras. A hinted argument's row shows '[expected: HINT]' without changing its metavar or the usage line."
+   },
+   {
+    "category": "ordering and precedence",
+    "file": "src/click/core.py",
+    "behaviour": "In option help the hint item sits after env var, default and range and before required, for example '[env var: X; default: 3; 1<=x<=9; expected: N; required]'."
+   },
+   {
+    "category": "ordering and precedence",
+    "file": "src/click/exceptions.py",
+    "behaviour": "An explicit input_hint on the exception wins over the parameter type's hint. input_hint='' suppresses the line entirely, even when the parameter's type has a hint."
+   }
+  ],
+  "building_block": "help_rendering",
+  "subsystem": "types_errors_help",
+  "shape": "composite",
+  "plan_gate": {
+   "tries": [
+    [
+     "core.py",
+     "exceptions.py",
+     "termui.py",
+     "types.py"
+    ]
+   ],
+   "ok": true
+  },
+  "block_gate": {
+   "block": "help_rendering",
+   "used_before": 1,
+   "unused": [],
+   "ok": true,
+   "tries": [
+    "help_rendering"
+   ]
+  },
+  "novelty": {
+   "verdict": "novel",
+   "evidence": [
+    {
+     "source": "CHANGES.md (Click main, 8.6.0 unreleased)",
+     "ref": "Version 8.6.0 entries",
+     "why": "No entry adds a type-level input hint hook or an 'Expected:' line in errors, help or prompts. Parameter.spec (#3877) changes how parameters are named, which is unrelated."
+    },
+    {
+     "source": "identifier search",
+     "ref": "get_input_hint, input_hint, effective_input_hint",
+     "why": "None of these names occurs on Click main."
+    },
+    {
+     "source": "pallets/click PR",
+     "ref": "#2696 (merged) show env var in error hint",
+     "why": "Only puts the env var into param_hint. It touches the same error-message area but is not a shared input hint from the type."
+    },
+    {
+     "source": "docs",
+     "ref": "docs/parameter-types.md paragraph 64; docs/support-multiple-versions.md paragraph 18",
+     "why": "These show a custom ParamType with fail() and get_metavar. That is a different mechanism, with no expected-input hint shown in help, errors and prompts."
+    }
+   ],
+   "disclosure": "Checked Click main's unreleased CHANGES, identifier occurrences, docs and related issues/PRs (e.g. #2696, #1364): no existing or requested ParamType input-hint hook was found.",
+   "reason": "Click main has nothing like a ParamType hint shown in help extras, BadParameter/MissingParameter messages and prompt retries. No docs recipe does this, and no issue or PR asks for it; the closest items, #2696 (env var in error hint) and #1364 (friendlier datetime error), only overlap on side details. I know of no third-party package that provides this hook.",
+   "reject": false,
+   "main_commit": "08b803c"
+  },
+  "dedupe": {
+   "duplicate": false,
+   "duplicate_of": "",
+   "reason": "The closest earlier feature, choice-value-help-detail-rows, adds per-choice value descriptions as aligned detail rows. The new feature adds a single free-form 'expected input' hint that any ParamType can supply, shown in help, error and missing-value messages and prompt retries. Both use a ParamType hook rendered on several surfaces, but the capability a user gains is different.",
+   "compared": 8
+  }
+ },
+ "checks": {
+  "valid": {
+   "status": "pass",
+   "lint_rc": 0,
+   "oracle": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "nop": [
+    0.0
+   ],
+   "tag": "d1"
+  },
+  "novelty": {
+   "status": "pass",
+   "verdict": "novel",
+   "disclosure": "Checked Click main's unreleased CHANGES, identifier occurrences, docs and related issues/PRs (e.g. #2696, #1364): no existing or requested ParamType input-hint hook was found."
+  },
+  "traceability": {
+   "status": "pass",
+   "rounds": [
+    {
+     "lean_words": 749,
+     "untraceable": 0,
+     "in_full": 0
+    }
+   ]
+  },
+  "mutation": {
+   "status": "pass",
+   "hunks_killed": "11/15",
+   "cosmetic": 4,
+   "survived": [],
+   "mutant_kill_rate": 0.9,
+   "solver_mutants_killed": null
+  },
+  "audit": {
+   "status": "skipped",
+   "reason": "runs only on tasks that are hard by the difficulty rule"
+  },
+  "probe_referee": {
+   "status": "skipped",
+   "reason": "runs only on tasks that are hard by the difficulty rule"
+  },
+  "today_probe": {
+   "status": "skipped",
+   "reason": "runs only on tasks that are hard by the difficulty rule"
+  },
+  "opus_spec_solve": {
+   "status": "skipped",
+   "reason": "runs only on tasks that are hard by the difficulty rule"
+  },
+  "difficulty": {
+   "status": "not_hard",
+   "resolved_at_k": "3/3",
+   "mean_reward": 1.0,
+   "rule": "k=3, fails >= 2 of 3"
+  }
+ },
+ "certification": {
+  "certified_valid": true,
+  "certified_hard": false,
+  "version": "tasks",
+  "failed": [],
+  "missing": [],
+  "source": "ui-20261203-095633/certification.json",
+  "rule": "valid = no fail among valid, novelty, traceability, audit, probe_referee, today_probe, mutation; hard = valid + Haiku k=3 fails >= 2 of 3 + Opus spec-only solve + no check missing"
+ },
+ "validation_matrix": {
+  "base": {
+   "f2p_pass": 0,
+   "f2p_total": 58,
+   "p2p_pass": 2461,
+   "p2p_total": 2461,
+   "reward": 0.0
+  },
+  "gold": {
+   "f2p_pass": 58,
+   "f2p_total": 58,
+   "p2p_pass": 2461,
+   "p2p_total": 2461,
+   "reward": 1.0
+  },
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "lint_rc": 0,
+  "harbor_check": {
+   "date": "2026-12-03T05:48:52Z",
+   "tag": "d1",
+   "version": "tasks",
+   "what": "the pipeline's Harbor check: oracle 3 times, nop once",
+   "grader_current": true
+  },
+  "selfcheck": {
+   "oracle_reward": 1.0,
+   "nop_reward": 0.0,
+   "checksum_matches_shipped": true,
+   "canary": {
+    "oracle": "FAILED",
+    "nop": "FAILED"
+   }
+  },
+  "source": "a Harbor self-check on the shipped package (one oracle and one nop run)"
+ },
+ "difficulty": [
+  {
+   "date": "2026-12-03T05:48:52Z",
+   "ts": 1796276932.246133,
+   "section": "tasks:haiku:terminus-2",
+   "version": "tasks",
+   "tag": "d1",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent": "terminus-2",
+   "k": 3,
+   "resolved_at_k": "3/3",
+   "mean_reward": 1.0,
+   "hard": false,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": "0.25.0",
+   "max_turns": 150,
+   "job": "pallets__click-ui-20261203-095633-08-param-type-input-hints-t2-haiku-d1",
+   "carried_from": null,
+   "ran_on_version": "tasks",
+   "same_spec_and_tests_as_shipped": true,
+   "same_gold_as_shipped": true,
+   "on_shipped_bytes": true,
+   "used_for_label": true,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261203-09563__sACbRYv",
+     "reward": 1.0,
+     "f2p": "58/58",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.023248815,
+     "secs": 230.6,
+     "episodes": 18,
+     "failed_f2p": [],
+     "task_checksum": "31f6ae1b4366321192734421f6b82e59f5086d2f96e7e4bafeca913cdf34af67"
+    },
+    {
+     "trial": "pallets__click-ui-20261203-09563__uDXAS9E",
+     "reward": 1.0,
+     "f2p": "58/58",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.028072254999999997,
+     "secs": 441.5,
+     "episodes": 18,
+     "failed_f2p": [],
+     "task_checksum": "31f6ae1b4366321192734421f6b82e59f5086d2f96e7e4bafeca913cdf34af67"
+    },
+    {
+     "trial": "pallets__click-ui-20261203-09563__vESYPNR",
+     "reward": 1.0,
+     "f2p": "58/58",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.025848749999999997,
+     "secs": 340.8,
+     "episodes": 22,
+     "failed_f2p": [],
+     "task_checksum": "31f6ae1b4366321192734421f6b82e59f5086d2f96e7e4bafeca913cdf34af67"
+    }
+   ]
+  }
+ ],
+ "difficulty_label": {
+  "current": {
+   "date": "2026-12-03T05:48:52Z",
+   "resolved_at_k": "3/3",
+   "mean_reward": 1.0,
+   "hard": false,
+   "tag": "d1",
+   "harbor": "0.25.0",
+   "max_turns": 150
+  },
+  "history": [
+   {
+    "date": "2026-12-03T05:48:52Z",
+    "version": "tasks",
+    "resolved_at_k": "3/3",
+    "hard": false,
+    "harbor": "0.25.0",
+    "carried_from": null
+   }
+  ],
+  "flipped": false,
+  "matches_certification": true,
+  "note": "Haiku k=3 labels are noisy; every label on the same spec+tests is kept here with its date"
+ },
+ "trajectories": {
+  "rollouts": [
+   {
+    "path": "trajectory/pallets__click-ui-20261203-095633-08-param-type-input-hints/claude-haiku-5-5/rollout_1",
+    "job": "pallets__click-ui-20261203-095633-08-param-type-input-hints-t2-haiku-d1",
+    "trial": "pallets__click-ui-20261203-09563__vESYPNR",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 1.0,
+    "f2p": "58/58",
+    "p2p": "2461/2461",
+    "episodes": 22,
+    "max_turns": 150,
+    "cost_usd": 0.025848749999999997,
+    "started_at": "2026-12-03T05:40:58.535048Z",
+    "task_checksum": "31f6ae1b4366321192734421f6b82e59f5086d2f96e7e4bafeca913cdf34af67"
+   },
+   {
+    "path": "trajectory/pallets__click-ui-20261203-095633-08-param-type-input-hints/claude-haiku-5-5/rollout_2",
+    "job": "pallets__click-ui-20261203-095633-08-param-type-input-hints-t2-haiku-d1",
+    "trial": "pallets__click-ui-20261203-09563__uDXAS9E",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 1.0,
+    "f2p": "58/58",
+    "p2p": "2461/2461",
+    "episodes": 18,
+    "max_turns": 150,
+    "cost_usd": 0.028072254999999997,
+    "started_at": "2026-12-03T05:40:58.648653Z",
+    "task_checksum": "31f6ae1b4366321192734421f6b82e59f5086d2f96e7e4bafeca913cdf34af67"
+   },
+   {
+    "path": "trajectory/pallets__click-ui-20261203-095633-08-param-type-input-hints/claude-haiku-5-5/rollout_3",
+    "job": "pallets__click-ui-20261203-095633-08-param-type-input-hints-t2-haiku-d1",
+    "trial": "pallets__click-ui-20261203-09563__sACbRYv",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 1.0,
+    "f2p": "58/58",
+    "p2p": "2461/2461",
+    "episodes": 18,
+    "max_turns": 150,
+    "cost_usd": 0.023248815,
+    "started_at": "2026-12-03T05:40:58.667448Z",
+    "task_checksum": "31f6ae1b4366321192734421f6b82e59f5086d2f96e7e4bafeca913cdf34af67"
+   }
+  ],
+  "shipped_checksum": "31f6ae1b4366321192734421f6b82e59f5086d2f96e7e4bafeca913cdf34af67",
+  "note": "trajectory/ holds only rollouts whose Harbor task_checksum equals the shipped package; every other trial (older grader or older version) is in harbor_runs/"
+ },
+ "cost": {
+  "generation": {
+   "calls": 9,
+   "cached_calls": 0,
+   "n_input_tokens": 1430896,
+   "n_output_tokens": 113491,
+   "n_cache_tokens": 869834,
+   "usd_api_equiv": 4.7468,
+   "usd_spent": 4.7468,
+   "llm_secs": 932.0,
+   "models": {
+    "claude-opus-5-5": 9
+   }
+  },
+  "generation_usd": 4.7468,
+  "generation_usd_api_equiv": 4.7468,
+  "solver_usd": 0.0772,
+  "solver_usd_by_model": {
+   "claude-haiku-5-5": 0.0772
+  },
+  "solver_calls": 3,
+  "solver_note": "all solver checks of this task in its run (calls.jsonl kind=eval): Haiku on terminus-2 and Opus on claude-code, both billed to the API key",
+  "attribution": {
+   "cand_field": 12
+  },
+  "wall_seconds": 978.4
+ },
+ "provenance": {
+  "run": "ui-20261203-095633",
+  "seed": 1,
+  "cell": "types_errors_help",
+  "shape": "composite",
+  "slug": "param-type-input-hints",
+  "task": "pallets__click-ui-20261203-095633-08-param-type-input-hints",
+  "version": "tasks",
+  "latest_version_on_disk": "tasks",
+  "versions_on_disk": [
+   "tasks"
+  ],
+  "source_folder": "coding-task-factory/runs/ui-20261203-095633/tasks/pallets__click-ui-20261203-095633-08-param-type-input-hints",
+  "repairs": [],
+  "grader": {
+   "source": "task_factory.grader.upgrade",
+   "grade_py_sha256": "f52b8b5c206e563140a39c0965cfe0edf733eeff17ab4a6f55075cd8c8021873"
+  },
+  "gold_tries": 1,
+  "first_pass": true
+ },
+ "raw_files": [
+  "cand/gold.diff",
+  "cand/gold_attempts.json",
+  "cand/idea.json",
+  "cand/instruction.md",
+  "cand/instruction_lean.md",
+  "cand/mutation.json",
+  "cand/record.json",
+  "cand/test_param_type_input_hints.py",
+  "cand/tests_after_guard_repair.py",
+  "cand/trace.json"
+ ],
+ "notes": []
+}

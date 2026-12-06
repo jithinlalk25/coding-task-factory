@@ -1,0 +1,31 @@
+{
+ "task": "pallets__click-ui-20261203-095633-03-path-suffix-restrictions",
+ "f2p": 67,
+ "hunks": {
+  "total": 16,
+  "killed": 14,
+  "cosmetic": 2,
+  "survived": [],
+  "apply_error": []
+ },
+ "mutants": {
+  "candidates": 45,
+  "run": 20,
+  "killed": 19,
+  "kill_rate": 0.95,
+  "survivors": [
+   {
+    "file": "src/click/types.py",
+    "line": 1166,
+    "op": "string",
+    "orig": "\"'suffixes' must be a sequence of strings, not a single string.\"",
+    "repl": "\"'suffixes' must be a sequence of strings, not a single string.#\"",
+    "status": "survived",
+    "f2p_failing": 0
+   }
+  ],
+  "seed": 1
+ },
+ "secs": 29.5,
+ "ok": true
+}

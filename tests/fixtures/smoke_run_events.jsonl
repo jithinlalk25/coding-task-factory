@@ -1,0 +1,61 @@
+{"seq": 1, "ts": 1795594668.856, "type": "run_started", "cand": null, "run_id": "smoke1", "config": {"run_id": "smoke1", "n": 1, "seed": 6, "cells": "", "k": 0, "tag": "d1", "workers": 3, "solver_slots": 4, "solver": "terminus-2", "backend": null, "salt": null, "fresh": false, "min_files": 3, "min_rewrite": 0.3, "spread_gate": "warn", "novelty_gate": "reject", "dedupe_gate": "reject", "mutation_gate": "repair", "fair_repair": true, "opus_on_hard": true, "harbor_check": true, "export": true}, "pack": "click", "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1", "backend": "api", "cells": [{"cand": "c01", "cell": "output_styling_streams"}]}
+{"seq": 2, "ts": 1795594668.856, "type": "log", "cand": null, "level": "info", "msg": "run smoke1: n=1 seed=6 workers=3 k=0 backend=api cache={'salt': 'smoke1', 'fresh': False}"}
+{"seq": 3, "ts": 1795594669.888, "type": "stage", "cand": null, "stage": "base_health", "status": "started"}
+{"seq": 4, "ts": 1795594674.807, "type": "stage", "cand": null, "stage": "base_health", "status": "ok", "secs": 4.9, "detail": "2434 passed, 1 other"}
+{"seq": 5, "ts": 1795594674.807, "type": "gate", "cand": null, "gate": "base_health", "status": "pass", "detail": "2434 passed (need 2400)"}
+{"seq": 6, "ts": 1795594674.807, "type": "cand_started", "cand": "c01", "index": 1, "cell": "output_styling_streams"}
+{"seq": 7, "ts": 1795594674.807, "type": "stage", "cand": "c01", "stage": "plan", "status": "started"}
+{"seq": 8, "ts": 1795594913.016, "type": "llm_call", "cand": "c01", "stage": "plan_composite", "model": "claude-opus-5-5", "cost_usd": 0.638824, "input_tokens": 37201, "output_tokens": 24501, "cache_tokens": 0, "secs": 238.2, "cached": false, "kind": "gen"}
+{"seq": 9, "ts": 1795594913.017, "type": "stage", "cand": "c01", "stage": "plan", "status": "ok", "secs": 238.2, "detail": {"slug": "scoped-echo-indentation-blocks", "title": "Scoped echo indentation that also applies to prompts, help width and CliRunner isolation", "cell": "output_styling_streams"}}
+{"seq": 10, "ts": 1795594913.017, "type": "gate", "cand": "c01", "gate": "grounding", "status": "pass", "detail": "plan names 4 existing source files (need 3): ['formatting.py', 'termui.py', 'testing.py', 'utils.py']"}
+{"seq": 11, "ts": 1795594913.017, "type": "stage", "cand": "c01", "stage": "novelty", "status": "started"}
+{"seq": 12, "ts": 1795594925.648, "type": "llm_call", "cand": "c01", "stage": "novelty", "model": "claude-opus-5-5", "cost_usd": 0.048488, "input_tokens": 6022, "output_tokens": 1220, "cache_tokens": 0, "secs": 12.3, "cached": false, "kind": "gen"}
+{"seq": 13, "ts": 1795594925.662, "type": "stage", "cand": "c01", "stage": "novelty", "status": "ok", "secs": 12.6, "detail": "novel: Not in Click: I checked Click main's unreleased changes, the new names in the plan, Click's docs and examples, related issues and pull requests, and known Click extension packages, and none provides or asks for scoped echo/prompt indentation."}
+{"seq": 14, "ts": 1795594925.662, "type": "gate", "cand": "c01", "gate": "novelty", "status": "pass", "detail": "novel: Not in Click: I checked Click main's unreleased changes, the new names in the plan, Click's docs and examples, related issues and pull requests, and known Click extension packages, and none provides or asks for scoped echo/prompt indentation."}
+{"seq": 15, "ts": 1795594925.662, "type": "log", "cand": "c01", "level": "info", "msg": "output_styling_streams: scoped-echo-indentation-blocks"}
+{"seq": 16, "ts": 1795594925.664, "type": "stage", "cand": "c01", "stage": "spec", "status": "started"}
+{"seq": 17, "ts": 1795595068.349, "type": "llm_call", "cand": "c01", "stage": "spec", "model": "claude-opus-5-5", "cost_usd": 0.462636, "input_tokens": 39129, "output_tokens": 15306, "cache_tokens": 0, "secs": 142.7, "cached": false, "kind": "gen"}
+{"seq": 18, "ts": 1795595068.35, "type": "stage", "cand": "c01", "stage": "spec", "status": "ok", "secs": 142.7, "detail": "1503 words"}
+{"seq": 19, "ts": 1795595068.35, "type": "stage", "cand": "c01", "stage": "tests", "status": "started"}
+{"seq": 20, "ts": 1795595385.862, "type": "llm_call", "cand": "c01", "stage": "tests", "model": "claude-opus-5-5", "cost_usd": 0.925688, "input_tokens": 42912, "output_tokens": 37702, "cache_tokens": 0, "secs": 317.5, "cached": false, "kind": "gen"}
+{"seq": 21, "ts": 1795595385.862, "type": "stage", "cand": "c01", "stage": "tests", "status": "ok", "secs": 317.5, "detail": "52 test functions"}
+{"seq": 22, "ts": 1795595385.863, "type": "log", "cand": "c01", "level": "info", "msg": "spec 1503 words, tests 52 functions"}
+{"seq": 23, "ts": 1795595385.863, "type": "stage", "cand": "c01", "stage": "guards", "status": "started"}
+{"seq": 24, "ts": 1795595386.322, "type": "stage", "cand": "c01", "stage": "guards", "status": "ok", "secs": 0.5, "detail": "0 guard(s) dropped"}
+{"seq": 25, "ts": 1795595386.322, "type": "stage", "cand": "c01", "stage": "gold", "status": "started"}
+{"seq": 26, "ts": 1795595603.339, "type": "llm_call", "cand": "c01", "stage": "gold", "model": "claude-opus-5-5", "cost_usd": 1.327666, "input_tokens": 1133355, "output_tokens": 24401, "cache_tokens": 1054750, "secs": 216.9, "cached": false, "kind": "gen"}
+{"seq": 27, "ts": 1795595614.032, "type": "log", "cand": "c01", "level": "info", "msg": "gold try 1: f2p=75 failing=1 regress=0 issues=0 $1.33"}
+{"seq": 28, "ts": 1795595614.032, "type": "stage", "cand": "c01", "stage": "gold", "status": "retry", "detail": "try 1: 1 failing, 0 regressions"}
+{"seq": 29, "ts": 1795595693.745, "type": "llm_call", "cand": "c01", "stage": "gold", "model": "claude-opus-5-5", "cost_usd": 0.611647, "input_tokens": 459305, "output_tokens": 8292, "cache_tokens": 413916, "secs": 79.7, "cached": false, "kind": "gen"}
+{"seq": 30, "ts": 1795595705.287, "type": "log", "cand": "c01", "level": "info", "msg": "gold try 2: f2p=75 failing=1 regress=0 issues=1 $0.61"}
+{"seq": 31, "ts": 1795595705.288, "type": "stage", "cand": "c01", "stage": "gold", "status": "retry", "detail": "try 2: 1 failing, 0 regressions"}
+{"seq": 32, "ts": 1795595793.013, "type": "llm_call", "cand": "c01", "stage": "tests_repair", "model": "claude-opus-5-5", "cost_usd": 0.510108, "input_tokens": 60837, "output_tokens": 13338, "cache_tokens": 0, "secs": 87.7, "cached": false, "kind": "gen"}
+{"seq": 33, "ts": 1795595803.691, "type": "log", "cand": "c01", "level": "info", "msg": "  test repair ['fix']: f2p=76 failing=0 regress=0"}
+{"seq": 34, "ts": 1795595803.732, "type": "stage", "cand": "c01", "stage": "gold", "status": "ok", "secs": 417.4, "detail": "2 attempt(s), F2P 76"}
+{"seq": 35, "ts": 1795595803.732, "type": "gate", "cand": "c01", "gate": "gold", "status": "pass", "detail": "0 new test(s) fail with the gold"}
+{"seq": 36, "ts": 1795595803.732, "type": "gate", "cand": "c01", "gate": "nop", "status": "pass", "detail": "76 fail-to-pass (need 5), 0 guard(s) fail on base"}
+{"seq": 37, "ts": 1795595803.732, "type": "gate", "cand": "c01", "gate": "regression", "status": "pass", "detail": "0 existing test(s) broken"}
+{"seq": 38, "ts": 1795595803.733, "type": "gate", "cand": "c01", "gate": "spread", "status": "warn", "detail": "files=4 rewrite=0.028"}
+{"seq": 39, "ts": 1795595803.733, "type": "stage", "cand": "c01", "stage": "trace", "status": "started"}
+{"seq": 40, "ts": 1795595827.773, "type": "llm_call", "cand": "c01", "stage": "spec_lean", "model": "claude-opus-5-5", "cost_usd": 0.126572, "input_tokens": 17573, "output_tokens": 2814, "cache_tokens": 0, "secs": 24.0, "cached": false, "kind": "gen"}
+{"seq": 41, "ts": 1795595897.98, "type": "llm_call", "cand": "c01", "stage": "trace", "model": "claude-opus-5-5", "cost_usd": 0.387836, "input_tokens": 55729, "output_tokens": 8246, "cache_tokens": 0, "secs": 70.2, "cached": false, "kind": "gen"}
+{"seq": 42, "ts": 1795595988.664, "type": "llm_call", "cand": "c01", "stage": "tests_repair", "model": "claude-opus-5-5", "cost_usd": 0.482728, "input_tokens": 52442, "output_tokens": 13648, "cache_tokens": 0, "secs": 90.7, "cached": false, "kind": "gen"}
+{"seq": 43, "ts": 1795596069.504, "type": "llm_call", "cand": "c01", "stage": "trace", "model": "claude-opus-5-5", "cost_usd": 0.386904, "input_tokens": 55466, "output_tokens": 8252, "cache_tokens": 0, "secs": 70.9, "cached": false, "kind": "gen"}
+{"seq": 44, "ts": 1795596069.506, "type": "stage", "cand": "c01", "stage": "trace", "status": "ok", "secs": 265.8, "detail": "rounds [{'lean_words': 634, 'untraceable': 2, 'in_full': 0}, {'lean_words': 634, 'untraceable': 0, 'after_test_repair': True}]"}
+{"seq": 45, "ts": 1795596069.506, "type": "gate", "cand": "c01", "gate": "traceability", "status": "pass", "detail": "0 assertion(s) the shipped spec does not state"}
+{"seq": 46, "ts": 1795596069.507, "type": "stage", "cand": "c01", "stage": "package", "status": "started"}
+{"seq": 47, "ts": 1795596069.681, "type": "stage", "cand": "c01", "stage": "package", "status": "ok", "secs": 0.2, "detail": "pallets__click-smoke1-01-scoped-echo-indentation-blocks"}
+{"seq": 48, "ts": 1795596069.681, "type": "gate", "cand": "c01", "gate": "structure", "status": "pass"}
+{"seq": 49, "ts": 1795596069.681, "type": "gate", "cand": "c01", "gate": "name_integrity", "status": "pass"}
+{"seq": 50, "ts": 1795596069.682, "type": "stage", "cand": "c01", "stage": "mutation", "status": "started"}
+{"seq": 51, "ts": 1795596091.024, "type": "stage", "cand": "c01", "stage": "mutation", "status": "ok", "secs": 21.3, "detail": "{\"ok\": true, \"hunks_survived\": 0, \"kill_rate\": 0.95, \"error\": null}"}
+{"seq": 52, "ts": 1795596091.024, "type": "gate", "cand": "c01", "gate": "mutation", "status": "pass", "detail": "hunks survived=0 kill_rate=0.95"}
+{"seq": 53, "ts": 1795596091.025, "type": "log", "cand": "c01", "level": "info", "msg": "VALID -> pallets__click-smoke1-01-scoped-echo-indentation-blocks (F2P 76, guards 12, gold {'files': 5, 'hunks': 16, 'added': 217, 'removed': 6})"}
+{"seq": 54, "ts": 1795596091.025, "type": "cand_finished", "cand": "c01", "status": "valid", "reason": null, "task": "pallets__click-smoke1-01-scoped-echo-indentation-blocks", "slug": "scoped-echo-indentation-blocks", "title": "Scoped echo indentation that also applies to prompts, help width and CliRunner isolation"}
+{"seq": 55, "ts": 1795596091.025, "type": "stage", "cand": "c01", "stage": "harbor", "status": "started", "detail": "pallets__click-smoke1-01-scoped-echo-indentation-blocks [tasks]"}
+{"seq": 56, "ts": 1795596139.614, "type": "stage", "cand": "c01", "stage": "harbor", "status": "ok", "secs": 48.6, "detail": "pallets__click-smoke1-01-scoped-echo-indentation-blocks [tasks]: lint=0 oracle=[1.0, 1.0, 1.0] nop=[0.0]"}
+{"seq": 57, "ts": 1795596139.614, "type": "log", "cand": "c01", "level": "info", "msg": "pallets__click-smoke1-01-scoped-echo-indentation-blocks: oracle=[1.0, 1.0, 1.0] nop=[0.0] resolved@k=None mean=None hard=None []"}
+{"seq": 58, "ts": 1795596139.617, "type": "stage", "cand": null, "stage": "certify", "status": "started"}
+{"seq": 59, "ts": 1795596139.618, "type": "stage", "cand": null, "stage": "certify", "status": "ok", "secs": 0.0, "detail": "1 certified valid"}
+{"seq": 60, "ts": 1795596139.66, "type": "run_finished", "cand": null, "status": "ok", "summary": {"candidates": 1, "valid": 1, "certified_valid": 1, "certified_hard": 0, "hard_tasks": 0, "generation_usd_api_equiv": 5.9091, "wall_seconds": 1470.8, "aborted": null}}
+{"seq": 61, "ts": 1795596139.662, "type": "log", "cand": null, "level": "info", "msg": "\n1/1 valid \u00b7 certified valid 1 \u00b7 gen $5.91 API-equiv \u00b7 24.5 min"}

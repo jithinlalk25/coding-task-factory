@@ -1,0 +1,516 @@
+{
+ "task": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+ "solutions": [
+  {
+   "name": "sol1",
+   "trial": "pallets__click-ui-20261127-18124__XcZZmfm",
+   "reward": 0.8276,
+   "model": "haiku"
+  },
+  {
+   "name": "sol2",
+   "trial": "pallets__click-ui-20261127-18124__eV7jEfq",
+   "reward": 0.9828,
+   "model": "haiku"
+  },
+  {
+   "name": "sol3",
+   "trial": "pallets__click-ui-20261127-18124__kourKgK",
+   "reward": 1.0,
+   "model": "haiku"
+  },
+  {
+   "name": "sol4",
+   "trial": "pallets__click-ui-20261127-18124__jNXYfDT",
+   "reward": 1.0,
+   "model": "opus"
+  }
+ ],
+ "audit": [
+  {
+   "test": "test_example_retry_then_confirm",
+   "verdict": "keep",
+   "reason": "The spec's Example shows the confirm record with attempts=1, and the attempts rule counts every time the main prompt was shown and read, so the reference's attempts=0 for confirm is an implementation bug."
+  },
+  {
+   "test": "test_text_is_full_prompt_string",
+   "verdict": "keep",
+   "reason": "The confirm prompt is shown and read once, so attempts must be 1 under the spec's attempts rule; the spec's Example also uses attempts=1 for a confirm."
+  },
+  {
+   "test": "test_default_used",
+   "verdict": "keep",
+   "reason": "The confirm cases read the main prompt once, so attempts=1 follows directly from the attempts rule; the expected answer and default_used values match the answer and default_used rules."
+  },
+  {
+   "test": "test_confirm_invalid_input_error",
+   "verdict": "keep",
+   "reason": "The prompt is shown and read twice (invalid, then 'y'), so attempts=2 follows from the attempts rule, and errors=['invalid input'] is given verbatim in the spec."
+  },
+  {
+   "test": "test_end_of_input_record",
+   "verdict": "keep",
+   "reason": "The spec explicitly counts an end-of-input read in attempts and lists aborted=True, answer=None, value=None and default=False for a bare confirm, so attempts=1 is required."
+  },
+  {
+   "test": "test_confirm_abort_resolving_false",
+   "verdict": "keep",
+   "reason": "The spec states that confirm(abort=True) resolving to False gives aborted=True, value=False and the answer as read; one read gives attempts=1, and an empty answer that falls back to the default sets default_used=True."
+  },
+  {
+   "test": "test_text_ansi_follows_color",
+   "verdict": "keep",
+   "reason": "The spec says ANSI is stripped from text when color=False, so the reference's unstripped '\\x1b[31mName\\x1b[0m: ' with color=False is an implementation bug."
+  }
+ ],
+ "audit_passes": [
+  [
+   {
+    "test": "test_example_retry_then_confirm",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_text_is_full_prompt_string",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_default_used",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_confirm_invalid_input_error",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_end_of_input_record",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_confirm_abort_resolving_false",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_text_ansi_follows_color",
+    "verdict": "keep"
+   }
+  ],
+  [
+   {
+    "test": "test_example_retry_then_confirm",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_text_is_full_prompt_string[<lambda>-y\\n-Go? [Y/n]: ]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_text_is_full_prompt_string[<lambda>-y\\n-Go? [y/n]: ]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_text_is_full_prompt_string[<lambda>-y\\n-Go?: ]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_default_used[<lambda>-  \\n-  -True-True]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_default_used[<lambda>-n\\n-n-False-False]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_confirm_invalid_input_error",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_end_of_input_record[<lambda>-confirm-Go? [y/N]: -False]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_confirm_abort_resolving_false[n\\n-n-False]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_confirm_abort_resolving_false[\\n--True]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_text_ansi_follows_color[False-Name: ]",
+    "verdict": "keep"
+   }
+  ]
+ ],
+ "scenarios": 91,
+ "differing": 22,
+ "verdict_counts": {
+  "gold": 21,
+  "other": 0,
+  "none": 0,
+  "unspecified": 1
+ },
+ "verdicts": [
+  {
+   "id": "s_example",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "The spec's own example lists the confirm record with attempts=1, and attempts counts every read of the main prompt."
+  },
+  {
+   "id": "s_text_confirm_variants",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "Each confirm prompt is shown and read once, so attempts must be 1; only the confirmation_prompt reads of prompt() are excluded."
+  },
+  {
+   "id": "s_ansi_color_false",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "The text rule says ANSI is stripped when color=False, giving 'Name: '."
+  },
+  {
+   "id": "s_err_prompt",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "attempts counts each time the main prompt is shown and read, so the confirm has attempts=1, as in the spec example."
+  },
+  {
+   "id": "s_confirm_whitespace",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "One read of the confirm prompt took place, so attempts must be 1."
+  },
+  {
+   "id": "s_confirm_yes_spaces",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "One read of the confirm prompt took place, so attempts=1, as in the spec example."
+  },
+  {
+   "id": "s_confirm_invalid",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "The confirm prompt was shown and read twice ('maybe' then 'y'), so attempts=2."
+  },
+  {
+   "id": "s_confirm_none_empty",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "attempts includes empty re-reads, so two reads give attempts=2."
+  },
+  {
+   "id": "s_confirm_bare_default",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "A single empty read still counts as an attempt, so attempts=1."
+  },
+  {
+   "id": "s_confirm_abort",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "The abort=True rule only sets aborted/value; the prompt was still read once, so attempts=1."
+  },
+  {
+   "id": "s_confirm_abort_true",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "One read of the confirm prompt gives attempts=1."
+  },
+  {
+   "id": "s_confirm_eof",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "attempts explicitly includes an end-of-input read, so it is 1."
+  },
+  {
+   "id": "s_value_proc_abort",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol4"
+   ],
+   "reason": "The End of input / KeyboardInterrupt / Abort row requires aborted=True and answer=None when Abort is raised."
+  },
+  {
+   "id": "s_value_proc_kbi",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol4"
+   ],
+   "reason": "The End of input / KeyboardInterrupt / Abort row requires aborted=True and answer=None for KeyboardInterrupt."
+  },
+  {
+   "id": "s_exception_after_prompt",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "The record is kept on exception, and the single confirm read counts as attempts=1."
+  },
+  {
+   "id": "s_termui_direct",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "The termui.confirm call was read once, so attempts=1."
+  },
+  {
+   "id": "s_bool_flag_false",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "A boolean flag prompt is a confirm read once, so attempts=1."
+  },
+  {
+   "id": "s_bool_flag_true",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "An empty read still counts as an attempt, so attempts=1."
+  },
+  {
+   "id": "s_bool_flag_none",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "One read of the flag's confirm prompt gives attempts=1."
+  },
+  {
+   "id": "s_single_flag_prompt",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "One read of the flag's confirm prompt gives attempts=1."
+  },
+  {
+   "id": "s_chain_repeat",
+   "verdict": "unspecified",
+   "required": "unspecified",
+   "impls": [],
+   "reason": "The chain rule literally puts option prompts before callback prompts (B), but 'Output bytes unchanged' and existing Click run the group callback first (A), so both readings are defensible."
+  },
+  {
+   "id": "s_many_prompts",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "The confirm reads count as attempts: C0 read 'x', '7', '' (3) and C1 read once (1)."
+  }
+ ],
+ "today_probe": {
+  "scenarios": 46,
+  "differing": 0,
+  "verdicts": [],
+  "flags": []
+ },
+ "version": "repaired",
+ "repair": {
+  "task": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+  "flags": {
+   "tests": 1,
+   "gold": 5,
+   "today": 3
+  },
+  "rounds": [
+   {
+    "round": 1,
+    "gold_ok": true,
+    "repair_tries": 0,
+    "spec_repaired": false,
+    "differing": 27,
+    "verdict_counts": {
+     "gold": 26,
+     "other": 0,
+     "none": 0,
+     "unspecified": 1
+    },
+    "error": null,
+    "left": {
+     "gold": 0,
+     "today": 0
+    }
+   }
+  ],
+  "status": "repaired",
+  "result_stands": false,
+  "f2p_before": 58,
+  "f2p_after": 58,
+  "tests_changed": true,
+  "spec_changed": false,
+  "structure": [],
+  "trace_untraceable": [],
+  "mutation": {
+   "ok": true,
+   "kill_rate": 0.75
+  }
+ },
+ "audit_before_repair": [
+  {
+   "test": "test_nested_prompt_from_option_callback",
+   "verdict": "fix",
+   "reason": "In this repository Click runs a prompted option's callback twice (once as the prompt's value_proc and again in handle_parse_result), so the second callback call prompted again, ran out of input and aborted; the callback now passes an already-processed value through unchanged, so the test checks only the spec'd record order, param, command_path and the post-callback value \"x-y\"."
+  },
+  {
+   "test": "test_text_ansi_follows_color[False-Name: ]",
+   "verdict": "keep",
+   "reason": "The spec says ANSI is stripped from text when color=False, and the stripped string is available because _readline_prompt already strips it before output."
+  },
+  {
+   "test": "test_end_of_input_record[<lambda>-confirm-Go? [y/N]: -False]",
+   "verdict": "keep",
+   "reason": "The spec counts an end-of-input read in attempts, and the spec example shows attempts=1 for a confirm, so a confirm aborted by end of input has attempts=1."
+  },
+  {
+   "test": "test_example_retry_then_confirm",
+   "verdict": "keep",
+   "reason": "It matches the spec's own example exactly, including attempts=1 for the confirm record."
+  },
+  {
+   "test": "test_text_is_full_prompt_string",
+   "verdict": "keep",
+   "reason": "A confirm that is shown and read once has attempts=1 per the attempts rule and the spec example."
+  },
+  {
+   "test": "test_default_used",
+   "verdict": "keep",
+   "reason": "The spec states confirm answers are raw (not stripped), whitespace-only means default_used=True, and one read gives attempts=1."
+  },
+  {
+   "test": "test_confirm_invalid_input_error",
+   "verdict": "keep",
+   "reason": "The spec lists \"invalid input\" as an error entry, and two shows/reads of the confirm give attempts=2."
+  },
+  {
+   "test": "test_confirm_abort_resolving_false",
+   "verdict": "keep",
+   "reason": "The spec explicitly says confirm(abort=True) resolving to False gives aborted=True, value=False and answer as read; default_used and attempts follow the general rules."
+  },
+  {
+   "test": "test_confirmation_mismatch",
+   "verdict": "keep",
+   "reason": "The spec lists \"The two entered values do not match.\" as an errors entry and excludes confirmation reads from attempts, giving 2."
+  },
+  {
+   "test": "test_confirmation_read_end_of_input",
+   "verdict": "keep",
+   "reason": "The spec says the abort rule (aborted=True, answer=None, value=None) also applies when input runs out during the confirmation read."
+  }
+ ],
+ "audit_applied": [
+  {
+   "test": "test_nested_prompt_from_option_callback",
+   "verdict": "fix",
+   "reason": "In this repository Click runs a prompted option's callback twice (once as the prompt's value_proc and again in handle_parse_result), so the second callback call prompted again, ran out of input and aborted; the callback now passes an already-processed value through unchanged, so the test checks only the spec'd record order, param, command_path and the post-callback value \"x-y\"."
+  }
+ ],
+ "post_recheck_audit": true
+}

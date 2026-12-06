@@ -1,0 +1,66 @@
+{
+ "run": "ui-20261127-181242",
+ "cand": "c06",
+ "slug": "echo-wrap-to-help-width",
+ "status": "rejected",
+ "cell": "output_styling_streams",
+ "title": "click.echo(wrap=...): paragraph-aware wrapping at the help-page width, with a configurable CliRunner terminal width",
+ "building_block": "terminal_io",
+ "gate": "mutation",
+ "reason": "mutation: 1 changed block(s) of the reference solution can be reverted without any test failing (src/click/formatting.py#1); mutant kill rate 0.95",
+ "reached": {
+  "f2p": 94,
+  "p2p": 2452,
+  "attempts": 1,
+  "gold_stats": {
+   "files": 4,
+   "hunks": 14,
+   "added": 119,
+   "removed": 11
+  },
+  "spread": {
+   "files": 4,
+   "hunks": 14,
+   "added": 119,
+   "removed": 11,
+   "file_names": [
+    "formatting.py",
+    "termui.py",
+    "testing.py",
+    "utils.py"
+   ],
+   "rewrite": 0.092,
+   "ok": false,
+   "reason": "files=4 (need 3), rewrite=0.092 (need 0.3)"
+  },
+  "trace": [
+   {
+    "lean_words": 590,
+    "untraceable": 0,
+    "in_full": 0
+   }
+  ],
+  "mutation": {
+   "ok": false,
+   "hunks_survived": 1,
+   "kill_rate": 0.95,
+   "error": null
+  }
+ },
+ "generation_usd": 2.8796,
+ "generation_usd_api_equiv": 2.8796,
+ "model_calls": 9,
+ "evidence": "evidence/_rejected/ui-20261127-181242/echo-wrap-to-help-width",
+ "files": [
+  "gold.diff",
+  "gold_attempts.json",
+  "idea.json",
+  "instruction.md",
+  "instruction_lean.md",
+  "mutation.json",
+  "mutation_repair.json",
+  "record.json",
+  "test_echo_wrap_to_help_width.py",
+  "trace.json"
+ ]
+}

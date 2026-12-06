@@ -1,0 +1,183 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..640fe32 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1047,6 +1047,7 @@ class Command:
+         no_args_is_help: bool = False,
+         hidden: bool = False,
+         deprecated: bool | str = False,
++        complete_defaults: bool = False,
+     ) -> None:
+         #: the name the command thinks it has.  Upon registering a command
+         #: on a :class:`Group` the group will default the command name
+@@ -1076,6 +1077,7 @@ class Command:
+         self.no_args_is_help = no_args_is_help
+         self.hidden = hidden
+         self.deprecated = deprecated
++        self.complete_defaults = complete_defaults
+ 
+     def to_info_dict(self, ctx: Context) -> dict[str, t.Any]:
+         return {
+@@ -2864,6 +2866,60 @@ class Parameter(ABC):
+         hint_list = self.opts or [self.human_readable_name]
+         return " / ".join(f"'{x}'" for x in hint_list)
+ 
++    def _complete_default_item(
++        self, ctx: Context, incomplete: str
++    ) -> CompletionItem | None:
++        """Return a completion item for the effective default value of this
++        parameter, labelled with its source, or ``None``.
++        """
++        from click.shell_completion import CompletionItem
++
++        if not ctx.command.complete_defaults or self.nargs != 1:
++            return None
++
++        if not self.expose_value or self.multiple:
++            return None
++
++        if ctx.get_parameter_source(self.name) == ParameterSource.COMMANDLINE:
++            return None
++
++        value, source = Parameter.consume_value(self, ctx, {})
++
++        if value is None or value is UNSET:
++            return None
++
++        try:
++            value = self.type_cast_value(ctx, value)
++        except Exception:
++            return None
++
++        if source == ParameterSource.DEFAULT:
++            label = "default"
++        elif source == ParameterSource.DEFAULT_MAP:
++            label = "configured default"
++        elif source == ParameterSource.ENVIRONMENT:
++            if isinstance(self.envvar, str):
++                env_name = self.envvar
++            else:
++                env_name = next((e for e in (self.envvar or []) if e), "")
++            if not env_name:
++                env_name = ctx.auto_envvar_prefix and (
++                    f"{ctx.auto_envvar_prefix}_{self.name.upper()}"
++                ) or ""
++            label = f"from env var {env_name}"
++        else:
++            return None
++
++        try:
++            text = self.type.format_value(value, self, ctx)
++        except Exception:
++            return None
++
++        if text is None or not text.startswith(incomplete):
++            return None
++
++        return CompletionItem(text, help=label, source=source)
++
+     def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]:
+         """Return a list of completions for the incomplete value. If a
+         ``shell_complete`` function was given during init, it is used.
+@@ -2883,9 +2939,20 @@ class Parameter(ABC):
+ 
+                 results = [CompletionItem(c) for c in results]
+ 
+-            return t.cast("list[CompletionItem]", results)
++            results = t.cast("list[CompletionItem]", results)
++        else:
++            results = self.type.shell_complete(ctx, self, incomplete)
++        default_item = self._complete_default_item(ctx, incomplete)
++
++        if default_item is None:
++            return results
+ 
+-        return self.type.shell_complete(ctx, self, incomplete)
++        rest = [
++            r
++            for r in results
++            if not (r.type == "plain" and r.value == default_item.value)
++        ]
++        return [default_item, *rest]
+ 
+ 
+ class Option(Parameter):
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..a610c54 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -169,6 +169,16 @@ class ParamType(t.Generic[_ValueT_co, _InputT_contra], abc.ABC):
+     def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
+         """Returns the metavar default for this param if it provides one."""
+ 
++    def format_value(self, value: t.Any, param: Parameter, ctx: Context) -> str | None:
++        """Format a converted value as a string for use in shell completion.
++
++        .. versionadded:: 8.3
++        """
++        if value is None:
++            return None
++
++        return str(value)
++
+     def get_missing_message(self, param: Parameter, ctx: Context | None) -> str | None:
+         """Optionally might return extra information about a missing
+         parameter.
+@@ -492,6 +502,16 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+     def __repr__(self) -> str:
+         return _("Choice({choices})").format(choices=list(self.choices))
+ 
++    def format_value(self, value: t.Any, param: Parameter, ctx: Context) -> str | None:
++        """Return the normalized choice string for a value, or ``None``.
++
++        .. versionadded:: 8.3
++        """
++        if value is None:
++            return None
++
++        return self.normalize_choice(value, ctx)
++
+     def shell_complete(
+         self, ctx: Context, param: Parameter, incomplete: str
+     ) -> list[CompletionItem]:
+@@ -867,6 +887,26 @@ class BoolParamType(ParamType[bool]):
+             return value
+         return BoolParamType.bool_states.get(value.strip().lower())
+ 
++    def format_value(self, value: t.Any, param: Parameter, ctx: Context) -> str | None:
++        """Format a boolean-like value as ``"true"`` or ``"false"``, or ``None``
++        if it cannot be interpreted as a boolean.
++
++        .. versionadded:: 8.3
++        """
++        if value is None:
++            return None
++
++        if isinstance(value, bool):
++            return "true" if value else "false"
++
++        if isinstance(value, str):
++            key = value.strip().lower()
++
++            if key in self.bool_states:
++                return "true" if self.bool_states[key] else "false"
++
++        return None
++
+     def convert(
+         self, value: t.Any, param: Parameter | None, ctx: Context | None
+     ) -> bool:
+@@ -1026,6 +1066,13 @@ class File(ParamType[t.IO[t.Any]]):
+                 ctx,
+             )
+ 
++    def format_value(self, value: t.Any, param: Parameter, ctx: Context) -> str | None:
++        """Files are never offered as a formatted default value.
++
++        .. versionadded:: 8.3
++        """
++        return None
++
+     def shell_complete(
+         self, ctx: Context, param: Parameter, incomplete: str
+     ) -> list[CompletionItem]:

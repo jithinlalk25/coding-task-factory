@@ -1,0 +1,149 @@
+{
+ "slug": "choice-value-help-detail-rows",
+ "title": "Choice(help=...): per-value descriptions rendered as aligned detail rows in help pages, error messages, missing-value messages and completion",
+ "summary": "click.Choice gains an optional `help` mapping from original choices to description strings, exposed through a new generic hook `ParamType.get_value_help(param, ctx) -> list[tuple[str, str]]` that returns `(label, description)` rows. The label is the normalized choice as accepted on the command line, so token_normalize_func, case_sensitive=False and Enum names apply. On help pages every parameter whose type returns rows gets them printed as aligned detail rows under its help text. This works through a new `details` argument of `HelpFormatter.write_dl` and a new public `formatting.format_details()` function that both help pages and errors use. When a type's `fail()` raises, the BadParameter carries the same rows in a new `details` attribute, and `format_message` appends them below the message. Choice's missing-value message lists them in place of the plain choice list, and Choice completion items carry the descriptions as their help. A Choice without `help` behaves exactly as in 8.5.1 on every surface.",
+ "interactions": [
+  "Normalization: labels are always `Choice.normalize_choice(choice, ctx)`, in choices order and not help-mapping order. With case_sensitive=False a choice 'Fast' is labelled 'fast'. With a ctx token_normalize_func of str.upper the label is 'FAST'. Enum choices are labelled by member name, and `help` is keyed by the original choice object (the Enum member), not by its name. The same label appears in the help detail row, the error details, the missing-value message and the CompletionItem value.",
+  "Child scopes: a token_normalize_func set in a group's context_settings is inherited by subcommand contexts. A subcommand's Choice detail rows in `cli sub --help`, its invalid-value error details and its completion labels all use the normalized label, even though the subcommand declares no normalizer itself.",
+  "Option.show_choices=False hides the detail rows on the help page only (the metavar already hides choices). Invalid-value errors, the missing-value message and completion still include the descriptions.",
+  "Hidden options render no help row and therefore no detail rows. A custom `metavar` on the parameter changes only the left column; detail rows are still rendered.",
+  "Help layout: detail rows are written after all wrapped lines of the row's help text, including the `[default: ...; required]` extras. They start at column (current_indent + first_col + 2), so in the standard layout that is two spaces right of the help-text column. This holds also when the help text is empty or when a long first column pushed the text to the next line. Labels are padded to the longest label of that parameter plus 2 spaces. A choice without a description renders as the bare label with no trailing spaces.",
+  "Positional arguments: the 'Positional arguments' section is shown when at least one argument has help text OR has detail rows. With neither, it stays omitted, as in 8.5.1.",
+  "Error entry points: a value from the command line (`--mode x` and `--mode=x`), an envvar, default_map, a Python default or Context.invoke that fails Choice conversion all raise BadParameter whose `details` equals the type's rows. format_message reads `Invalid value for '--mode': 'x' is not one of 'fast', 'safe'.\\n  fast  Use the fast path.\\n  safe  Validate everything.`, so standalone output is `Error: ` followed by that text. The exit code stays 2. `str(e)` stays the bare message.",
+  "Prompts: when a prompted Choice option receives an invalid answer, the re-ask error line is still `Error: {message}` without detail rows, because termui echoes `e.message`.",
+  "Tuple: a Tuple type contributes no detail rows to help (Tuple.get_value_help returns []), but a failing Choice item inside a Tuple still raises BadParameter with that Choice's details.",
+  "Missing value: a required Choice option or argument with help renders `Missing option '--mode'. Choose from:\\n  fast  Use the fast path.\\n  safe  Validate everything.`. That is two-space indented aligned rows with no commas, replacing the tab/comma list. Without help, the 8.5.1 `Choose from:\\n\\t...` text is unchanged.",
+  "Completion: Choice.shell_complete returns CompletionItem(label, help=description), where description is None for choices without a description. Filtering by the incomplete prefix is unchanged.",
+  "Introspection: Choice.to_info_dict gains a `help` key (a dict from original choice to description) only when help was given. Without help the dict is identical to 8.5.1. BadParameter.details is a list of (label, description) tuples, empty for errors not raised through a type with value help, and empty for user callbacks unless `details=` is passed explicitly."
+ ],
+ "touched_files": [
+  "src/click/types.py",
+  "src/click/exceptions.py",
+  "src/click/core.py",
+  "src/click/formatting.py"
+ ],
+ "difficulty_notes": "Each surface is simple on its own; the failures come from inconsistency. A quick implementation typically renders the detail rows in Option help using the raw choice `str()` instead of normalize_choice(ctx). That misses case folding, the inherited token_normalize_func in subcommands and Enum names. It also often builds the error details only in Choice.convert, instead of in ParamType.fail with the ctx that is passed in, so envvar/default_map/Context.invoke paths or the inner Choice in a Tuple diverge. Other likely misses: the layout rule (column = text column + 2, after the extras, with no trailing spaces for empty descriptions) duplicated in exceptions instead of going through the shared format_details; forgetting the Positional arguments section condition; ordering rows by the help mapping instead of the choices; leaking details into prompt re-asks; and adding the info-dict key unconditionally, which breaks frozen to_info_dict tests.",
+ "integration_points": [
+  "types.py: ParamType.get_value_help (new, default []) and ParamType.fail now passes details=self.get_value_help(param, ctx) to BadParameter",
+  "types.py: Choice.__init__ gains help mapping (validated: keys must be choices, else ValueError); Choice.get_value_help builds rows via normalize_choice(choice, ctx) in choices order",
+  "types.py: Choice.get_missing_message uses format_details when help is given; Choice.shell_complete sets CompletionItem help; Choice.to_info_dict adds a conditional 'help' key; Tuple.get_value_help returns []",
+  "exceptions.py: BadParameter.__init__ gains details and stores a list; BadParameter.format_message appends '\\n' + format_details(details) when non-empty; MissingParameter keeps its own format and gets rows only via get_missing_message",
+  "core.py: Parameter.get_help_details (new) delegates to type.get_value_help; Option.get_help_details returns [] when hidden or show_choices is False",
+  "core.py: Command.format_options and Command.format_arguments collect details per row index and pass them to formatter.write_dl; the format_arguments section condition is extended",
+  "formatting.py: new public format_details(rows, indent='  ', col_spacing=2, width=None) with label alignment and optional wrapping",
+  "formatting.py: HelpFormatter.write_dl gains details: Mapping[int, Sequence[tuple[str, str]]] | None and writes detail rows after each row's text at current_indent + first_col + 2"
+ ],
+ "breakage_risks": [
+  "Choice without help: the help-page metavar `[a|b]`, the error `'x' is not one of 'a', 'b'.`, the missing message `Choose from:\\n\\ta,\\n\\tb`, completion items with help None and to_info_dict must all stay byte-identical to 8.5.1.",
+  "Errors from other types (INT `'x' is not a valid integer.`, Path, DateTime, BOOL) must not gain any trailing lines; BadParameter.format_message with param_hint must stay unchanged.",
+  "The 'Positional arguments' section must still be omitted when no argument has help and none has detail rows (existing verbatim help-page tests).",
+  "HelpFormatter.write_dl without details must produce identical output, including rows with empty second column and long first columns pushed onto their own line; three-column rows must still raise TypeError('Expected two columns for definition list').",
+  "Choice built from a dict still iterates its keys as choices; passing a dict as `choices` must not be read as help.",
+  "The prompt re-ask line stays `Error: {message}`, and the exit code for usage errors stays 2.",
+  "`str(BadParameter)` returns only the message; MissingParameter.__str__ behaviour is unchanged."
+ ],
+ "per_file": [
+  {
+   "file": "src/click/types.py",
+   "changes": "Add ParamType.get_value_help(param, ctx) returning [] by default. ParamType.fail passes details=self.get_value_help(param, ctx). Choice gains a `help` constructor argument (mapping from original choice to str, ValueError for unknown keys) stored as Choice.help (None by default). Choice.get_value_help returns (normalize_choice(choice, ctx), help.get(choice, '')) for each choice in choices order when help is set. Choice.get_missing_message uses formatting.format_details when help is set. Choice.shell_complete attaches descriptions as CompletionItem help. Choice.to_info_dict adds a 'help' key only when set. Tuple.get_value_help returns []."
+  },
+  {
+   "file": "src/click/exceptions.py",
+   "changes": "BadParameter.__init__ gains `details: Sequence[tuple[str, str]] | None = None`, stored as a list on `self.details`. BadParameter.format_message appends '\\n' + format_details(self.details) (two-space indent) after the 'Invalid value...' text when details are non-empty. MissingParameter accepts and forwards details but keeps its own message layout."
+  },
+  {
+   "file": "src/click/core.py",
+   "changes": "New Parameter.get_help_details(ctx) delegating to self.type.get_value_help(self, ctx). Option override returns [] for hidden options or show_choices=False. Command.format_options and format_arguments gather detail rows per row index and pass details= to write_dl. format_arguments shows the section when any argument has help or details. Errors built in type_cast_value keep empty details."
+  },
+  {
+   "file": "src/click/formatting.py",
+   "changes": "New public format_details(rows, indent='  ', col_spacing=2, width=None): aligns labels to the longest label plus col_spacing, omits trailing spaces for empty descriptions, and wraps descriptions to max(width - indent - label_w - col_spacing, 10) with hanging indent when width is given. HelpFormatter.write_dl gains a `details` mapping and, after writing each row's text lines, writes format_details(rows, indent=' ' * (current_indent + first_col + 2), width=self.width) followed by a newline."
+  }
+ ],
+ "hazards": [
+  {
+   "category": "ordering and precedence",
+   "file": "src/click/formatting.py",
+   "behaviour": "Detail rows for an option are written after all wrapped help-text lines including the `[default: fast; required]` extras, never interleaved before them, and in Choice order rather than help-mapping insertion order."
+  },
+  {
+   "category": "spreading into child scopes",
+   "file": "src/click/types.py",
+   "behaviour": "With token_normalize_func=str.upper in a group's context_settings, `cli sub --help`, an invalid `cli sub --mode x` error and completion of `cli sub --mode ` all show labels 'FAST'/'SAFE' for a subcommand Choice(['fast','safe'], help=...)."
+  },
+  {
+   "category": "introspection",
+   "file": "src/click/exceptions.py",
+   "behaviour": "With standalone_mode=False an invalid envvar value for a Choice option raises BadParameter whose `.details == [('fast', 'Use the fast path.'), ('safe', 'Validate everything.')]`, while a BadParameter raised by a user callback has `.details == []`."
+  },
+  {
+   "category": "introspection",
+   "file": "src/click/types.py",
+   "behaviour": "Choice(['a','b']).to_info_dict() has no 'help' key (frozen dicts unchanged), but Choice(['a','b'], help={'a': 'A'}).to_info_dict()['help'] == {'a': 'A'}."
+  },
+  {
+   "category": "another entry point or input form",
+   "file": "src/click/core.py",
+   "behaviour": "An invalid Choice value given through default_map or through ctx.invoke(cmd, mode='x') produces the same appended detail rows as `--mode=x` on the command line, while a prompt re-ask prints only `Error: 'x' is not one of 'fast', 'safe'.`."
+  },
+  {
+   "category": "rendered value vs stored value",
+   "file": "src/click/core.py",
+   "behaviour": "For an Enum Choice with case_sensitive=False, the help detail rows show the casefolded member names while the callback receives the Enum member and to_info_dict's help is keyed by the member."
+  }
+ ],
+ "building_block": "help_rendering",
+ "subsystem": "types_errors_help",
+ "shape": "composite",
+ "plan_gate": {
+  "tries": [
+   [
+    "core.py",
+    "exceptions.py",
+    "formatting.py",
+    "types.py"
+   ]
+  ],
+  "ok": true
+ },
+ "block_gate": {
+  "block": "help_rendering",
+  "used_before": 0,
+  "unused": [
+   "help_rendering"
+  ],
+  "ok": true,
+  "tries": [
+   "help_rendering"
+  ]
+ },
+ "novelty": {
+  "verdict": "novel",
+  "evidence": [
+   {
+    "source": "CHANGES.md (8.6.0 unreleased)",
+    "ref": "Version 8.6.0 entries",
+    "why": "None of the unreleased entries add per-choice descriptions, a value-help hook, detail rows in help or BadParameter details. PR #3877 (Parameter.spec) and PR #3902 (no hyphen breaks) only touch nearby areas."
+   },
+   {
+    "source": "identifier scan",
+    "ref": "format_details, get_value_help",
+    "why": "These new API names do not occur on Click main, so there is no upstream implementation."
+   },
+   {
+    "source": "docs",
+    "ref": "docs/documentation.md paragraph 32; docs/shell-completion.md paragraph 4",
+    "why": "The docs describe when the positional-arguments section appears and that choices are completed. Neither shows a recipe for per-choice descriptions."
+   },
+   {
+    "source": "issues/PRs",
+    "ref": "#1000, #1051, #3283, #3097",
+    "why": "These cover wrapping the Choice missing message, help for arguments, Enum completion and a general help-customization API. None asks for per-value descriptions on Choice."
+   }
+  ],
+  "disclosure": "Checked Click main's unreleased CHANGES, new identifiers, the docs and related issues/PRs, and found no existing or requested per-choice help descriptions; not in Click.",
+  "reason": "No main-branch change, docs recipe or listed issue/PR provides or asks for Choice value descriptions shown in help, errors, missing-value messages and completion. The listed items only touch adjacent areas, such as the Choice missing message (#1000) and Enum completion (#3283). As far as I know, no well-known extension (rich-click, cloup, typer, click-extra) offers this mapping-based per-choice help across all these surfaces.",
+  "reject": false,
+  "main_commit": "08b803c"
+ }
+}

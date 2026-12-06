@@ -1,0 +1,171 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..fd652fe 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -3411,6 +3411,8 @@ class Option(Parameter):
+             extra_items.append(_("default: {default}").format(default=extra["default"]))
+         if "range" in extra:
+             extra_items.append(extra["range"])
++        if "expected" in extra:
++            extra_items.append(_("expected: {hint}").format(hint=extra["expected"]))
+         if "required" in extra:
+             extra_items.append(_(extra["required"]))
+ 
+@@ -3498,6 +3500,10 @@ class Option(Parameter):
+             if range_str:
+                 extra["range"] = range_str
+ 
++        input_hint = self.type.get_input_hint(self, ctx)
++        if input_hint:
++            extra["expected"] = input_hint
++
+         if self.required:
+             extra["required"] = "required"
+ 
+@@ -3790,7 +3796,12 @@ class Argument(Parameter):
+             Always returns a tuple. It used to return ``None`` when ``help`` was
+             not set.
+         """
+-        return self.make_metavar(ctx), self.help or ""
++        help_text = self.help or ""
++        input_hint = self.type.get_input_hint(self, ctx)
++        if input_hint:
++            extra_str = _("expected: {hint}").format(hint=input_hint)
++            help_text = f"{help_text}  [{extra_str}]" if help_text else f"[{extra_str}]"
++        return self.make_metavar(ctx), help_text
+ 
+     def get_error_hint(self, ctx: Context | None) -> str:
+         if ctx is not None:
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..a529333 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -131,6 +131,7 @@ class BadParameter(UsageError):
+ 
+     param: Parameter | None
+     param_hint: cabc.Sequence[str] | str | None
++    input_hint: str | None
+ 
+     def __init__(
+         self,
+@@ -138,10 +139,27 @@ class BadParameter(UsageError):
+         ctx: Context | None = None,
+         param: Parameter | None = None,
+         param_hint: cabc.Sequence[str] | str | None = None,
++        input_hint: str | None = None,
+     ) -> None:
+         super().__init__(message, ctx)
+         self.param = param
+         self.param_hint = param_hint
++        self.input_hint = input_hint
++
++    @property
++    def effective_input_hint(self) -> str | None:
++        """The hint shown as ``Expected: ...``, recomputed on each access."""
++        if self.input_hint is not None:
++            return self.input_hint
++        if self.param is not None:
++            return self.param.type.get_input_hint(self.param, self.ctx)
++        return None
++
++    def _with_expected(self, message: str) -> str:
++        hint = self.effective_input_hint
++        if hint:
++            return f"{message}\n" + _("Expected: {hint}").format(hint=hint)
++        return message
+ 
+     def format_message(self) -> str:
+         if self.param_hint is not None:
+@@ -149,10 +167,14 @@ class BadParameter(UsageError):
+         elif self.param is not None:
+             param_hint = self.param.get_error_hint(self.ctx)
+         else:
+-            return _("Invalid value: {message}").format(message=self.message)
++            return self._with_expected(
++                _("Invalid value: {message}").format(message=self.message)
++            )
+ 
+-        return _("Invalid value for {param_hint}: {message}").format(
+-            param_hint=_join_param_hints(param_hint), message=self.message
++        return self._with_expected(
++            _("Invalid value for {param_hint}: {message}").format(
++                param_hint=_join_param_hints(param_hint), message=self.message
++            )
+         )
+ 
+ 
+@@ -177,8 +199,9 @@ class MissingParameter(BadParameter):
+         param: Parameter | None = None,
+         param_hint: cabc.Sequence[str] | str | None = None,
+         param_type: str | None = None,
++        input_hint: str | None = None,
+     ) -> None:
+-        super().__init__(message or "", ctx, param, param_hint)
++        super().__init__(message or "", ctx, param, param_hint, input_hint)
+         self.param_type = param_type
+ 
+     def format_message(self) -> str:
+@@ -219,7 +242,7 @@ class MissingParameter(BadParameter):
+         else:
+             missing = _("Missing {param_type}").format(param_type=param_type)
+ 
+-        return f"{missing}{param_hint}.{msg}"
++        return self._with_expected(f"{missing}{param_hint}.{msg}")
+ 
+     def __str__(self) -> str:
+         if not self.message:
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..73ca438 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -273,6 +273,9 @@ def prompt(
+         except UsageError as e:
+             message = _mask_hidden_input(e.message, value) if hide_input else e.message
+             echo(_("Error: {message}").format(message=message), err=err)
++            hint = getattr(e, "effective_input_hint", None)
++            if hint:
++                echo(_("Expected: {hint}").format(hint=hint), err=err)
+             continue
+         if not confirmation_prompt:
+             return result
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..46cf039 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -169,6 +169,16 @@ class ParamType(t.Generic[_ValueT_co, _InputT_contra], abc.ABC):
+     def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
+         """Returns the metavar default for this param if it provides one."""
+ 
++    def get_input_hint(self, param: Parameter | None, ctx: Context | None) -> str | None:
++        """Returns an optional hint describing the input this type accepts, such as
++        ``"an integer 1-65535"``. Click shows it in help, error messages and prompt
++        retries. Return ``None`` or ``""`` for no hint.
++
++        :param param: The parameter using this type. May be ``None``.
++        :param ctx: The current context. May be ``None``.
++        """
++        return None
++
+     def get_missing_message(self, param: Parameter, ctx: Context | None) -> str | None:
+         """Optionally might return extra information about a missing
+         parameter.
+@@ -219,7 +229,12 @@ class ParamType(t.Generic[_ValueT_co, _InputT_contra], abc.ABC):
+         ctx: Context | None = None,
+     ) -> t.NoReturn:
+         """Helper method to fail with an invalid value message."""
+-        raise BadParameter(message, ctx=ctx, param=param)
++        raise BadParameter(
++            message,
++            ctx=ctx,
++            param=param,
++            input_hint=self.get_input_hint(param, ctx),
++        )
+ 
+     def shell_complete(
+         self, ctx: Context, param: Parameter, incomplete: str
+@@ -1434,4 +1449,5 @@ class OptionHelpExtra(t.TypedDict, total=False):
+     envvars: tuple[str, ...]
+     default: str
+     range: str
++    expected: str
+     required: str

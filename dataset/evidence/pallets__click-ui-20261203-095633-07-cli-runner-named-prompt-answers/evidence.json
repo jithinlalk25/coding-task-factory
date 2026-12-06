@@ -1,0 +1,456 @@
+{
+ "instance_id": "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers",
+ "title": "CliRunner.invoke(answers=...): answer prompts by name instead of by stdin line order",
+ "idea": {
+  "slug": "cli-runner-named-prompt-answers",
+  "title": "CliRunner.invoke(answers=...): answer prompts by name instead of by stdin line order",
+  "summary": "CliRunner.invoke gains a keyword-only `answers` mapping from a prompt name to one answer string or a sequence of answer strings. click.prompt and click.confirm gain a keyword-only `name=None` argument, and Option prompting passes the option's parameter name (`Option.name`) as that name for both value prompts and boolean-flag confirms. While an invocation runs, a prompt whose name has unconsumed answers takes the next answer from that list instead of reading stdin. The transcript in Result.output is exactly the one the same text would produce as a stdin line: the visible answer is echoed and a hidden answer is not. Answers run through the normal conversion, validation, default and confirmation logic, so an invalid answer prints the usual error and the next answer or stdin line is used. Answers that were never consumed are reported on a new `Result.unused_answers` dict, so tests can assert that every scripted prompt actually appeared.",
+  "interactions": [
+   "Stdin fallback and ordering: answers for a name are consumed in list order. Once a name has no answers left, or has no entry at all, or the prompt has name=None, the prompt reads the next stdin line exactly as today. Answered prompts consume no stdin, so `answers={'b': 'B'}, input='A\\n'` lets prompt 'a' read 'A' from stdin while prompt 'b' gets 'B'. With answers exhausted and stdin empty the invocation aborts as today: exit code 1 and 'Aborted!' on stderr.",
+   "Defaults: an empty-string answer behaves like an empty input line. A prompt with a default (including a default coming from default_map) accepts that default, and the parameter source is ParameterSource.PROMPT. A prompt without a default consumes the empty answer, discards it and asks again, taking the next answer or stdin line.",
+   "Validation and errors: an answer that fails type conversion or the option callback prints the existing 'Error: {message}' line and the prompt is repeated with the next answer. For hide_input prompts the failing value is masked in that message by the existing masking, and the answer text never appears in Result.output. For click.confirm (and boolean-flag Option prompts) an unrecognised answer prints 'Error: invalid input' and takes the next answer.",
+   "Confirmation prompts: when confirmation_prompt is set, the 'Repeat for confirmation' prompt (or a custom confirmation text) belongs to the same name and consumes the next answer of that name's list. `answers={'password': ['x', 'y']}` prints 'Error: The two entered values do not match.' and then prompts again, using any remaining answers or stdin.",
+   "Command line, envvar and default_map precedence: an Option whose value came from the command line or an environment variable does not prompt, so its answers stay unconsumed and are listed in Result.unused_answers. A prompt=..., prompt_required=False option used as a bare flag (`--name` without a value) prompts and consumes answers[option name].",
+   "Nested commands: answers are keyed by name only and shared by the whole invocation. A group option and a subcommand option with the same parameter name consume successive entries of one list, in the order their prompts are shown (group first).",
+   "Output stream: for a prompt with err=True the prompt text and the echoed visible answer are written to Result.stderr, not Result.stdout, exactly as for a stdin-answered err=True prompt."
+  ],
+  "touched_files": [
+   "src/click/testing.py",
+   "src/click/termui.py",
+   "src/click/core.py"
+  ],
+  "difficulty_notes": "The runner's patched visible_input/hidden_input only receive the prompt text, and their one-argument signature cannot change, because users and doc tools assign plain functions such as `input` to termui.visible_prompt_func. The prompt name therefore has to reach the runner through termui-side state that is active only while prompt/confirm calls the prompt function. That state must also cover the confirmation prompt and be reset after an Abort. A quick implementation tends to handle click.prompt and forget click.confirm, so boolean-flag Option prompts are left unanswered. It may also forget that core's Option.prompt_for_value has to pass name=self.name on both branches. Other common slips: echoing hidden answers into the output; writing answered err=True prompts to stdout by bypassing _readline_prompt's redirect; consuming stdin for answered prompts; forwarding `answers` through **extra into Command.main, which raises a TypeError in Context; or computing unused_answers before prompts in subcommands or in the confirmation step have run.",
+  "integration_points": [
+   "testing.py: CliRunner.invoke - accept keyword-only `answers`, validate it (str or sequence of str per key, else TypeError raised before the command runs), keep it out of the **extra forwarded to Command.main, and pass the leftover queue state to Result",
+   "testing.py: CliRunner.isolation - accept `answers=None`, build per-name FIFO queues, and make the patched visible_input/hidden_input take the next answer for the active prompt name before falling back to stdin, echoing exactly like the stdin path",
+   "testing.py: Result.__init__ - new optional `unused_answers` argument (default empty dict) stored as Result.unused_answers",
+   "termui.py: prompt - new keyword-only `name=None`; mark the name as the active prompt name around every prompt_func call, including the confirmation prompt, and clear it in a finally block",
+   "termui.py: confirm - new keyword-only `name=None` with the same active-name handling around its _readline_prompt call",
+   "core.py: Option.prompt_for_value - pass name=self.name to confirm() for boolean flags and to prompt() otherwise, so value prompts, flag confirms and prompt_required=False bare-flag prompts are all answerable"
+  ],
+  "breakage_risks": [
+   "termui.visible_prompt_func and hidden_prompt_func are still called with a single prompt-text argument, so code that replaces them with `input` or a one-argument function keeps working.",
+   "Positional calls to click.prompt(text, default, hide_input, ...) and click.confirm(text, default, abort, ...) keep their meaning; `name` is keyword-only and added last.",
+   "Without `answers`, CliRunner.invoke with input='...' produces byte-identical output, including 'Repeat for confirmation' prompts, 'Error: invalid input' and 'Error: The two entered values do not match.' lines.",
+   "EOF on stdin during a prompt still raises Abort, giving exit code 1 and 'Aborted!' on stderr, and a hidden prompt still emits its newline before aborting.",
+   "Other keyword extras of CliRunner.invoke (prog_name, standalone_mode, obj, default_map, ...) are still forwarded to Command.main.",
+   "CliRunner.isolation still yields the 3-tuple (stdout, stderr, output) and restores termui.visible_prompt_func/hidden_prompt_func afterwards.",
+   "Result can still be constructed with the existing positional/keyword arguments, and repr(Result) is unchanged.",
+   "Option.to_info_dict output is unchanged (no new keys).",
+   "Prompts with err=True still route the prompt text through stderr via _readline_prompt's redirect_stdout."
+  ],
+  "per_file": [
+   {
+    "file": "src/click/testing.py",
+    "changes": "CliRunner.invoke and CliRunner.isolation gain an `answers` mapping, normalised to per-name deques. A non-str key, or a value that is neither str nor a sequence of str, raises TypeError before invocation. The patched visible_input/hidden_input read termui's active prompt name: if that name has a queued answer, they pop it instead of reading stdin. visible_input writes prompt + answer + newline; hidden_input writes prompt + newline only. When the name has no queued answer they fall back to the existing stdin logic. Result gains `unused_answers: dict[str, list[str]]`, which holds only names with leftover answers, in the original order. invoke fills it after the command finishes, also when the command exited with an error."
+   },
+   {
+    "file": "src/click/termui.py",
+    "changes": "prompt() and confirm() gain keyword-only `name: str | None = None`. A module-level active-name slot is set to `name` for the duration of each prompt-function call (the main prompt, the confirmation prompt and every retry) and restored in a finally block, so the runner hook can tell which prompt is reading. Outside CliRunner the argument has no effect."
+   },
+   {
+    "file": "src/click/core.py",
+    "changes": "Option.prompt_for_value passes name=self.name to confirm() in the boolean-flag branch and to prompt() in the value branch. This covers prompts triggered by a missing value, by a default_map/default source and by a bare prompt_required=False flag."
+   }
+  ],
+  "hazards": [
+   {
+    "category": "(e) introspection",
+    "file": "src/click/testing.py",
+    "behaviour": "Result.unused_answers equals {'name': ['x']} when --name was given on the command line, so the prompt never ran. It equals {} when every answer was consumed, including answers consumed by confirmation prompts and by subcommand prompts."
+   },
+   {
+    "category": "(a) another entry point or input form",
+    "file": "src/click/core.py",
+    "behaviour": "A boolean-flag Option with prompt=True asks through click.confirm, and answers={'force': 'y'} makes the parameter True, with ParameterSource.PROMPT and no stdin consumed. The same holds for a prompt_required=False option passed as a bare `--name`."
+   },
+   {
+    "category": "(b) rendered value vs stored value",
+    "file": "src/click/testing.py",
+    "behaviour": "For hide_input=True prompts answered from `answers`, the callback receives the answer but Result.output shows only the prompt text followed by a newline, never the answer, exactly matching stdin-driven hidden input."
+   },
+   {
+    "category": "(a) another entry point or input form",
+    "file": "src/click/termui.py",
+    "behaviour": "The 'Repeat for confirmation' prompt of a confirmation_prompt option consumes the next answer of the same name, not a stdin line. Mismatched answers print 'Error: The two entered values do not match.' and prompt again."
+   },
+   {
+    "category": "(d) spreading into child scopes",
+    "file": "src/click/core.py",
+    "behaviour": "A group option `--user` and a subcommand option `--user`, both prompting, consume answers={'user': ['a', 'b']} in order: the group receives 'a' and the subcommand receives 'b'."
+   },
+   {
+    "category": "(b) rendered value vs stored value",
+    "file": "src/click/termui.py",
+    "behaviour": "For click.prompt(..., err=True, name='x') answered from `answers`, the prompt text and echoed answer appear in Result.stderr and not in Result.stdout."
+   }
+  ],
+  "building_block": "runner_result",
+  "subsystem": "runner_prompts",
+  "shape": "composite",
+  "plan_gate": {
+   "tries": [
+    [
+     "core.py",
+     "termui.py",
+     "testing.py"
+    ]
+   ],
+   "ok": true
+  },
+  "block_gate": {
+   "block": "runner_result",
+   "used_before": 1,
+   "unused": [],
+   "ok": true,
+   "tries": [
+    "runner_result"
+   ]
+  },
+  "novelty": {
+   "verdict": "novel",
+   "evidence": [
+    {
+     "source": "CHANGES.md (8.6.0 unreleased)",
+     "ref": "PR #3896 context_settings for CliRunner.invoke",
+     "why": "Only CliRunner.invoke change on main; unrelated to name-keyed prompt answers."
+    },
+    {
+     "source": "identifier scan",
+     "ref": "unused_answers",
+     "why": "New identifier absent from both 8.5.1 and main."
+    },
+    {
+     "source": "docs/testing.md",
+     "ref": "paragraph 63 (test_prompts with input='wau wau\\n')",
+     "why": "The docs show only stdin line-order input, which is the mechanism this feature replaces, not the same recipe."
+    },
+    {
+     "source": "issues/PRs",
+     "ref": "#951, #459, #1497",
+     "why": "These concern stdin/stderr wrapping and tee, not answering prompts by name."
+    }
+   ],
+   "disclosure": "Checked Click main CHANGES, the identifiers, the testing/prompts docs and related issues/PRs; nothing provides or requests name-keyed prompt answers for CliRunner, and I know of no extension package that does.",
+   "reason": "Click main only adds context_settings to CliRunner.invoke. The docs show stdin-ordered input only. No listed issue or PR asks for named prompt answers or a Result.unused_answers report. Third-party tools I know of (pytest-click, click-testing helpers) do not provide name-keyed prompt answering.",
+   "reject": false,
+   "main_commit": "08b803c"
+  },
+  "dedupe": {
+   "duplicate": false,
+   "duplicate_of": "",
+   "reason": "The new feature lets tests answer prompts by name instead of by stdin line order, and it reports any answers that were never used. The closest earlier feature, clirunner-result-prompt-records, only records the prompts that were shown and does not let a test supply answers, so the core capability is different.",
+   "compared": 8
+  }
+ },
+ "checks": {
+  "valid": {
+   "status": "pass",
+   "lint_rc": 0,
+   "oracle": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "nop": [
+    0.0
+   ],
+   "tag": "d1"
+  },
+  "novelty": {
+   "status": "pass",
+   "verdict": "novel",
+   "disclosure": "Checked Click main CHANGES, the identifiers, the testing/prompts docs and related issues/PRs; nothing provides or requests name-keyed prompt answers for CliRunner, and I know of no extension package that does."
+  },
+  "traceability": {
+   "status": "pass",
+   "rounds": [
+    {
+     "lean_words": 724,
+     "untraceable": 0,
+     "in_full": 0
+    }
+   ]
+  },
+  "mutation": {
+   "status": "pass",
+   "hunks_killed": "16/24",
+   "cosmetic": 8,
+   "survived": [],
+   "mutant_kill_rate": 0.895,
+   "solver_mutants_killed": null
+  },
+  "audit": {
+   "status": "skipped",
+   "reason": "runs only on tasks that are hard by the difficulty rule"
+  },
+  "probe_referee": {
+   "status": "skipped",
+   "reason": "runs only on tasks that are hard by the difficulty rule"
+  },
+  "today_probe": {
+   "status": "skipped",
+   "reason": "runs only on tasks that are hard by the difficulty rule"
+  },
+  "opus_spec_solve": {
+   "status": "skipped",
+   "reason": "runs only on tasks that are hard by the difficulty rule"
+  },
+  "difficulty": {
+   "status": "not_hard",
+   "resolved_at_k": "3/3",
+   "mean_reward": 1.0,
+   "rule": "k=3, fails >= 2 of 3"
+  }
+ },
+ "certification": {
+  "certified_valid": true,
+  "certified_hard": false,
+  "version": "tasks",
+  "failed": [],
+  "missing": [],
+  "source": "ui-20261203-095633/certification.json",
+  "rule": "valid = no fail among valid, novelty, traceability, audit, probe_referee, today_probe, mutation; hard = valid + Haiku k=3 fails >= 2 of 3 + Opus spec-only solve + no check missing"
+ },
+ "validation_matrix": {
+  "base": {
+   "f2p_pass": 0,
+   "f2p_total": 57,
+   "p2p_pass": 2448,
+   "p2p_total": 2448,
+   "reward": 0.0
+  },
+  "gold": {
+   "f2p_pass": 57,
+   "f2p_total": 57,
+   "p2p_pass": 2448,
+   "p2p_total": 2448,
+   "reward": 1.0
+  },
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "lint_rc": 0,
+  "harbor_check": {
+   "date": "2026-12-03T05:43:35Z",
+   "tag": "d1",
+   "version": "tasks",
+   "what": "the pipeline's Harbor check: oracle 3 times, nop once",
+   "grader_current": true
+  },
+  "selfcheck": {
+   "oracle_reward": 1.0,
+   "nop_reward": 0.0,
+   "checksum_matches_shipped": true,
+   "canary": {
+    "oracle": "FAILED",
+    "nop": "FAILED"
+   }
+  },
+  "source": "a Harbor self-check on the shipped package (one oracle and one nop run)"
+ },
+ "difficulty": [
+  {
+   "date": "2026-12-03T05:43:35Z",
+   "ts": 1796276615.4594471,
+   "section": "tasks:haiku:terminus-2",
+   "version": "tasks",
+   "tag": "d1",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent": "terminus-2",
+   "k": 3,
+   "resolved_at_k": "3/3",
+   "mean_reward": 1.0,
+   "hard": false,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": "0.25.0",
+   "max_turns": 150,
+   "job": "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers-t2-haiku-d1",
+   "carried_from": null,
+   "ran_on_version": "tasks",
+   "same_spec_and_tests_as_shipped": true,
+   "same_gold_as_shipped": true,
+   "on_shipped_bytes": true,
+   "used_for_label": true,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261203-09563__SJB7FDo",
+     "reward": 1.0,
+     "f2p": "57/57",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.025427019999999995,
+     "secs": 258.1,
+     "episodes": 16,
+     "failed_f2p": [],
+     "task_checksum": "3645117ce22ec9e373d58594f905e927921e38c755584de4f0c0d4ba3b3701ba"
+    },
+    {
+     "trial": "pallets__click-ui-20261203-09563__qE4b6ar",
+     "reward": 1.0,
+     "f2p": "57/57",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.046735745,
+     "secs": 488.4,
+     "episodes": 38,
+     "failed_f2p": [],
+     "task_checksum": "3645117ce22ec9e373d58594f905e927921e38c755584de4f0c0d4ba3b3701ba"
+    },
+    {
+     "trial": "pallets__click-ui-20261203-09563__saywzGg",
+     "reward": 1.0,
+     "f2p": "57/57",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.02054361,
+     "secs": 323.4,
+     "episodes": 12,
+     "failed_f2p": [],
+     "task_checksum": "3645117ce22ec9e373d58594f905e927921e38c755584de4f0c0d4ba3b3701ba"
+    }
+   ]
+  }
+ ],
+ "difficulty_label": {
+  "current": {
+   "date": "2026-12-03T05:43:35Z",
+   "resolved_at_k": "3/3",
+   "mean_reward": 1.0,
+   "hard": false,
+   "tag": "d1",
+   "harbor": "0.25.0",
+   "max_turns": 150
+  },
+  "history": [
+   {
+    "date": "2026-12-03T05:43:35Z",
+    "version": "tasks",
+    "resolved_at_k": "3/3",
+    "hard": false,
+    "harbor": "0.25.0",
+    "carried_from": null
+   }
+  ],
+  "flipped": false,
+  "matches_certification": true,
+  "note": "Haiku k=3 labels are noisy; every label on the same spec+tests is kept here with its date"
+ },
+ "trajectories": {
+  "rollouts": [
+   {
+    "path": "trajectory/pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers/claude-haiku-5-5/rollout_1",
+    "job": "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers-t2-haiku-d1",
+    "trial": "pallets__click-ui-20261203-09563__qE4b6ar",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 1.0,
+    "f2p": "57/57",
+    "p2p": "2448/2448",
+    "episodes": 38,
+    "max_turns": 150,
+    "cost_usd": 0.046735745,
+    "started_at": "2026-12-03T05:35:01.734109Z",
+    "task_checksum": "3645117ce22ec9e373d58594f905e927921e38c755584de4f0c0d4ba3b3701ba"
+   },
+   {
+    "path": "trajectory/pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers/claude-haiku-5-5/rollout_2",
+    "job": "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers-t2-haiku-d1",
+    "trial": "pallets__click-ui-20261203-09563__SJB7FDo",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 1.0,
+    "f2p": "57/57",
+    "p2p": "2448/2448",
+    "episodes": 16,
+    "max_turns": 150,
+    "cost_usd": 0.025427019999999995,
+    "started_at": "2026-12-03T05:35:01.813997Z",
+    "task_checksum": "3645117ce22ec9e373d58594f905e927921e38c755584de4f0c0d4ba3b3701ba"
+   },
+   {
+    "path": "trajectory/pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers/claude-haiku-5-5/rollout_3",
+    "job": "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers-t2-haiku-d1",
+    "trial": "pallets__click-ui-20261203-09563__saywzGg",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 1.0,
+    "f2p": "57/57",
+    "p2p": "2448/2448",
+    "episodes": 12,
+    "max_turns": 150,
+    "cost_usd": 0.02054361,
+    "started_at": "2026-12-03T05:35:01.827983Z",
+    "task_checksum": "3645117ce22ec9e373d58594f905e927921e38c755584de4f0c0d4ba3b3701ba"
+   }
+  ],
+  "shipped_checksum": "3645117ce22ec9e373d58594f905e927921e38c755584de4f0c0d4ba3b3701ba",
+  "note": "trajectory/ holds only rollouts whose Harbor task_checksum equals the shipped package; every other trial (older grader or older version) is in harbor_runs/"
+ },
+ "cost": {
+  "generation": {
+   "calls": 8,
+   "cached_calls": 0,
+   "n_input_tokens": 973410,
+   "n_output_tokens": 63652,
+   "n_cache_tokens": 579898,
+   "usd_api_equiv": 3.0139,
+   "usd_spent": 3.0139,
+   "llm_secs": 532.6,
+   "models": {
+    "claude-opus-5-5": 8
+   }
+  },
+  "generation_usd": 3.0139,
+  "generation_usd_api_equiv": 3.0139,
+  "solver_usd": 0.0927,
+  "solver_usd_by_model": {
+   "claude-haiku-5-5": 0.0927
+  },
+  "solver_calls": 3,
+  "solver_note": "all solver checks of this task in its run (calls.jsonl kind=eval): Haiku on terminus-2 and Opus on claude-code, both billed to the API key",
+  "attribution": {
+   "cand_field": 11
+  },
+  "wall_seconds": 817.8
+ },
+ "provenance": {
+  "run": "ui-20261203-095633",
+  "seed": 1,
+  "cell": "runner_prompts",
+  "shape": "composite",
+  "slug": "cli-runner-named-prompt-answers",
+  "task": "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers",
+  "version": "tasks",
+  "latest_version_on_disk": "tasks",
+  "versions_on_disk": [
+   "tasks"
+  ],
+  "source_folder": "coding-task-factory/runs/ui-20261203-095633/tasks/pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers",
+  "repairs": [],
+  "grader": {
+   "source": "task_factory.grader.upgrade",
+   "grade_py_sha256": "f52b8b5c206e563140a39c0965cfe0edf733eeff17ab4a6f55075cd8c8021873"
+  },
+  "gold_tries": 1,
+  "first_pass": true
+ },
+ "raw_files": [
+  "cand/gold.diff",
+  "cand/gold_attempts.json",
+  "cand/idea.json",
+  "cand/instruction.md",
+  "cand/instruction_lean.md",
+  "cand/mutation.json",
+  "cand/record.json",
+  "cand/test_cli_runner_named_prompt_answers.py",
+  "cand/trace.json"
+ ],
+ "notes": []
+}

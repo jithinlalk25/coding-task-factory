@@ -1,0 +1,696 @@
+{
+ "instance_id": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+ "title": "Command(complete_defaults=...): offer a parameter's effective fallback value as the first shell completion item",
+ "idea": {
+  "slug": "complete-effective-default-values",
+  "title": "Command(complete_defaults=...): offer a parameter's effective fallback value as the first shell completion item",
+  "summary": "click.Command, and therefore Group and the @click.command/@click.group decorators, gains `complete_defaults: bool = False`. When it is enabled and shell completion is completing the value of one of that command's own parameters, Click puts one extra CompletionItem first in the list. Its value is the value the parameter resolved to in the completion context, which follows the normal precedence of env var, then default_map, then the parameter default. The value is rendered as a string by a new public method, `ParamType.format_value(value, param, ctx)`, which Choice, BoolParamType and File override so that the string parses back to the same value. The item's help text names where the value came from (`default`, `configured default`, or `from env var NAME`) and it carries a `source` attribute holding the ParameterSource member. Any equal value the type or a custom completion function would also suggest is removed, so the value appears only once.",
+  "interactions": [
+   "Precedence (ParameterSource): the item reflects the value stored in the completion context, and the source is whatever Click's normal resolution recorded. With both an env var and a default_map entry set, the item is the env var value with help `from env var NAME` and `item.source is ParameterSource.ENVIRONMENT`. With only default_map set, the help is `configured default` and the source is DEFAULT_MAP. With only the Python default, the help is `default` and the source is DEFAULT.",
+   "Command line already set the value: if a non-multiple option already got a value earlier on the command line (for example `--port 1 --port <TAB>`), its source is COMMANDLINE and no default item is added. A PROMPT source never occurs during completion because completion parsing is resilient.",
+   "Env var name in help: with an explicit `envvar` string, that name is shown. With a sequence, the first listed variable with a non-empty value is shown. Without an explicit envvar, the auto-generated `{auto_envvar_prefix}_{NAME}` name is shown. For a subcommand this is the extended prefix, for example `CLI_SUB_PORT`.",
+   "Choice completion: for a Choice type the rendered value is `normalize_choice(value, ctx)`. For example, a default `Color.RED` (enum) gives `RED`, and a case_sensitive=False default `Foo` gives `foo`. The same value from Choice.shell_complete is removed, so the default item appears exactly once, at index 0, and the other choices keep their relative order.",
+   "Custom `shell_complete` functions: their results (strings or CompletionItem) are also deduplicated by value against the default item, and the default item is placed first.",
+   "Prefix filtering: the item is added only if its rendered value starts with the incomplete text (case-sensitive `str.startswith`). The `--port=<TAB>` and `--port=80<TAB>` forms behave exactly like `--port <TAB>` and `--port 80<TAB>`.",
+   "Child scopes: the setting of the command that owns the parameter decides, and it is not inherited. A group with complete_defaults=True whose subcommand does not set it gives no default items for the subcommand's options, and the other way round. In chain mode, completing an option of a chained subcommand uses that subcommand's setting. Nested default_map entries (`{'sub': {'port': 9}}`) and the extended auto envvar prefix apply as in normal invocation.",
+   "Skipped parameters: parameters with multiple=True or nargs != 1, parameters with expose_value=False, values that are None, and values that failed conversion (an invalid env var during resilient parsing) produce no item and no error. File types always produce no item because File.format_value returns None.",
+   "Unchanged surfaces: completing option names (incomplete starting with an option prefix) and subcommand names is unchanged. Help pages, usage lines and Command.to_info_dict are unchanged. Completion is unchanged for commands that leave complete_defaults at False. Calling `param.shell_complete(ctx, incomplete)` directly is also unchanged, because the default item is added by ShellComplete.get_completions."
+  ],
+  "touched_files": [
+   "src/click/core.py",
+   "src/click/shell_completion.py",
+   "src/click/types.py"
+  ],
+  "difficulty_notes": "The value lives in the resilient completion context, while the rendering lives in types.py and the merging in shell_completion.py. A quick implementation tends to go wrong in several ways. It may recompute the default with param.get_default, which ignores env vars and an earlier COMMANDLINE value. It may read the group's flag (or the root cli's flag) instead of the flag of ctx.command for the context that owns the parameter. It may build the env var name from the explicit envvar only, missing the extended auto prefix of a subcommand and the 'first non-empty variable of a sequence' rule. It may render with str() so that enum or case-insensitive Choice defaults do not match the Choice completions and appear twice. It may add the item inside Parameter.shell_complete, which changes direct API calls. It may let the `--opt=` path or chain-mode sub-contexts bypass the logic. It may also add the new attribute to to_info_dict, which breaks the frozen dicts.",
+  "integration_points": [
+   "core.py: Command.__init__ - accept and store `complete_defaults` (Group forwards it through **kwargs, decorators pass it to cls). It must not be added to Command.to_info_dict.",
+   "core.py: Parameter / Option - new helper that returns the name of the environment variable that actually supplied the value, mirroring resolve_envvar_value (explicit str, first non-empty in a sequence, then the auto prefix for Option when allow_from_autoenv is set).",
+   "shell_completion.py: ShellComplete.get_completions - after _resolve_incomplete, when the object is a Parameter and ctx.command.complete_defaults is true, build the default item from ctx.params and ctx.get_parameter_source, filter it by prefix, prepend it and deduplicate the rest.",
+   "shell_completion.py: new helper building the CompletionItem(value, help=..., source=ParameterSource) with the verbatim help strings.",
+   "types.py: ParamType.format_value(value, param, ctx) -> str | None as a new public method. The base returns enum.name for enums and str(value) otherwise.",
+   "types.py: Choice.format_value returns normalize_choice(value, ctx); BoolParamType.format_value returns 'true'/'false'; File.format_value returns None."
+  ],
+  "breakage_risks": [
+   "Completion lists for commands without complete_defaults must stay byte-identical (existing shell completion tests compare exact item lists).",
+   "Command.to_info_dict / Context.to_info_dict must not gain a `complete_defaults` key (tests/test_info_dict.py).",
+   "Choice.shell_complete called directly keeps returning only the normalized choices, filtered and ordered as today.",
+   "Option-name completion still skips non-multiple options whose source is COMMANDLINE and still hides hidden options.",
+   "Resilient completion parsing must not raise when an env var or default_map value fails conversion.",
+   "CompletionItem.__getattr__ keeps returning None for unknown attributes, so `item.source` is None on ordinary items.",
+   "Help pages and `[default: ...]` strings of existing options must not change (format_value is not used by get_help_extra)."
+  ],
+  "per_file": [
+   {
+    "file": "src/click/core.py",
+    "changes": "Command.__init__ gains `complete_defaults: bool = False`, stored as an attribute. It is not added to to_info_dict, and Group inherits it through **kwargs. Parameter gains a helper that returns the env var name that supplied the value (first non-empty name of the explicit envvar str or sequence). Option overrides it to fall back to `{ctx.auto_envvar_prefix}_{NAME}` when allow_from_autoenv is set, matching Option.resolve_envvar_value exactly."
+   },
+   {
+    "file": "src/click/shell_completion.py",
+    "changes": "ShellComplete.get_completions adds the default item when the resolved object is a Parameter of ctx.command and ctx.command.complete_defaults is true. Conditions: the source is ENVIRONMENT, DEFAULT_MAP or DEFAULT; the parameter is not multiple and has nargs == 1; the value is exposed and not None; type.format_value returns a string that starts with the incomplete text. The item is CompletionItem(value, help=..., source=source) with help 'default', 'configured default' or 'from env var NAME'. It is prepended, and later items with an equal value are dropped."
+   },
+   {
+    "file": "src/click/types.py",
+    "changes": "New public ParamType.format_value(value, param, ctx) -> str | None (enum -> name, otherwise str(value)). Overrides: Choice uses normalize_choice(value, ctx), consistent with Choice.shell_complete; BoolParamType returns 'true'/'false'; File returns None."
+   }
+  ],
+  "hazards": [
+   {
+    "category": "(c) ordering and precedence",
+    "file": "src/click/shell_completion.py",
+    "behaviour": "With CLI_PORT=7 set and default_map {'port': 9} and default=8, `cli --port <TAB>` yields first item '7' with help 'from env var CLI_PORT'. `cli --port 1 --port <TAB>` yields no default item because the source is COMMANDLINE."
+   },
+   {
+    "category": "(d) spreading into child scopes",
+    "file": "src/click/shell_completion.py",
+    "behaviour": "A group with complete_defaults=True and a subcommand 'sub' without it: `cli sub --port <TAB>` gives no default item. With the flag on 'sub' and auto_envvar_prefix='CLI', the help reads 'from env var CLI_SUB_PORT', and a nested default_map {'sub': {'port': 9}} gives '9' with help 'configured default'."
+   },
+   {
+    "category": "(d) spreading into child scopes",
+    "file": "src/click/core.py",
+    "behaviour": "In a chain-mode group, `cli a b --port <TAB>` uses chained subcommand b's complete_defaults setting and b's resolved value, not those of the group or of a."
+   },
+   {
+    "category": "(e) introspection",
+    "file": "src/click/shell_completion.py",
+    "behaviour": "The default item exposes `item.source` equal to the ParameterSource member that ctx.get_parameter_source(name) reports for the same context. Ordinary items have `item.source is None`."
+   },
+   {
+    "category": "(b) rendered value vs stored value",
+    "file": "src/click/types.py",
+    "behaviour": "A Choice(['Foo', 'Bar'], case_sensitive=False) option with default 'Foo' completes to ['foo', 'bar']: the default item 'foo' (help 'default') comes first and the duplicate plain 'foo' from Choice is removed. A type=bool option with default True completes to 'true'."
+   },
+   {
+    "category": "(a) another entry point or input form",
+    "file": "src/click/shell_completion.py",
+    "behaviour": "`cli --port=<TAB>` returns the same default item as `cli --port <TAB>`, and `cli --port=9<TAB>` with default 8 returns no default item."
+   }
+  ],
+  "building_block": "completion",
+  "subsystem": "value_help_completion",
+  "shape": "composite",
+  "plan_gate": {
+   "tries": [
+    [
+     "core.py",
+     "shell_completion.py",
+     "types.py"
+    ]
+   ],
+   "ok": true
+  },
+  "block_gate": {
+   "block": "completion",
+   "used_before": 0,
+   "unused": [
+    "command_group",
+    "runner_result",
+    "terminal_io",
+    "help_rendering",
+    "completion"
+   ],
+   "ok": true,
+   "tries": [
+    "completion"
+   ]
+  },
+  "novelty": {
+   "verdict": "novel",
+   "evidence": [
+    {
+     "source": "CHANGES.md (8.6.0 unreleased)",
+     "ref": "Version 8.6.0 entries",
+     "why": "No entry adds default-value completion items, complete_defaults, or ParamType.format_value."
+    },
+    {
+     "source": "identifier scan",
+     "ref": "complete_defaults, format_value",
+     "why": "Neither identifier occurs on Click main."
+    },
+    {
+     "source": "docs/shell-completion.md",
+     "ref": "paragraph 4",
+     "why": "Describes completion of command names, option names and choice/file/path values only. There is no recipe that offers the resolved fallback value."
+    },
+    {
+     "source": "issue/PR titles",
+     "ref": "#925, #243, #2041, #1693",
+     "why": "These are related completion and default topics: a bug with defaults on Choice arguments, showing defaults in --help, and ordering or case handling of completions. None asks for the effective default as a completion item."
+    }
+   ],
+   "disclosure": "Not found in Click main, its CHANGES, docs/examples, or the listed issues and pull requests; we checked for default-value completion items, complete_defaults, and ParamType.format_value.",
+   "reason": "Click main has no complete_defaults option, no format_value method, and no completion item for a resolved default that is tagged with its source. The docs show no such recipe. The closest issues and PRs cover different completion bugs or showing defaults in help, so none of them asks for this feature. I know of no well-known extension package that offers it.",
+   "reject": false,
+   "main_commit": "08b803c"
+  }
+ },
+ "checks": {
+  "valid": {
+   "status": "pass",
+   "lint_rc": 0,
+   "oracle": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "nop": [
+    0.0
+   ],
+   "tag": "d1-rep"
+  },
+  "novelty": {
+   "status": "pass",
+   "verdict": "novel",
+   "disclosure": "Not found in Click main, its CHANGES, docs/examples, or the listed issues and pull requests; we checked for default-value completion items, complete_defaults, and ParamType.format_value."
+  },
+  "traceability": {
+   "status": "pass",
+   "untraceable": 0,
+   "note": "re-traced after repair"
+  },
+  "mutation": {
+   "status": "pass",
+   "hunks_killed": "8/10",
+   "cosmetic": 2,
+   "survived": [],
+   "mutant_kill_rate": 0.8,
+   "solver_mutants_killed": null
+  },
+  "audit": {
+   "status": "pass",
+   "decisions": {
+    "keep": 26
+   }
+  },
+  "probe_referee": {
+   "status": "pass",
+   "scenarios": 86,
+   "differing": 49,
+   "verdicts": {
+    "gold": 48,
+    "other": 0,
+    "none": 0,
+    "unspecified": 1
+   },
+   "referee": "blind"
+  },
+  "today_probe": {
+   "status": "pass",
+   "scenarios": 42,
+   "differing": 0,
+   "flags": []
+  },
+  "opus_spec_solve": {
+   "status": "pass",
+   "claude-code": {
+    "resolved_at_k": "1/1",
+    "mean_reward": 1.0,
+    "tag": "d1-rep-opus"
+   }
+  },
+  "difficulty": {
+   "status": "pass",
+   "resolved_at_k": "0/3",
+   "mean_reward": 0.8309,
+   "rule": "k=3, fails >= 2 of 3"
+  }
+ },
+ "certification": {
+  "certified_valid": true,
+  "certified_hard": true,
+  "version": "repaired",
+  "failed": [],
+  "missing": [],
+  "source": "ui-20261127-181242/certification.json",
+  "rule": "valid = no fail among valid, novelty, traceability, audit, probe_referee, today_probe, mutation; hard = valid + Haiku k=3 fails >= 2 of 3 + Opus spec-only solve + no check missing"
+ },
+ "validation_matrix": {
+  "base": {
+   "f2p_pass": 0,
+   "f2p_total": 67,
+   "p2p_pass": 2446,
+   "p2p_total": 2446,
+   "reward": 0.0
+  },
+  "gold": {
+   "f2p_pass": 67,
+   "f2p_total": 67,
+   "p2p_pass": 2446,
+   "p2p_total": 2446,
+   "reward": 1.0
+  },
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "lint_rc": 0,
+  "harbor_check": {
+   "date": "2026-11-27T13:40:46Z",
+   "tag": "d1-rep-opus",
+   "version": "repaired",
+   "what": "the pipeline's Harbor check: oracle 3 times, nop once",
+   "grader_current": true
+  },
+  "selfcheck": {
+   "oracle_reward": 1.0,
+   "nop_reward": 0.0,
+   "checksum_matches_shipped": true,
+   "canary": {
+    "oracle": "FAILED",
+    "nop": "FAILED"
+   }
+  },
+  "source": "a Harbor self-check on the shipped package (one oracle and one nop run)"
+ },
+ "difficulty": [
+  {
+   "date": "2026-11-27T13:18:05Z",
+   "ts": 1795785485.39397,
+   "section": "tasks:haiku:terminus-2",
+   "version": "tasks",
+   "tag": "d1",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent": "terminus-2",
+   "k": 3,
+   "resolved_at_k": "0/3",
+   "mean_reward": 0.9343,
+   "hard": true,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": "0.25.0",
+   "max_turns": 150,
+   "job": "pallets__click-ui-20261127-181242-03-complete-effective-default-values-t2-haiku-d1",
+   "carried_from": null,
+   "ran_on_version": "tasks",
+   "same_spec_and_tests_as_shipped": false,
+   "same_gold_as_shipped": false,
+   "on_shipped_bytes": false,
+   "used_for_label": false,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261127-18124__9ZLR7FY",
+     "reward": 0.9296,
+     "f2p": "66/71",
+     "p2p_ok": true,
+     "tag": "f2p_partial:66/71",
+     "cost_usd": 0.046966585,
+     "secs": 563.0,
+     "episodes": 43,
+     "failed_f2p": [
+      "tests/test_complete_effective_default_values.py::test_direct_param_shell_complete_unchanged",
+      "tests/test_complete_effective_default_values.py::test_env_var_label[CDT_PORT-env5-CLI-expect5]",
+      "tests/test_complete_effective_default_values.py::test_env_var_label[envvar2-env2-None-expect2]",
+      "tests/test_complete_effective_default_values.py::test_env_var_label[envvar3-env3-None-expect3]",
+      "tests/test_complete_effective_default_values.py::test_env_var_label[envvar6-env6-CLI-expect6]"
+     ],
+     "task_checksum": "25c77d02fc2c6c766efbbca50246c279b62dc5a100bd0cc6db75c4204d3a7d34"
+    },
+    {
+     "trial": "pallets__click-ui-20261127-18124__DeC2LBt",
+     "reward": 0.9296,
+     "f2p": "66/71",
+     "p2p_ok": true,
+     "tag": "f2p_partial:66/71",
+     "cost_usd": 0.036543075,
+     "secs": 412.7,
+     "episodes": 29,
+     "failed_f2p": [
+      "tests/test_complete_effective_default_values.py::test_env_var_label[CDT_PORT-env5-CLI-expect5]",
+      "tests/test_complete_effective_default_values.py::test_env_var_label[envvar2-env2-None-expect2]",
+      "tests/test_complete_effective_default_values.py::test_env_var_label[envvar3-env3-None-expect3]",
+      "tests/test_complete_effective_default_values.py::test_env_var_label[envvar6-env6-CLI-expect6]",
+      "tests/test_complete_effective_default_values.py::test_skipped_parameters_return_todays_results"
+     ],
+     "task_checksum": "25c77d02fc2c6c766efbbca50246c279b62dc5a100bd0cc6db75c4204d3a7d34"
+    },
+    {
+     "trial": "pallets__click-ui-20261127-18124__P6Xciqe",
+     "reward": 0.9437,
+     "f2p": "67/71",
+     "p2p_ok": true,
+     "tag": "f2p_partial:67/71",
+     "cost_usd": 0.04848237,
+     "secs": 461.8,
+     "episodes": 37,
+     "failed_f2p": [
+      "tests/test_complete_effective_default_values.py::test_env_var_label[CDT_PORT-env5-CLI-expect5]",
+      "tests/test_complete_effective_default_values.py::test_env_var_label[envvar2-env2-None-expect2]",
+      "tests/test_complete_effective_default_values.py::test_env_var_label[envvar3-env3-None-expect3]",
+      "tests/test_complete_effective_default_values.py::test_env_var_label[envvar6-env6-CLI-expect6]"
+     ],
+     "task_checksum": "25c77d02fc2c6c766efbbca50246c279b62dc5a100bd0cc6db75c4204d3a7d34"
+    }
+   ]
+  },
+  {
+   "date": "2026-11-27T13:21:12Z",
+   "ts": 1795785672.9887831,
+   "section": "tasks:opus:claude-code",
+   "version": "tasks",
+   "tag": "d1-opus",
+   "model": "anthropic/claude-opus-5-5",
+   "agent": "claude-code",
+   "k": 1,
+   "resolved_at_k": "1/1",
+   "mean_reward": 1.0,
+   "hard": false,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": null,
+   "max_turns": null,
+   "job": "pallets__click-ui-20261127-181242-03-complete-effective-default-values-cc-opus-d1-opus",
+   "carried_from": null,
+   "ran_on_version": "tasks",
+   "same_spec_and_tests_as_shipped": false,
+   "same_gold_as_shipped": false,
+   "on_shipped_bytes": false,
+   "used_for_label": false,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261127-18124__ADLP7nH",
+     "reward": 1.0,
+     "f2p": "71/71",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.6336380000000001,
+     "secs": 123.3,
+     "episodes": null,
+     "failed_f2p": [],
+     "task_checksum": "a07e55e3c4011a777ff3f4484baa5ae437a32dab52878687bfe0cf570039ab99"
+    }
+   ]
+  },
+  {
+   "date": "2026-11-27T13:37:21Z",
+   "ts": 1795786641.2955892,
+   "section": "repaired:haiku:terminus-2",
+   "version": "repaired",
+   "tag": "d1-rep",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent": "terminus-2",
+   "k": 3,
+   "resolved_at_k": "0/3",
+   "mean_reward": 0.8309,
+   "hard": true,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": "0.25.0",
+   "max_turns": 150,
+   "job": "pallets__click-ui-20261127-181242-03-complete-effective-default-values-t2-haiku-d1-rep",
+   "carried_from": null,
+   "ran_on_version": "repaired",
+   "same_spec_and_tests_as_shipped": true,
+   "same_gold_as_shipped": true,
+   "on_shipped_bytes": true,
+   "used_for_label": true,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261127-18124__7kgpqYg",
+     "reward": 0.9851,
+     "f2p": "66/67",
+     "p2p_ok": true,
+     "tag": "f2p_partial:66/67",
+     "cost_usd": 0.025646355,
+     "secs": 325.6,
+     "episodes": 19,
+     "failed_f2p": [
+      "tests/test_complete_effective_default_values.py::test_skipped_parameters_return_todays_results"
+     ],
+     "task_checksum": "3f24f690be0439425c7aa7892f00cbfc6313d690b1260e2e1abe7aa759d7098a"
+    },
+    {
+     "trial": "pallets__click-ui-20261127-18124__Cy2d7DP",
+     "reward": 0.9851,
+     "f2p": "66/67",
+     "p2p_ok": true,
+     "tag": "f2p_partial:66/67",
+     "cost_usd": 0.043290410000000015,
+     "secs": 331.5,
+     "episodes": 50,
+     "failed_f2p": [
+      "tests/test_complete_effective_default_values.py::test_direct_param_shell_complete_unchanged"
+     ],
+     "task_checksum": "3f24f690be0439425c7aa7892f00cbfc6313d690b1260e2e1abe7aa759d7098a"
+    },
+    {
+     "trial": "pallets__click-ui-20261127-18124__VmQqFna",
+     "reward": 0.5224,
+     "f2p": "35/67",
+     "p2p_ok": true,
+     "tag": "f2p_partial:35/67",
+     "cost_usd": 0.06888532,
+     "secs": 354.2,
+     "episodes": 150,
+     "failed_f2p": [
+      "tests/test_complete_effective_default_values.py::test_bool_option_default_rendering",
+      "tests/test_complete_effective_default_values.py::test_chain_mode_uses_chained_subcommand_setting",
+      "tests/test_complete_effective_default_values.py::test_choice_enum_and_case_insensitive_defaults",
+      "tests/test_complete_effective_default_values.py::test_dedup_only_removes_plain_items_with_same_value",
+      "tests/test_complete_effective_default_values.py::test_default_item_attributes",
+      "tests/test_complete_effective_default_values.py::test_default_item_for_argument_value",
+      "tests/test_complete_effective_default_values.py::test_default_item_for_choice_argument",
+      "tests/test_complete_effective_default_values.py::test_default_item_prefix_check_is_case_sensitive",
+      "tests/test_complete_effective_default_values.py::test_default_item_prefix_match[-expect0]",
+      "tests/test_complete_effective_default_values.py::test_default_item_prefix_match[8-expect1]",
+      "tests/test_complete_effective_default_values.py::test_default_item_prefix_match[80-expect2]",
+      "tests/test_complete_effective_default_values.py::test_default_item_prefix_match[8080-expect3]",
+      "tests/test_complete_effective_default_values.py::test_env_var_label[CDT_PORT-env0-None-expect0]",
+      "tests/test_complete_effective_default_values.py::test_env_var_label[None-env2-CLI-expect2]",
+      "tests/test_complete_effective_default_values.py::test_env_var_label[envvar1-env1-None-expect1]",
+      "tests/test_complete_effective_default_values.py::test_equals_forms[--port=-expect0]",
+      "tests/test_complete_effective_default_values.py::test_equals_forms[--port=80-expect1]",
+      "tests/test_complete_effective_default_values.py::test_example_1_default_and_choice",
+      "tests/test_complete_effective_default_values.py::test_example_2_env_and_default_map_on_subcommand",
+      "tests/test_complete_effective_default_values.py::test_example_3_custom_completion_with_and_without_setting",
+      "tests/test_complete_effective_default_values.py::test_file_format_value_always_none",
+      "tests/test_complete_effective_default_values.py::test_group_setting_is_not_inherited",
+      "tests/test_complete_effective_default_values.py::test_hidden_option_gets_default_item",
+      "tests/test_complete_effective_default_values.py::test_nested_group_created_with_group_group",
+      "tests/test_complete_effective_default_values.py::test_path_markers_are_kept_after_default_item",
+      "tests/test_complete_effective_default_values.py::test_precedence_env_then_default_map_then_default",
+      "tests/test_complete_effective_default_values.py::test_prompt_option_does_not_prompt_during_completion",
+      "tests/test_complete_effective_default_values.py::test_shell_output_of_default_item[bash-env0-plain,8080\\n]",
+      "tests/test_complete_effective_default_values.py::test_shell_output_of_default_item[fish-env2-plain,8080\\tdefault\\n]",
+      "tests/test_complete_effective_default_values.py::test_shell_output_of_default_item[zsh-env1-plain\\n8080\\ndefault\\n]",
+      "tests/test_complete_effective_default_values.py::test_subcommand_setting_applies_under_plain_group",
+      "tests/test_complete_effective_default_values.py::test_value_used_is_converted_value"
+     ],
+     "task_checksum": "3f24f690be0439425c7aa7892f00cbfc6313d690b1260e2e1abe7aa759d7098a"
+    }
+   ]
+  },
+  {
+   "date": "2026-11-27T13:40:46Z",
+   "ts": 1795786846.435974,
+   "section": "repaired:opus:claude-code",
+   "version": "repaired",
+   "tag": "d1-rep-opus",
+   "model": "anthropic/claude-opus-5-5",
+   "agent": "claude-code",
+   "k": 1,
+   "resolved_at_k": "1/1",
+   "mean_reward": 1.0,
+   "hard": false,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": null,
+   "max_turns": null,
+   "job": "pallets__click-ui-20261127-181242-03-complete-effective-default-values-cc-opus-d1-rep-opus",
+   "carried_from": null,
+   "ran_on_version": "repaired",
+   "same_spec_and_tests_as_shipped": true,
+   "same_gold_as_shipped": true,
+   "on_shipped_bytes": false,
+   "used_for_label": false,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261127-18124__7Y3uhPk",
+     "reward": 1.0,
+     "f2p": "67/67",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.685459,
+     "secs": 129.9,
+     "episodes": null,
+     "failed_f2p": [],
+     "task_checksum": "67633317e2bf3cddc17325d7f92f35cf034af019303fb9d40ef51cb726e88cd6"
+    }
+   ]
+  }
+ ],
+ "difficulty_label": {
+  "current": {
+   "date": "2026-11-27T13:37:21Z",
+   "resolved_at_k": "0/3",
+   "mean_reward": 0.8309,
+   "hard": true,
+   "tag": "d1-rep",
+   "harbor": "0.25.0",
+   "max_turns": 150
+  },
+  "history": [
+   {
+    "date": "2026-11-27T13:37:21Z",
+    "version": "repaired",
+    "resolved_at_k": "0/3",
+    "hard": true,
+    "harbor": "0.25.0",
+    "carried_from": null
+   }
+  ],
+  "flipped": false,
+  "matches_certification": true,
+  "note": "Haiku k=3 labels are noisy; every label on the same spec+tests is kept here with its date"
+ },
+ "trajectories": {
+  "rollouts": [
+   {
+    "path": "trajectory/pallets__click-ui-20261127-181242-03-complete-effective-default-values/claude-haiku-5-5/rollout_1",
+    "job": "pallets__click-ui-20261127-181242-03-complete-effective-default-values-t2-haiku-d1-rep",
+    "trial": "pallets__click-ui-20261127-18124__7kgpqYg",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 0.9851,
+    "f2p": "66/67",
+    "p2p": "2446/2446",
+    "episodes": 19,
+    "max_turns": 150,
+    "cost_usd": 0.025646355,
+    "started_at": "2026-11-27T13:30:57.661359Z",
+    "task_checksum": "3f24f690be0439425c7aa7892f00cbfc6313d690b1260e2e1abe7aa759d7098a"
+   },
+   {
+    "path": "trajectory/pallets__click-ui-20261127-181242-03-complete-effective-default-values/claude-haiku-5-5/rollout_2",
+    "job": "pallets__click-ui-20261127-181242-03-complete-effective-default-values-t2-haiku-d1-rep",
+    "trial": "pallets__click-ui-20261127-18124__VmQqFna",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 0.5224,
+    "f2p": "35/67",
+    "p2p": "2446/2446",
+    "episodes": 150,
+    "max_turns": 150,
+    "cost_usd": 0.06888532,
+    "started_at": "2026-11-27T13:30:57.759423Z",
+    "task_checksum": "3f24f690be0439425c7aa7892f00cbfc6313d690b1260e2e1abe7aa759d7098a"
+   },
+   {
+    "path": "trajectory/pallets__click-ui-20261127-181242-03-complete-effective-default-values/claude-haiku-5-5/rollout_3",
+    "job": "pallets__click-ui-20261127-181242-03-complete-effective-default-values-t2-haiku-d1-rep",
+    "trial": "pallets__click-ui-20261127-18124__Cy2d7DP",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 0.9851,
+    "f2p": "66/67",
+    "p2p": "2446/2446",
+    "episodes": 50,
+    "max_turns": 150,
+    "cost_usd": 0.043290410000000015,
+    "started_at": "2026-11-27T13:30:57.774328Z",
+    "task_checksum": "3f24f690be0439425c7aa7892f00cbfc6313d690b1260e2e1abe7aa759d7098a"
+   }
+  ],
+  "shipped_checksum": "3f24f690be0439425c7aa7892f00cbfc6313d690b1260e2e1abe7aa759d7098a",
+  "note": "trajectory/ holds only rollouts whose Harbor task_checksum equals the shipped package; every other trial (older grader or older version) is in harbor_runs/"
+ },
+ "cost": {
+  "generation": {
+   "calls": 18,
+   "cached_calls": 5,
+   "n_input_tokens": 2817061,
+   "n_output_tokens": 215766,
+   "n_cache_tokens": 1489855,
+   "usd_api_equiv": 12.417,
+   "usd_spent": 10.0306,
+   "llm_secs": 1703.2,
+   "models": {
+    "claude-opus-5-5": 18
+   }
+  },
+  "generation_usd": 10.0306,
+  "generation_usd_api_equiv": 12.417,
+  "solver_usd": 1.5889,
+  "solver_usd_by_model": {
+   "claude-haiku-5-5": 0.2698,
+   "claude-opus-5-5": 1.3191
+  },
+  "solver_calls": 8,
+  "solver_note": "all solver checks of this task in its run (calls.jsonl kind=eval): Haiku on terminus-2 and Opus on claude-code, both billed to the API key",
+  "attribution": {
+   "cand_field": 31
+  },
+  "wall_seconds": 854.4
+ },
+ "provenance": {
+  "run": "ui-20261127-181242",
+  "seed": 1,
+  "cell": "value_help_completion",
+  "shape": "composite",
+  "slug": "complete-effective-default-values",
+  "task": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+  "version": "repaired",
+  "latest_version_on_disk": "repaired",
+  "versions_on_disk": [
+   "tasks",
+   "repaired"
+  ],
+  "source_folder": "coding-task-factory/runs/ui-20261127-181242/repaired/pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+  "repairs": [
+   {
+    "kind": "fair_repair",
+    "status": "repaired",
+    "flags": {
+     "tests": 4,
+     "gold": 0,
+     "today": 0
+    },
+    "tests_changed": true,
+    "spec_changed": false,
+    "result_stands": false,
+    "f2p_before": 71,
+    "f2p_after": 67,
+    "report": "harden/repair_pallets__click-ui-20261127-181242-03-complete-effective-default-values.json"
+   },
+   {
+    "kind": "diff_vs_packaged",
+    "spec_same": true,
+    "tests_same": false,
+    "gold_same": false
+   }
+  ],
+  "grader": {
+   "source": "task_factory.grader.upgrade",
+   "grade_py_sha256": "f52b8b5c206e563140a39c0965cfe0edf733eeff17ab4a6f55075cd8c8021873"
+  },
+  "gold_tries": 1,
+  "first_pass": true
+ },
+ "raw_files": [
+  "cand/gold.diff",
+  "cand/gold_attempts.json",
+  "cand/idea.json",
+  "cand/instruction.md",
+  "cand/instruction_lean.md",
+  "cand/mutation.json",
+  "cand/record.json",
+  "cand/test_complete_effective_default_values.py",
+  "cand/trace.json",
+  "harden/pallets__click-ui-20261127-181242-03-complete-effective-default-values/audit_report.json",
+  "harden/pallets__click-ui-20261127-181242-03-complete-effective-default-values/probe.py",
+  "harden/pallets__click-ui-20261127-181242-03-complete-effective-default-values/probe_outputs.json",
+  "harden/pallets__click-ui-20261127-181242-03-complete-effective-default-values/probe_today.py",
+  "harden/pallets__click-ui-20261127-181242-03-complete-effective-default-values/probe_today_outputs.json",
+  "harden/pallets__click-ui-20261127-181242-03-complete-effective-default-values/tests_audited.py",
+  "harden/pallets__click-ui-20261127-181242-03-complete-effective-default-values@repaired/audit_report.json",
+  "harden/pallets__click-ui-20261127-181242-03-complete-effective-default-values@repaired/probe.py",
+  "harden/pallets__click-ui-20261127-181242-03-complete-effective-default-values@repaired/probe_outputs.json",
+  "harden/pallets__click-ui-20261127-181242-03-complete-effective-default-values@repaired/probe_today.py",
+  "harden/pallets__click-ui-20261127-181242-03-complete-effective-default-values@repaired/probe_today_outputs.json",
+  "harden/repair_pallets__click-ui-20261127-181242-03-complete-effective-default-values.json",
+  "mutation/mutation_repaired.json"
+ ],
+ "notes": []
+}

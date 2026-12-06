@@ -1,0 +1,152 @@
+{
+ "slug": "path-suffix-restrictions",
+ "title": "Path(suffixes=...): file-suffix restrictions that validate, document and complete consistently",
+ "summary": "click.Path gains `suffixes=None`, a sequence of allowed file-name endings such as (\".json\", \".yml\"). Entries without a leading dot get one prepended, and the normalized tuple is stored on `Path.suffixes`, which is empty when no restriction is set. When the tuple is non-empty, the final path component of a file value must end with one of the suffixes, compared case-sensitively. Otherwise conversion fails with a verbatim BadParameter message, raised before the existence and permission checks. Existing directories and an allowed '-' are exempt. The same restriction shows in help, as a `suffixes: ...` item in the option's bracketed extra and in the argument's help row. It also shows in shell completion, as a `suffixes` attribute on the CompletionItem with the `file` type that each shell's format_completion serializes in a fixed, backward-compatible extra field.",
+ "interactions": [
+  "Existence/permission checks (types.Path.convert): for a value that is not an existing directory, the suffix check runs first. With exists=True, a missing 'notes.txt' fails with \"File 'notes.txt' must end with one of: .json, .yml.\" and not with \"does not exist\". An unreadable 'x.txt' with readable=True also fails with the suffix message.",
+  "dir_okay / existing directories: if the value names an existing directory, the suffix check is skipped and the existing directory rules apply. With dir_okay=True an existing directory 'cfg.d' is accepted. With dir_okay=False it fails with the unchanged \"is a directory\" message. Constructing Path(file_okay=False, suffixes=[...]) raises ValueError.",
+  "allow_dash: with allow_dash=True (and file_okay=True), the value '-' is accepted without any suffix check and stored as '-'.",
+  "resolve_path and path_type: the suffix check uses the value as given, decoded with os.fsdecode, before realpath. A symlink 'link.json' pointing at 'data.bin' is accepted, and the stored value is the resolved path, converted by path_type (for example pathlib.Path). A given 'data.bin' that resolves to a '.json' target is rejected.",
+  "Value sources: the same check and message apply to `--cfg x.txt`, `--cfg=x.txt`, an envvar value, a default_map value and the parameter default. For multiple=True, the envvar string is split on os.pathsep and each item is checked, so 'a.json:b.txt' fails on 'b.txt'. A prompted value that fails shows the error and re-prompts. The help page never fails because of an invalid default.",
+  "Option help extra (core.Option.get_help_extra/get_help_record): get_help_extra returns key 'suffixes' with the normalized tuple when the option's type is a Path with suffixes. The record renders the item as 'suffixes: .json, .yml', placed after env var, default and range and before 'required', for example '[env var: APP_CFG; default: app.json; suffixes: .json, .yml; required]'. Hidden options still return no record.",
+  "Argument help rows (core.Argument.get_help_record): for an argument whose type is a Path with suffixes, the description becomes '<help>  [suffixes: .json]', or just '[suffixes: .json]' when help is unset. The 'Positional arguments' section is still shown only when some argument has help, as today.",
+  "Shell completion items: Path.shell_complete returns CompletionItem(incomplete, type='file', suffixes=('.json', '.yml')) when restricted. Without suffixes, the item is unchanged and item.suffixes is None. A parameter's custom shell_complete callback still replaces type completion entirely.",
+  "Per-shell serialization (shell_completion format_completion) for an item whose suffixes are non-empty, with the suffixes joined by single spaces. Bash: 'file,<value>,<.json .yml>'. Fish: 'file,<value>,<.json .yml>', followed by a tab and the help only if help is set. Zsh and PowerShell: three newline-separated lines 'file', '<value>', '<.json .yml>', where the third line replaces the help/'_' sentinel and the zsh value is never colon-escaped for such items. Items without suffixes are formatted exactly as today.",
+  "Introspection: Path.to_info_dict() includes a 'suffixes' key holding the normalized tuple only when it is non-empty, so dicts of unrestricted Path types are unchanged."
+ ],
+ "touched_files": [
+  "src/click/types.py",
+  "src/click/core.py",
+  "src/click/shell_completion.py"
+ ],
+ "difficulty_notes": "The restriction is one tuple on the Path type, but it must surface in four places that live in three modules: Path.convert, the Option and Argument help rows in core.py, the CompletionItem metadata in types.py, and four separate format_completion methods plus their source templates in shell_completion.py. A quick implementation adds the convert check and the help line, but tends to miss several cases: it appends the check after the stat/exists block, so 'does not exist' wins; it checks after realpath, so symlinks behave backwards; it forgets the '-' and existing-directory exemptions; or it renders the help item in the wrong position relative to range/required. It also tends to forget Argument rows, to serialize suffixes for only one shell, or to let zsh's colon-escaping decision flip because the third line is no longer '_'. Introspection is another trap: adding the 'suffixes' key unconditionally to to_info_dict breaks Click's frozen info-dict tests, and the empty tuple must mean exactly today's behaviour everywhere.",
+ "integration_points": [
+  "types.py: Path.__init__ - accept `suffixes`, normalize the leading dot, store a tuple, and raise ValueError when combined with file_okay=False",
+  "types.py: Path.convert - insert the suffix check on the as-given value, after the dash shortcut and the existing-directory detection, but before the 'does not exist' and permission failures, with the verbatim message",
+  "types.py: Path.to_info_dict - add 'suffixes' only when non-empty",
+  "types.py: Path.shell_complete - attach `suffixes` metadata to the CompletionItem with the 'file' type",
+  "types.py: OptionHelpExtra - new optional key 'suffixes: tuple[str, ...]'",
+  "core.py: Option.get_help_extra - populate 'suffixes' from a Path type with suffixes",
+  "core.py: Option.get_help_record - render 'suffixes: a, b' between range and required",
+  "core.py: Argument.get_help_record - append '[suffixes: ...]' to the argument description",
+  "shell_completion.py: BashComplete/FishComplete/ZshComplete/PowerShellComplete.format_completion - serialize item.suffixes in the extra field, keeping the existing format when absent",
+  "shell_completion.py: _SOURCE_BASH/_SOURCE_ZSH/_SOURCE_FISH/_SOURCE_POWERSHELL - read the extra field and filter file completion by suffix, while still handling items without it"
+ ],
+ "breakage_risks": [
+  "Path without suffixes must keep the exact existing error messages and check order ('does not exist', 'is a file', 'is a directory', 'is not readable/writable/executable').",
+  "tests/test_info_dict.py compares Path's to_info_dict verbatim (exists, file_okay, dir_okay, writable, readable, allow_dash, param_type, name); an unconditional 'suffixes' key breaks it.",
+  "File and Path completion without suffixes must still serialize as 'file,<value>' (bash/fish) and 'file\\n<value>\\n_' (zsh/powershell).",
+  "ZshComplete must keep escaping colons in the value only when help is set, for ordinary plain items.",
+  "Option help extra ordering for env var, default and range (for example '[default: 1; x>=0]', or count options that hide their default range) must be unchanged for options whose type is not a restricted Path.",
+  "Argument.get_help_record must still return (metavar, help or '') for arguments without a restricted Path type, and the 'Positional arguments' section must still be omitted when no argument has help.",
+  "Path(path_type=bytes/pathlib.Path) conversion and allow_dash behaviour must be unchanged."
+ ],
+ "per_file": [
+  {
+   "file": "src/click/types.py",
+   "changes": "Path gains the `suffixes` constructor argument and the `Path.suffixes` tuple, with leading-dot normalization and a ValueError when file_okay=False. Convert gets a suffix check that skips an allowed '-' and existing directories, runs on the os.fsdecode'd as-given basename before realpath and before the existence and permission failures, and raises \"{name} {filename!r} must end with one of: {suffixes}.\" with suffixes joined by ', '. to_info_dict gains a conditional 'suffixes' key, shell_complete attaches the `suffixes` metadata, and OptionHelpExtra gains the 'suffixes' key."
+  },
+  {
+   "file": "src/click/core.py",
+   "changes": "Option.get_help_extra adds 'suffixes' when the type is a Path with non-empty suffixes, and Option.get_help_record renders 'suffixes: .json, .yml' after range and before required. Argument.get_help_record appends '[suffixes: ...]' after two spaces, or uses it alone when help is unset."
+  },
+  {
+   "file": "src/click/shell_completion.py",
+   "changes": "The format_completion methods of all four shells serialize item.suffixes. Bash and fish append ',<space-joined suffixes>', and fish adds the tab and help afterwards. Zsh and powershell use the suffixes as the third line, and zsh skips colon escaping for such items. Items without suffixes are unchanged. The four source templates read the new field to filter file completion, while still handling old-format items."
+  }
+ ],
+ "hazards": [
+  {
+   "category": "(c) ordering and precedence",
+   "file": "src/click/types.py",
+   "behaviour": "Path(exists=True, suffixes=['.json']) given a missing 'notes.txt' reports \"File 'notes.txt' must end with one of: .json.\", not \"File 'notes.txt' does not exist.\""
+  },
+  {
+   "category": "(b) rendered value vs stored value",
+   "file": "src/click/types.py",
+   "behaviour": "With resolve_path=True, a symlink 'link.json' -> 'data.bin' is accepted (the check uses the given name) and the stored value is the resolved '.../data.bin' path."
+  },
+  {
+   "category": "(a) another entry point or input form",
+   "file": "src/click/types.py",
+   "behaviour": "A multiple=True option with envvar 'a.json:b.txt' (os.pathsep-joined) fails on 'b.txt' with the same message as `--cfg b.txt` on the command line, and default_map values are checked the same way."
+  },
+  {
+   "category": "(a) another entry point or input form",
+   "file": "src/click/core.py",
+   "behaviour": "An Argument with type Path(suffixes=['.csv']) and help 'Input.' renders its 'Positional arguments' row as 'INPUT  Input.  [suffixes: .csv]', not only Options rows."
+  },
+  {
+   "category": "(c) ordering and precedence",
+   "file": "src/click/core.py",
+   "behaviour": "An option with envvar shown, default, suffixes and required renders '[env var: X; default: a.json; suffixes: .json, .yml; required]', with suffixes after range and before required."
+  },
+  {
+   "category": "(b) rendered value vs stored value",
+   "file": "src/click/shell_completion.py",
+   "behaviour": "ZshComplete formats a restricted file item for incomplete 'a:b' as 'file', 'a:b', '.json .yml' on three lines: the third line is the space-joined suffixes and the value is not colon-escaped."
+  },
+  {
+   "category": "(e) introspection",
+   "file": "src/click/types.py",
+   "behaviour": "Path(suffixes=['json']).to_info_dict()['suffixes'] == ('.json',), while Path().to_info_dict() has no 'suffixes' key."
+  }
+ ],
+ "building_block": "param_type",
+ "subsystem": "value_help_completion",
+ "shape": "composite",
+ "plan_gate": {
+  "tries": [
+   [
+    "core.py",
+    "shell_completion.py",
+    "types.py"
+   ]
+  ],
+  "ok": true
+ },
+ "block_gate": {
+  "block": "param_type",
+  "used_before": 1,
+  "unused": [],
+  "ok": true,
+  "tries": [
+   "param_type"
+  ]
+ },
+ "novelty": {
+  "verdict": "requested",
+  "evidence": [
+   {
+    "source": "issue",
+    "ref": "#1063 [issue closed] Add option to restrict Files/Paths to specific filetypes",
+    "why": "Asks for the core of this feature, restricting Path/File values to certain file extensions. It was closed and no such parameter exists in Click."
+   },
+   {
+    "source": "issue",
+    "ref": "#2664 [issue closed] Filter file/path completions by file suffix",
+    "why": "Asks for the shell-completion side: completions filtered by file suffix. It was closed and not implemented."
+   },
+   {
+    "source": "CHANGES.md",
+    "ref": "Version 8.6.0 Unreleased",
+    "why": "No unreleased entry adds suffix restrictions to Path or suffix data to CompletionItem. The plan's new names do not appear on main."
+   },
+   {
+    "source": "docs",
+    "ref": "docs/faqs.md paragraphs 76-79; docs/shell-completion.md paragraph 4",
+    "why": "These paragraphs only describe native path completion and custom completers. None shows a suffix-validation recipe."
+   }
+  ],
+  "disclosure": "Requested in issues #1063 and #2664 (both closed, not implemented); not in Click.",
+  "reason": "Click main has no `suffixes` parameter on Path. No merged PR, CHANGES entry or docs recipe adds suffix validation, help display or suffix-aware completion serialization. Issues #1063 (restrict Paths to specific filetypes) and #2664 (filter completions by suffix) asked for closely related behaviour and were closed without implementation, so the verdict is requested.",
+  "reject": false,
+  "main_commit": "08b803c"
+ },
+ "dedupe": {
+  "duplicate": false,
+  "duplicate_of": "",
+  "reason": "The new feature lets users restrict click.Path values to allowed file suffixes, with validation, help display and completion hints. None of the earlier features restrict or validate file-name endings for Path. The closest ones cover Choice value descriptions, aliases and Tuple field names, which are different capabilities.",
+  "compared": 8
+ }
+}

@@ -1,0 +1,414 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..3ffbc9d 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -79,6 +79,23 @@ def _complete_visible_commands(
+                 yield name, command
+ 
+ 
++def _command_help_for_group(ctx: Context, name: str, command: Command) -> str:
++    """Short help for a subcommand as shown by its group, marking the
++    group's default subcommand.
++    """
++    group = ctx.command
++    text = command.get_short_help_str()
++
++    if (
++        isinstance(group, Group)
++        and group.default_command is not None
++        and name == group.default_command
++    ):
++        text = f"{text} {_('(default)')}".strip()
++
++    return text
++
++
+ def _check_nested_chain(
+     base_command: Group, cmd_name: str, cmd: Command, register: bool = False
+ ) -> None:
+@@ -187,7 +204,7 @@ class ParameterSource(enum.IntEnum):
+         if source < click.ParameterSource.DEFAULT_MAP:
+             ...  # value was explicitly set
+ 
+-    .. versionchanged:: 8.3.3
++    .. versionchanged:: 8.6.3
+         Use :class:`~enum.IntEnum` and reorder members from most to
+         least explicit. Supports comparison operators.
+ 
+@@ -1453,7 +1470,9 @@ class Command:
+ 
+             if isinstance(ctx.command, Group) and ctx.command.chain:
+                 results.extend(
+-                    CompletionItem(name, help=command.get_short_help_str())
++                    CompletionItem(
++                        name, help=_command_help_for_group(ctx, name, command)
++                    )
+                     for name, command in _complete_visible_commands(ctx, incomplete)
+                     if name not in ctx._protected_args
+                 )
+@@ -1689,8 +1708,16 @@ class Group(Command):
+         all the commands. If ``invoke_without_command`` is enabled, the value
+         will be the value returned by the group's callback, or an empty list if
+         ``chain`` is enabled.
++    :param default_command: The registered name of a subcommand to run when
++        the first token doesn't match any command, or when no arguments are
++        given. Unknown options are passed on to it. In ``chain`` mode, it only
++        runs when no command is given. It is not validated, so the command can
++        be added later.
+     :param kwargs: Other arguments passed to :class:`Command`.
+ 
++    .. versionchanged:: 8.6
++        Added the ``default_command`` parameter.
++
+     .. versionchanged:: 8.0
+         The ``commands`` argument can be a list of command objects.
+ 
+@@ -1738,10 +1765,15 @@ class Group(Command):
+         subcommand_metavar: str | None = None,
+         chain: bool = False,
+         result_callback: t.Callable[..., t.Any] | None = None,
++        default_command: str | None = None,
+         **kwargs: t.Any,
+     ) -> None:
+         super().__init__(name, **kwargs)
+ 
++        #: The registered name of the subcommand to fall back to. Not
++        #: validated; it is resolved with :meth:`get_command` when used.
++        self.default_command = default_command
++
+         if commands is None:
+             commands = {}
+         elif isinstance(commands, abc.Sequence):
+@@ -1750,11 +1782,9 @@ class Group(Command):
+         #: The registered subcommands by their exported names.
+         self.commands = commands
+ 
+-        if no_args_is_help is None:
+-            no_args_is_help = not invoke_without_command
+-
+-        self.no_args_is_help = no_args_is_help
+         self.invoke_without_command = invoke_without_command
++        # ``None`` means "derive from invoke_without_command/default_command".
++        self._no_args_is_help: bool | None = no_args_is_help
+ 
+         if subcommand_metavar is None:
+             # When the group can run without a subcommand, the leading command
+@@ -1782,6 +1812,40 @@ class Group(Command):
+                         "A group in chain mode cannot have optional arguments."
+                     )
+ 
++    @property  # type: ignore[override]
++    def no_args_is_help(self) -> bool:
++        """Whether to show help when no arguments are given. If not set
++        explicitly, this is ``False`` when :attr:`default_command` is set, and
++        otherwise the opposite of :attr:`invoke_without_command`.
++        """
++        if self._no_args_is_help is not None:
++            return self._no_args_is_help
++
++        if self.default_command is not None:
++            return False
++
++        return not self.invoke_without_command
++
++    @no_args_is_help.setter
++    def no_args_is_help(self, value: bool | None) -> None:
++        self._no_args_is_help = value
++
++    def _resolve_default(self, ctx: Context) -> tuple[str, Command] | None:
++        """Return the registered name and command of the default subcommand,
++        or ``None`` if there is no default or it can't be found.
++        """
++        name = self.default_command
++
++        if name is None:
++            return None
++
++        cmd = self.get_command(ctx, name)
++
++        if cmd is None:
++            return None
++
++        return name, cmd
++
+     def to_info_dict(self, ctx: Context) -> dict[str, t.Any]:
+         info_dict = super().to_info_dict(ctx)
+         commands = {}
+@@ -1800,9 +1864,17 @@ class Group(Command):
+         info_dict.update(commands=commands, chain=self.chain)
+         return info_dict
+ 
+-    def add_command(self, cmd: Command, name: str | None = None) -> None:
++    def add_command(
++        self, cmd: Command, name: str | None = None, default: bool = False
++    ) -> None:
+         """Registers another :class:`Command` with this group.  If the name
+         is not provided, the name of the command is used.
++
++        :param default: Make this command the group's
++            :attr:`default_command`, replacing any previous default.
++
++        .. versionchanged:: 8.6
++            Added the ``default`` parameter.
+         """
+         name = name or cmd.name
+         if name is None:
+@@ -1810,6 +1882,9 @@ class Group(Command):
+         _check_nested_chain(self, name, cmd, register=True)
+         self.commands[name] = cmd
+ 
++        if default:
++            self.default_command = name
++
+     @t.overload
+     def command(self, __func: t.Callable[..., t.Any]) -> Command: ...
+ 
+@@ -1846,12 +1921,14 @@ class Group(Command):
+             (func,) = args
+             args = ()
+ 
++        default = kwargs.pop("default", False)
++
+         if self.command_class and kwargs.get("cls") is None:
+             kwargs["cls"] = self.command_class
+ 
+         def decorator(f: t.Callable[..., t.Any]) -> Command:
+             cmd: Command = command(*args, **kwargs)(f)
+-            self.add_command(cmd)
++            self.add_command(cmd, default=default)
+             return cmd
+ 
+         if func is not None:
+@@ -1895,6 +1972,8 @@ class Group(Command):
+             (func,) = args
+             args = ()
+ 
++        default = kwargs.pop("default", False)
++
+         if self.group_class is not None and kwargs.get("cls") is None:
+             if self.group_class is type:
+                 kwargs["cls"] = type(self)
+@@ -1903,7 +1982,7 @@ class Group(Command):
+ 
+         def decorator(f: t.Callable[..., t.Any]) -> Group:
+             cmd: Group = group(*args, **kwargs)(f)
+-            self.add_command(cmd)
++            self.add_command(cmd, default=default)
+             return cmd
+ 
+         if func is not None:
+@@ -1971,6 +2050,31 @@ class Group(Command):
+         rv.append(self.subcommand_metavar)
+         return rv
+ 
++    def format_usage(self, ctx: Context, formatter: HelpFormatter) -> None:
++        """Writes the usage line into the formatter. If the group has a
++        visible default subcommand, an alternative usage line for running it
++        is written as well.
++        """
++        super().format_usage(ctx, formatter)
++        default = self._resolve_default(ctx)
++
++        if default is None or default[1].hidden:
++            return
++
++        name, cmd = default
++        sub_ctx = type(ctx)(cmd, info_name=name, parent=ctx)
++        pieces = cmd.collect_usage_pieces(sub_ctx)
++        formatter.write_usage_alternative(ctx.command_path, " ".join(pieces))
++
++    def make_parser(self, ctx: Context) -> _OptionParser:
++        parser = super().make_parser(ctx)
++
++        # Options unknown to the group are left for the default subcommand.
++        if not self.chain and self._resolve_default(ctx) is not None:
++            parser.ignore_unknown_options = True
++
++        return parser
++
+     def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
+         super().format_options(ctx, formatter)
+         self.format_commands(ctx, formatter)
+@@ -1997,6 +2101,13 @@ class Group(Command):
+             rows = []
+             for subcommand, cmd in commands:
+                 help = cmd.get_short_help_str(limit)
++
++                if (
++                    self.default_command is not None
++                    and subcommand == self.default_command
++                ):
++                    help = f"{help} {_('(default)')}".strip()
++
+                 rows.append((subcommand, help))
+ 
+             if rows:
+@@ -2023,15 +2134,22 @@ class Group(Command):
+                 value = ctx.invoke(self._result_callback, value, **ctx.params)
+             return value
+ 
++        # Set when no command tokens were given and the default subcommand
++        # should run instead.
++        default: tuple[str, Command] | None = None
++
+         if not ctx._protected_args:
+-            if self.invoke_without_command:
+-                # No subcommand was invoked, so the result callback is
+-                # invoked with the group return value for regular
+-                # groups, or an empty list for chained groups.
+-                with ctx:
+-                    rv = super().invoke(ctx)
+-                    return _process_result([] if self.chain else rv)
+-            ctx.fail(_("Missing command."))
++            default = self._resolve_default(ctx)
++
++            if default is None:
++                if self.invoke_without_command:
++                    # No subcommand was invoked, so the result callback is
++                    # invoked with the group return value for regular
++                    # groups, or an empty list for chained groups.
++                    with ctx:
++                        rv = super().invoke(ctx)
++                        return _process_result([] if self.chain else rv)
++                ctx.fail(_("Missing command."))
+ 
+         # Fetch args back out
+         args = [*ctx._protected_args, *ctx.args]
+@@ -2045,7 +2163,11 @@ class Group(Command):
+             # Make sure the context is entered so we do not clean up
+             # resources until the result processor has worked.
+             with ctx:
+-                cmd_name, cmd, args = self.resolve_command(ctx, args)
++                if default is not None:
++                    cmd_name, cmd = default
++                else:
++                    cmd_name, cmd, args = self.resolve_command(ctx, args)
++
+                 assert cmd is not None
+                 ctx.invoked_subcommand = cmd_name
+                 super().invoke(ctx)
+@@ -2059,13 +2181,25 @@ class Group(Command):
+         # set to ``*`` to inform the command that subcommands are executed
+         # but nothing else.
+         with ctx:
+-            ctx.invoked_subcommand = "*" if args else None
++            ctx.invoked_subcommand = "*" if args or default is not None else None
+             super().invoke(ctx)
+ 
+             # Otherwise we make every single context and invoke them in a
+             # chain.  In that case the return value to the result processor
+             # is the list of all invoked subcommand's results.
+             contexts = []
++
++            if default is not None:
++                cmd_name, cmd = default
++                contexts.append(
++                    cmd.make_context(
++                        cmd_name,
++                        [],
++                        parent=ctx,
++                        allow_extra_args=True,
++                        allow_interspersed_args=False,
++                    )
++                )
+             while args:
+                 cmd_name, cmd, args = self.resolve_command(ctx, args)
+                 assert cmd is not None
+@@ -2099,6 +2233,14 @@ class Group(Command):
+             cmd_name = ctx.token_normalize_func(cmd_name)
+             cmd = self.get_command(ctx, cmd_name)
+ 
++        # Fall back to the default subcommand, which receives all the
++        # arguments, including the unmatched first token.
++        if cmd is None and not self.chain:
++            default = self._resolve_default(ctx)
++
++            if default is not None:
++                return default[0], default[1], args
++
+         # If we don't find the command we want to show an error message
+         # to the user that it was not provided.  However, there is
+         # something else we should do: if the first argument looks like
+@@ -2121,13 +2263,32 @@ class Group(Command):
+ 
+         .. versionadded:: 8.0
+         """
++        from click.shell_completion import _resolve_incomplete
+         from click.shell_completion import CompletionItem
+ 
+         results = [
+-            CompletionItem(name, help=command.get_short_help_str())
++            CompletionItem(name, help=_command_help_for_group(ctx, name, command))
+             for name, command in _complete_visible_commands(ctx, incomplete)
+         ]
+         results.extend(super().shell_complete(ctx, incomplete))
++
++        default = None if self.chain else self._resolve_default(ctx)
++
++        if default is not None and not default[1].hidden:
++            # Also offer what completing "<registered_name> <incomplete>"
++            # would, since the default runs without its name.
++            name, cmd = default
++            seen = {item.value for item in results}
++
++            with cmd.make_context(
++                name, [], parent=ctx, resilient_parsing=True
++            ) as sub_ctx:
++                obj, sub_incomplete = _resolve_incomplete(sub_ctx, [], incomplete)
++                for item in obj.shell_complete(sub_ctx, sub_incomplete):
++                    if item.value not in seen:
++                        seen.add(item.value)
++                        results.append(item)
++
+         return results
+ 
+ 
+@@ -2421,7 +2582,7 @@ class Parameter(ABC):
+         Use :meth:`click.Context.to_info_dict` to traverse the entire
+         CLI structure.
+ 
+-        .. versionchanged:: 8.3.0
++        .. versionchanged:: 8.6.0
+             Returns ``None`` for the :attr:`default` if it was not set.
+ 
+         .. versionadded:: 8.0
+@@ -3205,7 +3366,7 @@ class Option(Parameter):
+             values, etc.) when no explicit value was passed, matching what the function
+             would receive at call time.
+ 
+-        .. versionchanged:: 8.3.0
++        .. versionchanged:: 8.6.0
+             Returns ``None`` for the :attr:`flag_value` if it was not set.
+         """
+         info_dict = super().to_info_dict()
+@@ -3236,7 +3397,7 @@ class Option(Parameter):
+             returns the user-supplied value (or ``UNSET`` if none was passed) rather
+             than the auto-derived one.
+ 
+-        .. versionchanged:: 8.3.3
++        .. versionchanged:: 8.6.3
+             ``default=True`` is no longer substituted with ``flag_value`` for boolean
+             flags, fixing negative boolean flags like
+             ``flag_value=False, default=True``.
+diff --git a/src/click/formatting.py b/src/click/formatting.py
+index c4aa2de..a0517c2 100644
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -201,6 +201,17 @@ class HelpFormatter:
+ 
+         self.write("\n")
+ 
++    def write_usage_alternative(self, prog: str, args: str = "") -> None:
++        """Writes an alternative usage line into the buffer, prefixed with
++        ``"or: "`` and aligned below the ``"Usage: "`` line.
++
++        :param prog: the program name.
++        :param args: whitespace separated list of arguments.
++
++        .. versionadded:: 8.6
++        """
++        self.write_usage(prog, args, prefix="   or: ")
++
+     def write_heading(self, heading: str) -> None:
+         """Writes a heading into the buffer."""
+         self.write(f"{'':>{self.current_indent}}{heading}:\n")

@@ -1,0 +1,165 @@
+{
+ "slug": "named-tuple-type-fields",
+ "title": "Named fields for click.Tuple: field metavars, labelled field errors and named-tuple values",
+ "summary": "click.Tuple gains an optional `names` argument, a sequence of Python identifiers with one name per item type. When names are given, the converted value is a namedtuple whose `_fields` equal the names. It still compares equal to a plain tuple. The help and usage metavar of options and arguments becomes the upper-cased names joined by spaces (for example `WIDTH HEIGHT`), with no trailing `...`, and help defaults are shown as `width=1, height=2`. When converting one field fails, the BadParameter error carries a new `field_hint`, so the message reads `Invalid value for '--size' (HEIGHT): 'x' is not a valid integer.`. The same rules hold for values from the command line, environment variables, default_map, Python defaults and Context.invoke.",
+ "interactions": [
+  "Option metavar: an Option whose type is `click.Tuple([int, int], names=['width', 'height'])` shows `--size WIDTH HEIGHT` in its help row. An unnamed Tuple keeps `--size <INTEGER INTEGER>...`.",
+  "Explicit metavar precedence: if the parameter passes `metavar=`, that string is used verbatim on every surface (help row, usage line, argument error hint). The names never override it.",
+  "Argument metavar: a required Argument with a named Tuple renders `WIDTH HEIGHT` in the usage line, in the 'Positional arguments' section and in the error hint. If it is not required (it has a default), it renders `[WIDTH HEIGHT]`. No `...` suffix is added in either case.",
+  "Argument error hint: a field failure on a named-Tuple argument reads `Invalid value for 'WIDTH HEIGHT' (HEIGHT): 'x' is not a valid integer.`, because the existing argument hint is built from the new metavar.",
+  "Nested usage: the parent group's named-Tuple argument appears as `WIDTH HEIGHT` in a subcommand's usage line through Context.command_path.",
+  "Field error labelling: the first field (left to right) whose item type fails sets `field_hint` to that field's upper-cased name. The message becomes `Invalid value for {param_hint} ({field_hint}): {message}`, or `Invalid value ({field_hint}): {message}` when there is neither a param nor a param_hint.",
+  "Count mismatch precedence: a wrong number of values (for example from an envvar holding one item) still raises the unchanged `2 values are required, but 1 was given.` message, with no field label, because the count is checked before any field is converted.",
+  "show_envvar ordering: with `show_envvar=True` and `envvar='SIZE'`, the label comes after the full param hint: `Invalid value for '--size' (env var: 'SIZE') (HEIGHT): 'x' is not a valid integer.`",
+  "Value sources: values from the command line, envvar (whitespace-split), default_map (string split, or a list), the parameter default, and defaults filled in by Context.invoke all become the namedtuple. Failures from any of these sources carry the same field label.",
+  "multiple=True: each occurrence is converted to its own namedtuple, so the value is a tuple of namedtuples. A field failure in any occurrence is labelled with that field's name.",
+  "Help default display: with show_default, a named non-multiple default `(1, 2)` renders as `default: width=1, height=2`. A multiple default `[(1, 2), (3, 4)]` renders as `default: (width=1, height=2), (width=3, height=4)`. A string show_default is still shown verbatim in parentheses.",
+  "Callbacks and manual errors: a BadParameter raised by a parameter callback has no field label. A user-constructed `BadParameter(msg, field_hint='X')` is rendered with ` (X)` after the hint, and its `field_hint` attribute equals 'X'. MissingParameter output is unchanged.",
+  "Introspection: `Tuple.to_info_dict()` adds a `names` key (a list of the names) only when names were given. Unnamed Tuples keep exactly the existing dict.",
+  "Construction validation: `names` with a length different from `types`, or containing duplicates or non-identifiers, raises ValueError when the Tuple is constructed."
+ ],
+ "touched_files": [
+  "src/click/types.py",
+  "src/click/exceptions.py",
+  "src/click/core.py"
+ ],
+ "difficulty_notes": "The names have to reach three separate metavar code paths. Parameter.make_metavar (options) and Argument.make_metavar (arguments) each append `...` for nargs != 1 independently, and Argument.make_metavar also feeds the argument error hint and the parent context's command_path. A quick fix in Tuple.get_metavar alone leaves `WIDTH HEIGHT...` on one or both paths. Error labelling needs a new BadParameter attribute rendered by format_message, set by Tuple.convert, and kept intact when augment_usage_errors later fills in param/ctx. It must also come after the show_envvar suffix and stay off count-mismatch and callback errors. The stored value uses lower-case identifiers (namedtuple fields, default display `width=1`), while the rendered metavar and error label use upper-case names, so mixing the two is easy. Defaults filled in by Context.invoke and default_map strings go through different code paths than the command line, and both must produce the namedtuple and the same labelled errors.",
+ "integration_points": [
+  "types.py: Tuple.__init__ \u2014 accept and validate `names` (same length as types, unique, identifiers) and build the namedtuple class",
+  "types.py: Tuple.get_metavar \u2014 return the upper-cased names joined by spaces when names are set, otherwise None as today",
+  "types.py: Tuple.convert \u2014 after the unchanged count check, convert fields left to right, catch BadParameter from an item type and set `field_hint` to the field's upper-cased name if it is unset, then return the namedtuple",
+  "types.py: Tuple.to_info_dict \u2014 include `names` only when set",
+  "types.py: a Tuple helper that renders a value as `name=value, ...` for help defaults",
+  "exceptions.py: BadParameter.__init__ \u2014 new keyword `field_hint` stored as an attribute",
+  "exceptions.py: BadParameter.format_message \u2014 insert ` ({field_hint})` after the joined param hint, or use the no-hint form `Invalid value ({field_hint}): {message}`",
+  "core.py: Parameter.make_metavar \u2014 skip the `...` suffix when the type supplies field names, and keep the explicit-metavar precedence",
+  "core.py: Argument.make_metavar \u2014 use the field-name metavar, keep the `[...]` wrapping for optional arguments, and skip the `...` suffix",
+  "core.py: Option.get_help_extra \u2014 render defaults of named Tuple options through the type's field rendering, for both single and multiple values"
+ ],
+ "breakage_risks": [
+  "Unnamed Tuple options keep the metavar `<INTEGER INTEGER>...`, and unnamed Tuple arguments keep `NAME...` (for example `SIZE...`).",
+  "Unnamed Tuple conversion still returns a plain tuple (`type(value) is tuple`).",
+  "BadParameter without field_hint still formats exactly `Invalid value for {param_hint}: {message}` / `Invalid value: {message}`, including the show_envvar hint.",
+  "The Tuple count error `{len_type} values are required, but {len_value} was given.` is unchanged and unlabelled.",
+  "Tuple.to_info_dict for unnamed tuples has no new key, so tests/test_info_dict.py stays green.",
+  "Help defaults of unnamed tuple options still render as `1, 2`, and multiple tuple defaults keep their current form.",
+  "Choice and DateTime argument metavars keep their existing bracket handling (`{a|b}` / `[a|b]` without doubling).",
+  "An explicit `metavar=` on options and arguments is still returned verbatim, and an option with nargs>1 and a non-Tuple type still gets `...`.",
+  "MissingParameter messages for required tuple parameters are unchanged."
+ ],
+ "per_file": [
+  {
+   "file": "src/click/types.py",
+   "changes": "Tuple gets a `names` parameter with validation (ValueError), builds a namedtuple class, returns namedtuple instances from convert, sets `field_hint` on BadParameter raised while converting a field (first failing field, after the count check), returns the upper-cased joined names from get_metavar, adds a conditional `names` key in to_info_dict, and gains a helper that renders values as `field=value, ...` for help defaults."
+  },
+  {
+   "file": "src/click/exceptions.py",
+   "changes": "BadParameter accepts and stores a new `field_hint` keyword. format_message appends ` ({field_hint})` after the joined param hint (after any env var suffix already in the hint) and has a no-hint form `Invalid value ({field_hint}): {message}`. MissingParameter keeps its own format_message, so its output is unchanged."
+  },
+  {
+   "file": "src/click/core.py",
+   "changes": "Parameter.make_metavar and Argument.make_metavar use the field-name metavar without the `...` suffix (explicit metavar still wins, and optional arguments still get brackets). This flows into the usage line, the Positional arguments section, the argument error hint and Context.command_path. Option.get_help_extra renders named Tuple defaults as `width=1, height=2`, and wraps each item in parentheses when multiple=True."
+  }
+ ],
+ "hazards": [
+  {
+   "category": "(a) another entry point or input form",
+   "file": "src/click/core.py",
+   "behaviour": "A default_map string value '3 x' for a named `--size` option is split and converted. It fails with `Invalid value for '--size' (HEIGHT): 'x' is not a valid integer.`, the same message as `--size 3 x` on the command line."
+  },
+  {
+   "category": "(a) another entry point or input form",
+   "file": "src/click/core.py",
+   "behaviour": "`ctx.invoke(other_cmd)` without passing `size` fills the default `(1, 2)` through type_cast_value, so the callback receives a namedtuple with `.width == 1` and `.height == 2`."
+  },
+  {
+   "category": "(b) rendered value vs stored value",
+   "file": "src/click/core.py",
+   "behaviour": "A not-required named-Tuple Argument with a default renders `[WIDTH HEIGHT]` in the usage line and never `[WIDTH HEIGHT]...`, while the parsed value exposes the lower-case attributes `width`/`height`."
+  },
+  {
+   "category": "(b) rendered value vs stored value",
+   "file": "src/click/core.py",
+   "behaviour": "With show_default=True, the help row of `--size` with default (1, 2) contains `[default: width=1, height=2]` instead of `[default: 1, 2]`."
+  },
+  {
+   "category": "(c) ordering and precedence",
+   "file": "src/click/types.py",
+   "behaviour": "For input `--size a b`, only the first failing field is reported: `(WIDTH)`. For an envvar holding one item, the unlabelled count error `2 values are required, but 1 was given.` wins over any field error."
+  },
+  {
+   "category": "(c) ordering and precedence",
+   "file": "src/click/exceptions.py",
+   "behaviour": "With show_envvar=True, the field label comes after the env var part of the hint: `Invalid value for '--size' (env var: 'SIZE') (HEIGHT): ...`."
+  },
+  {
+   "category": "(d) spreading into child scopes",
+   "file": "src/click/core.py",
+   "behaviour": "A group with a named-Tuple argument shows `WIDTH HEIGHT` in a subcommand's usage line, because Context.command_path collects the parent's argument usage pieces."
+  },
+  {
+   "category": "(e) introspection",
+   "file": "src/click/types.py",
+   "behaviour": "`click.Tuple([int, int], names=['width', 'height']).to_info_dict()['names'] == ['width', 'height']`, while an unnamed Tuple's info dict has no `names` key."
+  }
+ ],
+ "building_block": "param_type",
+ "subsystem": "types_errors_help",
+ "shape": "composite",
+ "plan_gate": {
+  "tries": [
+   [
+    "core.py",
+    "exceptions.py",
+    "types.py"
+   ]
+  ],
+  "ok": true
+ },
+ "block_gate": {
+  "block": "param_type",
+  "used_before": 0,
+  "unused": [
+   "parameter_option",
+   "param_type",
+   "command_group",
+   "runner_result",
+   "terminal_io",
+   "help_rendering",
+   "completion"
+  ],
+  "ok": true,
+  "tries": [
+   "param_type"
+  ]
+ },
+ "novelty": {
+  "verdict": "novel",
+  "evidence": [
+   {
+    "source": "CHANGES.md (8.6.0 unreleased)",
+    "ref": "Version 8.6.0 entries",
+    "why": "No entry adds names to click.Tuple, namedtuple values, field metavars or field_hint. The closest is Parameter.spec (#3877), which only changes how parameters are named in errors."
+   },
+   {
+    "source": "identifier search",
+    "ref": "_fields, field_hint",
+    "why": "Neither new identifier occurs on Click main."
+   },
+   {
+    "source": "docs/options.md",
+    "ref": "paragraph 57",
+    "why": "Shows an unnamed click.Tuple([str, int]) unpacked by hand. It has no named fields, labelled errors or name-based metavar, so it is not the same recipe."
+   },
+   {
+    "source": "issues/PRs",
+    "ref": "#239, #767, #675, #704",
+    "why": "These concern Tuple types, composite defaults and argument metavars, but none asks for named Tuple fields or per-field error labels."
+   }
+  ],
+  "disclosure": "Not found in Click: the main-branch changelog, docs, examples and related issues and PRs (e.g. #239, #767, #675) contain no named fields for click.Tuple or per-field error labels.",
+  "reason": "Click main's unreleased changes do not cover named Tuple fields, namedtuple conversion, name-based metavars or a field_hint on BadParameter. The docs show only plain unnamed Tuple usage, and none of the listed issues or PRs requests this. I know of no well-known extension package that provides named fields for click.Tuple with field-labelled errors.",
+  "reject": false,
+  "main_commit": "08b803c"
+ }
+}

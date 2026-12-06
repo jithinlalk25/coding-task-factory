@@ -1,0 +1,272 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..06ec204 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1738,6 +1738,7 @@ class Group(Command):
+         subcommand_metavar: str | None = None,
+         chain: bool = False,
+         result_callback: t.Callable[..., t.Any] | None = None,
++        default_command: str | None = None,
+         **kwargs: t.Any,
+     ) -> None:
+         super().__init__(name, **kwargs)
+@@ -1750,9 +1751,6 @@ class Group(Command):
+         #: The registered subcommands by their exported names.
+         self.commands = commands
+ 
+-        if no_args_is_help is None:
+-            no_args_is_help = not invoke_without_command
+-
+         self.no_args_is_help = no_args_is_help
+         self.invoke_without_command = invoke_without_command
+ 
+@@ -1774,6 +1772,8 @@ class Group(Command):
+         # The result callback that is stored. This can be set or
+         # overridden with the :func:`result_callback` decorator.
+         self._result_callback = result_callback
++        #: The name of the command used when no known subcommand matches.
++        self.default_command = default_command
+ 
+         if self.chain:
+             for param in self.params:
+@@ -1800,7 +1800,25 @@ class Group(Command):
+         info_dict.update(commands=commands, chain=self.chain)
+         return info_dict
+ 
+-    def add_command(self, cmd: Command, name: str | None = None) -> None:
++    @property
++    def no_args_is_help(self) -> bool:
++        explicit = getattr(self, "_no_args_is_help", None)
++
++        if explicit is not None:
++            return explicit
++
++        if self.default_command is not None:
++            return False
++
++        return not self.invoke_without_command
++
++    @no_args_is_help.setter
++    def no_args_is_help(self, value: bool | None) -> None:
++        self._no_args_is_help = value
++
++    def add_command(
++        self, cmd: Command, name: str | None = None, default: bool = False
++    ) -> None:
+         """Registers another :class:`Command` with this group.  If the name
+         is not provided, the name of the command is used.
+         """
+@@ -1809,6 +1827,8 @@ class Group(Command):
+             raise TypeError("Command has no name.")
+         _check_nested_chain(self, name, cmd, register=True)
+         self.commands[name] = cmd
++        if default:
++            self.default_command = name
+ 
+     @t.overload
+     def command(self, __func: t.Callable[..., t.Any]) -> Command: ...
+@@ -1837,6 +1857,7 @@ class Group(Command):
+         """
+         from .decorators import command
+ 
++        default = kwargs.pop("default", False)
+         func: t.Callable[..., t.Any] | None = None
+ 
+         if args and callable(args[0]):
+@@ -1851,7 +1872,7 @@ class Group(Command):
+ 
+         def decorator(f: t.Callable[..., t.Any]) -> Command:
+             cmd: Command = command(*args, **kwargs)(f)
+-            self.add_command(cmd)
++            self.add_command(cmd, default=default)
+             return cmd
+ 
+         if func is not None:
+@@ -1886,6 +1907,7 @@ class Group(Command):
+         """
+         from .decorators import group
+ 
++        default = kwargs.pop("default", False)
+         func: t.Callable[..., t.Any] | None = None
+ 
+         if args and callable(args[0]):
+@@ -1903,7 +1925,7 @@ class Group(Command):
+ 
+         def decorator(f: t.Callable[..., t.Any]) -> Group:
+             cmd: Group = group(*args, **kwargs)(f)
+-            self.add_command(cmd)
++            self.add_command(cmd, default=default)
+             return cmd
+ 
+         if func is not None:
+@@ -1971,6 +1993,26 @@ class Group(Command):
+         rv.append(self.subcommand_metavar)
+         return rv
+ 
++    def _resolve_default(self, ctx: Context) -> tuple[str, Command] | None:
++        if self.default_command is None:
++            return None
++
++        cmd = self.get_command(ctx, self.default_command)
++
++        if cmd is None:
++            return None
++
++        return self.default_command, cmd
++
++    def format_usage(self, ctx: Context, formatter: HelpFormatter) -> None:
++        super().format_usage(ctx, formatter)
++        default = self._resolve_default(ctx)
++
++        if default is not None and not default[1].hidden:
++            sub_ctx = ctx._make_sub_context(default[1])
++            pieces = default[1].collect_usage_pieces(sub_ctx)
++            formatter.write_usage_alternative(ctx.command_path, " ".join(pieces))
++
+     def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
+         super().format_options(ctx, formatter)
+         self.format_commands(ctx, formatter)
+@@ -1997,6 +2039,10 @@ class Group(Command):
+             rows = []
+             for subcommand, cmd in commands:
+                 help = cmd.get_short_help_str(limit)
++
++                if subcommand == self.default_command:
++                    help = f"{help} (default)".strip()
++
+                 rows.append((subcommand, help))
+ 
+             if rows:
+@@ -2007,7 +2053,14 @@ class Group(Command):
+         if not args and self.no_args_is_help and not ctx.resilient_parsing:
+             raise NoArgsIsHelpError(ctx)
+ 
+-        rest = super().parse_args(ctx, args)
++        forward = not self.chain and self._resolve_default(ctx) is not None
++        previous = ctx.ignore_unknown_options
++        ctx.ignore_unknown_options = previous or forward
++
++        try:
++            rest = super().parse_args(ctx, args)
++        finally:
++            ctx.ignore_unknown_options = previous
+ 
+         if self.chain:
+             ctx._protected_args = rest
+@@ -2023,7 +2076,9 @@ class Group(Command):
+                 value = ctx.invoke(self._result_callback, value, **ctx.params)
+             return value
+ 
+-        if not ctx._protected_args:
++        default = self._resolve_default(ctx)
++
++        if not ctx._protected_args and default is None:
+             if self.invoke_without_command:
+                 # No subcommand was invoked, so the result callback is
+                 # invoked with the group return value for regular
+@@ -2045,7 +2100,11 @@ class Group(Command):
+             # Make sure the context is entered so we do not clean up
+             # resources until the result processor has worked.
+             with ctx:
+-                cmd_name, cmd, args = self.resolve_command(ctx, args)
++                if args:
++                    cmd_name, cmd, args = self.resolve_command(ctx, args)
++                else:
++                    assert default is not None
++                    cmd_name, cmd = default
+                 assert cmd is not None
+                 ctx.invoked_subcommand = cmd_name
+                 super().invoke(ctx)
+@@ -2059,7 +2118,7 @@ class Group(Command):
+         # set to ``*`` to inform the command that subcommands are executed
+         # but nothing else.
+         with ctx:
+-            ctx.invoked_subcommand = "*" if args else None
++            ctx.invoked_subcommand = "*" if args or default is not None else None
+             super().invoke(ctx)
+ 
+             # Otherwise we make every single context and invoke them in a
+@@ -2079,6 +2138,19 @@ class Group(Command):
+                 contexts.append(sub_ctx)
+                 args, sub_ctx.args = sub_ctx.args, []
+ 
++            if not contexts:
++                assert default is not None
++                cmd_name, cmd = default
++                contexts.append(
++                    cmd.make_context(
++                        cmd_name,
++                        [],
++                        parent=ctx,
++                        allow_extra_args=True,
++                        allow_interspersed_args=False,
++                    )
++                )
++
+             rv = []
+             for sub_ctx in contexts:
+                 with sub_ctx:
+@@ -2105,6 +2177,12 @@ class Group(Command):
+         # an option we want to kick off parsing again for arguments to
+         # resolve things like --help which now should go to the main
+         # place.
++        if cmd is None and not self.chain:
++            fallback = self._resolve_default(ctx)
++
++            if fallback is not None:
++                return fallback[0], fallback[1], args
++
+         if cmd is None and not ctx.resilient_parsing:
+             if _split_opt(cmd_name)[0]:
+                 self.parse_args(ctx, args)
+@@ -2123,11 +2201,31 @@ class Group(Command):
+         """
+         from click.shell_completion import CompletionItem
+ 
+-        results = [
+-            CompletionItem(name, help=command.get_short_help_str())
+-            for name, command in _complete_visible_commands(ctx, incomplete)
+-        ]
++        results: list[CompletionItem] = []
++
++        for name, command in _complete_visible_commands(ctx, incomplete):
++            item_help = command.get_short_help_str()
++
++            if name == self.default_command:
++                item_help = f"{item_help} (default)".strip()
++
++            results.append(CompletionItem(name, help=item_help))
++
+         results.extend(super().shell_complete(ctx, incomplete))
++        fallback = self._resolve_default(ctx)
++
++        if fallback is not None and not fallback[1].hidden:
++            fallback_name, fallback_cmd = fallback
++            sub_ctx = fallback_cmd.make_context(
++                fallback_name, [], parent=ctx, resilient_parsing=True
++            )
++            seen = {item.value for item in results}
++
++            for item in fallback_cmd.shell_complete(sub_ctx, incomplete):
++                if item.value not in seen:
++                    seen.add(item.value)
++                    results.append(item)
++
+         return results
+ 
+ 
+diff --git a/src/click/formatting.py b/src/click/formatting.py
+index c4aa2de..9a374ab 100644
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -201,6 +201,10 @@ class HelpFormatter:
+ 
+         self.write("\n")
+ 
++    def write_usage_alternative(self, prog: str, args: str = "") -> None:
++        """Writes an alternative usage line, prefixed with 'or:'."""
++        self.write_usage(prog, args, prefix="   or: ")
++
+     def write_heading(self, heading: str) -> None:
+         """Writes a heading into the buffer."""
+         self.write(f"{'':>{self.current_indent}}{heading}:\n")

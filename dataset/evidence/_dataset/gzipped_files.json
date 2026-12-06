@@ -1,0 +1,61 @@
+{
+ "why": "evidence text files that the given filter flagged (secret-scan false positives on model-written code, e.g. a local variable named token assigned the result of a call); stored gzipped, unchanged otherwise",
+ "files": [
+  {
+   "path": "evidence/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch/harbor_runs/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-cc-opus-d1-opus/pallets__click-ui-20261127-18124__zZyXeWy/verifier/agent.diff.gz",
+   "match": {
+    "variable": "token",
+    "matches": 1
+   }
+  },
+  {
+   "path": "evidence/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch/harbor_runs/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-oracle-d1/pallets__click-ui-20261127-18124__FYRPNTY/verifier/agent.diff.gz",
+   "match": {
+    "variable": "normalized_token",
+    "matches": 1
+   }
+  },
+  {
+   "path": "evidence/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch/harbor_runs/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-oracle-d1/pallets__click-ui-20261127-18124__pxSsKpS/verifier/agent.diff.gz",
+   "match": {
+    "variable": "normalized_token",
+    "matches": 1
+   }
+  },
+  {
+   "path": "evidence/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch/harbor_runs/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-oracle-d1/pallets__click-ui-20261127-18124__taB3TGa/verifier/agent.diff.gz",
+   "match": {
+    "variable": "normalized_token",
+    "matches": 1
+   }
+  },
+  {
+   "path": "evidence/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch/harbor_runs/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-oracle-d1-opus/pallets__click-ui-20261127-18124__9RycjAV/verifier/agent.diff.gz",
+   "match": {
+    "variable": "normalized_token",
+    "matches": 1
+   }
+  },
+  {
+   "path": "evidence/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch/harbor_runs/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-oracle-d1-opus/pallets__click-ui-20261127-18124__EWUFm8N/verifier/agent.diff.gz",
+   "match": {
+    "variable": "normalized_token",
+    "matches": 1
+   }
+  },
+  {
+   "path": "evidence/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch/harbor_runs/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-oracle-d1-opus/pallets__click-ui-20261127-18124__bAfzkmy/verifier/agent.diff.gz",
+   "match": {
+    "variable": "normalized_token",
+    "matches": 1
+   }
+  },
+  {
+   "path": "evidence/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch/cand/gold.diff.gz",
+   "match": {
+    "variable": "normalized_token",
+    "matches": 1
+   }
+  }
+ ]
+}

@@ -1,0 +1,194 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..57ae91f 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -142,3 +142,5 @@ def __getattr__(name: str) -> object:
+         return _get_text_stream
+ 
+     raise AttributeError(name)
++
++from .exceptions import AttachedValueRequired as AttachedValueRequired
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..b05a115 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2999,6 +2999,7 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        require_equals: bool = False,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3010,6 +3011,21 @@ class Option(Parameter):
+             **attrs,
+         )
+ 
++        if require_equals:
++            if is_flag is True:
++                raise TypeError("'require_equals' is not valid with 'is_flag'.")
++            if count:
++                raise TypeError("'require_equals' is not valid with 'count'.")
++            if self.secondary_opts:
++                raise TypeError(
++                    "'require_equals' is not valid with secondary option names."
++                )
++            if self.nargs != 1:
++                raise TypeError(
++                    "'require_equals' is not valid with 'nargs' other than 1."
++                )
++        self.require_equals = require_equals
++
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+         if prompt is True:
+@@ -3035,7 +3051,8 @@ class Option(Parameter):
+ 
+         # Phase 3: type inference. Override the type set by :meth:`Parameter.__init__`
+         # when this option is a flag or a count.
+-        self.type = self._pick_type(type, flag_value, count, self.is_flag)
++        if not self.require_equals:
++            self.type = self._pick_type(type, flag_value, count, self.is_flag)
+ 
+         # Phase 4: store the raw ``flag_value`` and ``count`` settings.
+         # ``self.flag_value`` and ``self.default`` deliberately keep the :data:`UNSET`
+@@ -3093,6 +3110,11 @@ class Option(Parameter):
+         """
+         needs_value = self.prompt is not None and not self.prompt_required
+ 
++        if self.require_equals:
++            # The value is only ever attached, so it is never read from the next token.
++            # It may be omitted only with a flag value or an optional prompt.
++            return False, needs_value or flag_value is not UNSET
++
+         if is_flag is None:
+             # Implicitly a flag because flag_value was set.
+             if flag_value is not UNSET:
+@@ -3383,7 +3405,10 @@ class Option(Parameter):
+             if any_slashes:
+                 any_prefix_is_slash = True
+ 
+-            if not self.is_flag and not self.count:
++            if self.require_equals:
++                metavar = self.make_metavar(ctx=ctx)
++                rv += f"[={metavar}]" if self._flag_needs_value else f"={metavar}"
++            elif not self.is_flag and not self.count:
+                 rv += f" {self.make_metavar(ctx=ctx)}"
+ 
+             return rv
+@@ -3673,6 +3698,7 @@ class Option(Parameter):
+             (value is UNSET or source >= ParameterSource.DEFAULT_MAP)
+             and self.prompt is not None
+             and (self.required or self.prompt_required)
++            and not self.require_equals
+             and not ctx.resilient_parsing
+         ):
+             value = self.prompt_for_value(ctx)
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..f824a6f 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -376,3 +376,16 @@ class Exit(RuntimeError):
+ 
+     def __init__(self, code: int = 0) -> None:
+         self.exit_code = code
++
++
++class AttachedValueRequired(BadOptionUsage):
++    """Raised when an option that requires its value to be attached with ``=``
++    is given without one.
++    """
++
++    def __init__(self, option_name, message, ctx=None, param=None):
++        super().__init__(option_name, message, ctx)
++        self.param = param
++
++    def format_message(self):
++        return self.message
+diff --git a/src/click/parser.py b/src/click/parser.py
+index 4fcbf7c..711e7ce 100644
+--- a/src/click/parser.py
++++ b/src/click/parser.py
+@@ -31,6 +31,7 @@ from gettext import gettext as _
+ from gettext import ngettext
+ 
+ from ._utils import FLAG_NEEDS_VALUE
++from .exceptions import AttachedValueRequired
+ from ._utils import UNSET
+ from .exceptions import BadArgumentUsage
+ from .exceptions import BadOptionUsage
+@@ -367,7 +368,9 @@ class _OptionParser:
+             raise NoSuchOption(opt, possibilities=self._long_opt, ctx=self.ctx)
+ 
+         option = self._long_opt[opt]
+-        if option.takes_value:
++        if option.takes_value and option.obj.require_equals:
++            value = self._get_require_equals_value(opt, option, explicit_value)
++        elif option.takes_value:
+             # At this point it's safe to modify rargs by injecting the
+             # explicit value, because no exception is raised in this
+             # branch.  This means that the inserted value will be fully
+@@ -403,7 +406,14 @@ class _OptionParser:
+                     unknown_options.append(ch)
+                     continue
+                 raise NoSuchOption(opt, ctx=self.ctx)
+-            if option.takes_value:
++            if option.takes_value and option.obj.require_equals:
++                rest = arg[i:]
++                if rest:
++                    stop = True
++                    value = rest[1:] if rest.startswith("=") else rest
++                else:
++                    value = self._get_require_equals_value(opt, option, None)
++            elif option.takes_value:
+                 # Any characters left in arg?  Pretend they're the
+                 # next arg, and stop consuming characters of arg.
+                 if i < len(arg):
+@@ -427,6 +437,23 @@ class _OptionParser:
+         if self.ignore_unknown_options and unknown_options:
+             state.largs.append(f"{prefix}{''.join(unknown_options)}")
+ 
++    def _get_require_equals_value(
++        self, name: str, option: _Option, attached: str | None
++    ) -> t.Any:
++        if attached is not None:
++            return attached
++        if option.obj._flag_needs_value:
++            return FLAG_NEEDS_VALUE
++        metavar = option.obj.make_metavar(ctx=self.ctx)
++        raise AttachedValueRequired(
++            name,
++            _("Option {name!r} requires its value attached with '=', for example '{name}={metavar}'.").format(
++                name=name, metavar=metavar
++            ),
++            ctx=self.ctx,
++            param=option.obj,
++        )
++
+     def _get_value_from_state(
+         self, option_name: str, option: _Option, state: _ParsingState
+     ) -> str | cabc.Sequence[str] | T_UNSET | T_FLAG_NEEDS_VALUE:
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 9cf2314..d180e3c 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -675,6 +675,9 @@ def _is_incomplete_option(ctx: Context, args: list[str], param: Parameter) -> bo
+     if param.is_flag or param.count:
+         return False
+ 
++    if getattr(param, "require_equals", False):
++        return False
++
+     last_option = None
+ 
+     for index, arg in enumerate(reversed(args)):
+@@ -769,6 +772,9 @@ def _resolve_incomplete(
+     elif "=" in incomplete and _start_of_option(ctx, incomplete):
+         name, _, incomplete = incomplete.partition("=")
+         args.append(name)
++        for param in ctx.command.get_params(ctx):
++            if getattr(param, "require_equals", False) and name in param.opts:
++                return param, incomplete
+ 
+     # The "--" marker tells Click to stop treating values as options
+     # even if they start with the option character. If it hasn't been

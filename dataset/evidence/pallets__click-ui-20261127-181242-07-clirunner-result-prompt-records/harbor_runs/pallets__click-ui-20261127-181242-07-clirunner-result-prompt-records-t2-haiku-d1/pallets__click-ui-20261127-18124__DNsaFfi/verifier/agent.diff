@@ -1,0 +1,289 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..a3f7b0d 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -171,6 +171,18 @@ def iter_params_for_processing(
+     return sorted(declaration_order, key=sort_key)
+ 
+ 
++
++def _call_without_param(fn: t.Callable[..., t.Any], *args: t.Any) -> t.Any:
++    from . import termui
++
++    prev = termui._current_param_value
++    termui._current_param_value = None
++    try:
++        return fn(*args)
++    finally:
++        termui._current_param_value = prev
++
++
+ class ParameterSource(enum.IntEnum):
+     """This is an :class:`~enum.IntEnum` that indicates the source of a
+     parameter's value.
+@@ -3504,6 +3516,16 @@ class Option(Parameter):
+         return extra
+ 
+     def prompt_for_value(self, ctx: Context) -> t.Any:
++        from . import termui
++
++        prev = termui._current_param_value
++        termui._current_param_value = self.name
++        try:
++            return self._prompt_for_value_inner(ctx)
++        finally:
++            termui._current_param_value = prev
++
++    def _prompt_for_value_inner(self, ctx: Context) -> t.Any:
+         """This is an alternative flow that can be activated in the full
+         value processing if a value does not exist.  It will prompt the
+         user until a valid value exists and then returns the processed
+@@ -3548,7 +3570,7 @@ class Option(Parameter):
+             hide_input=self.hide_input,
+             show_choices=self.show_choices,
+             confirmation_prompt=self.confirmation_prompt,
+-            value_proc=lambda x: self.process_value(ctx, x),
++            value_proc=lambda x: _call_without_param(self.process_value, ctx, x),
+             **prompt_kwargs,
+         )
+ 
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..6b00447 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -29,6 +29,27 @@ if t.TYPE_CHECKING:
+ 
+ V = t.TypeVar("V")
+ 
++
++_prompt_recorder: list[t.Any] | None = None
++_current_param_value: str | None = None
++
++
++def _current_command_path() -> str | None:
++    from .globals import get_current_context
++
++    ctx = get_current_context(silent=True)
++    return ctx.command_path if ctx is not None else None
++
++
++def _new_record(**kwargs: t.Any) -> t.Any:
++    from .testing import PromptRecord
++
++    return PromptRecord(**kwargs)
++
++
++def _current_param_name() -> str | None:
++    return _current_param_value
++
+ # The prompt functions to use.  The doc tools currently override these
+ # functions to customize how they work.
+ visible_prompt_func: t.Callable[[str], str] = input
+@@ -232,11 +253,34 @@ def prompt(
+ 
+     """
+ 
+-    def prompt_func(text: str) -> str:
++    rec = None
++    if _prompt_recorder is not None:
++        rec = _new_record(
++            kind="prompt",
++            text="",
++            default=default,
++            err=err,
++            command_path=_current_command_path(),
++            param=_current_param_name(),
++        )
++        _prompt_recorder.append(rec)
++
++    def prompt_func(text: str, main: bool = True) -> str:
+         f = hidden_prompt_func if hide_input else visible_prompt_func
++        if rec is not None and main:
++            rec.attempts += 1
++            if not rec.text:
++                rec.text = text
+         try:
+-            return _readline_prompt(f, text, err)
++            answer = _readline_prompt(f, text, err)
++            if rec is not None and main:
++                rec.answer = None if hide_input else answer
++            return answer
+         except (KeyboardInterrupt, EOFError):
++            if rec is not None:
++                rec.aborted = True
++                rec.answer = None
++                rec.value = None
+             # getpass doesn't print a newline if the user aborts input with ^C.
+             # Allegedly this behavior is inherited from getpass(3).
+             # A doc bug has been filed at https://bugs.python.org/issue24711
+@@ -260,9 +304,13 @@ def prompt(
+     while True:
+         while True:
+             value = prompt_func(prompt)
++            if rec is not None:
++                rec.default_used = False
+             if value:
+                 break
+             elif default is not None:
++                if rec is not None:
++                    rec.default_used = True
+                 # Defaults of any type are accepted and round trip through
+                 # value_proc like typed input, so the annotation is only
+                 # accurate for typed input.
+@@ -272,17 +320,23 @@ def prompt(
+             result = value_proc(value)
+         except UsageError as e:
+             message = _mask_hidden_input(e.message, value) if hide_input else e.message
++            if rec is not None:
++                rec.errors.append(message)
+             echo(_("Error: {message}").format(message=message), err=err)
+             continue
++        if rec is not None:
++            rec.value = result
+         if not confirmation_prompt:
+             return result
+         while True:
+-            value2 = prompt_func(confirmation_prompt)
++            value2 = prompt_func(confirmation_prompt, main=False)
+             is_empty = not value and not value2
+             if value2 or is_empty:
+                 break
+         if value == value2:
+             return result
++        if rec is not None:
++            rec.errors.append("The two entered values do not match.")
+         echo(_("Error: The two entered values do not match."), err=err)
+ 
+ 
+@@ -325,22 +379,49 @@ def confirm(
+         "y/n" if default is None else ("Y/n" if default else "y/N"),
+     )
+ 
++    rec = None
++    if _prompt_recorder is not None:
++        rec = _new_record(
++            kind="confirm",
++            text=prompt,
++            default=default,
++            err=err,
++            command_path=_current_command_path(),
++            param=_current_param_name(),
++        )
++        _prompt_recorder.append(rec)
++
+     while True:
+         try:
+-            value = _readline_prompt(visible_prompt_func, prompt, err).lower().strip()
++            raw = _readline_prompt(visible_prompt_func, prompt, err)
++            if rec is not None:
++                rec.attempts += 1
+         except (KeyboardInterrupt, EOFError):
++            if rec is not None:
++                rec.aborted = True
+             raise Abort() from None
++        if rec is not None:
++            rec.answer = raw
++        value = raw.lower().strip()
+         if value in ("y", "yes"):
+             rv = True
+         elif value in ("n", "no"):
+             rv = False
+         elif default is not None and value == "":
+             rv = default
++            if rec is not None:
++                rec.default_used = True
+         else:
++            if rec is not None:
++                rec.errors.append("invalid input")
+             echo(_("Error: invalid input"), err=err)
+             continue
+         break
++    if rec is not None:
++        rec.value = rv
+     if abort and not rv:
++        if rec is not None:
++            rec.aborted = True
+         raise Abort()
+     return rv
+ 
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..39aefcf 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -2,6 +2,7 @@ from __future__ import annotations
+ 
+ import collections.abc as cabc
+ import contextlib
++import dataclasses
+ import io
+ import os
+ import pdb
+@@ -228,6 +229,22 @@ def make_input_stream(
+     return io.BytesIO(input)
+ 
+ 
++@dataclasses.dataclass
++class PromptRecord:
++    kind: str
++    text: str
++    answer: str | None = None
++    value: t.Any = None
++    default: t.Any = None
++    default_used: bool = False
++    attempts: int = 0
++    errors: list[str] = dataclasses.field(default_factory=list)
++    param: str | None = None
++    command_path: str | None = None
++    err: bool = False
++    aborted: bool = False
++
++
+ class Result:
+     """Holds the captured result of an invoked CLI script.
+ 
+@@ -258,6 +275,7 @@ class Result:
+     exit_code: int
+     exception: BaseException | None
+     exc_info: ExceptionInfo | None
++    prompts: list[PromptRecord]
+ 
+     def __init__(
+         self,
+@@ -269,7 +287,10 @@ class Result:
+         exit_code: int,
+         exception: BaseException | None,
+         exc_info: ExceptionInfo | None = None,
++        *,
++        prompts: list[PromptRecord] | None = None,
+     ) -> None:
++        self.prompts = prompts if prompts is not None else []
+         self.runner = runner
+         self.stdout_bytes = stdout_bytes
+         self.stderr_bytes = stderr_bytes
+@@ -646,6 +667,9 @@ class CliRunner:
+             traceback if available.
+         """
+         exc_info = None
++        prompt_records: list[PromptRecord] = []
++        prev_recorder = termui._prompt_recorder
++        termui._prompt_recorder = prompt_records
+         if catch_exceptions is None:
+             catch_exceptions = self.catch_exceptions
+ 
+@@ -711,6 +735,8 @@ class CliRunner:
+                 sys.stdout.flush()
+                 sys.stderr.flush()
+ 
++                termui._prompt_recorder = prev_recorder
++
+                 # Stop fd capture and merge the captured bytes into
+                 # the stdout/stderr BytesIO streams. BytesIOCopy mirrors
+                 # those writes into outstreams[2] automatically.
+@@ -735,6 +761,7 @@ class CliRunner:
+             exit_code=exit_code,
+             exception=exception,
+             exc_info=exc_info,  # type: ignore
++            prompts=prompt_records,
+         )
+ 
+     @contextlib.contextmanager

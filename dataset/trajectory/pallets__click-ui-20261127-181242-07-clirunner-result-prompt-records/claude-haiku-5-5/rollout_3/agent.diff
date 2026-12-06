@@ -1,0 +1,361 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..75a1e8f 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -144,6 +144,25 @@ def augment_usage_errors(
+         raise
+ 
+ 
++def _tag_prompt_param(name: str, fn: cabc.Callable[[], t.Any]) -> t.Any:
++    """Run an option prompt and set ``param`` on the record it created.
++
++    Only the first record added during the call is tagged, which is the
++    option's own prompt. Prompts made later (for example, inside the
++    option callback) are left with ``param`` unset.
++    """
++    from . import termui
++
++    records = termui._prompt_records
++    before = len(records) if records is not None else 0
++    try:
++        return fn()
++    finally:
++        if records is not None and len(records) > before:
++            if records[before].param is None:
++                records[before].param = name
++
++
+ def iter_params_for_processing(
+     invocation_order: cabc.Sequence[Parameter],
+     declaration_order: cabc.Sequence[Parameter],
+@@ -2060,11 +2079,12 @@ class Group(Command):
+         # but nothing else.
+         with ctx:
+             ctx.invoked_subcommand = "*" if args else None
+-            super().invoke(ctx)
+ 
+             # Otherwise we make every single context and invoke them in a
+             # chain.  In that case the return value to the result processor
+-            # is the list of all invoked subcommand's results.
++            # is the list of all invoked subcommand's results.  The contexts
++            # are built before the group callback so that all subcommand
++            # option prompts are shown first.
+             contexts = []
+             while args:
+                 cmd_name, cmd, args = self.resolve_command(ctx, args)
+@@ -2079,6 +2099,14 @@ class Group(Command):
+                 contexts.append(sub_ctx)
+                 args, sub_ctx.args = sub_ctx.args, []
+ 
++            inherited_obj = ctx.obj
++            super().invoke(ctx)
++            # Subcontexts copied ``obj`` from the parent when they were built,
++            # so pass on whatever the group callback stored in ``ctx.obj``.
++            for sub_ctx in contexts:
++                if sub_ctx.obj is inherited_obj:
++                    sub_ctx.obj = ctx.obj
++
+             rv = []
+             for sub_ctx in contexts:
+                 with sub_ctx:
+@@ -3531,7 +3559,7 @@ class Option(Parameter):
+             # get [Y/n] or [y/N] depending on the truthy value of the default.
+             else:
+                 default = bool(default)
+-            return confirm(self.prompt, default)
++            return _tag_prompt_param(self.name, lambda: confirm(self.prompt, default))
+ 
+         # If show_default is given, provide this to `prompt` as well,
+         # otherwise we use `prompt`'s default behavior
+@@ -3539,7 +3567,7 @@ class Option(Parameter):
+         if self.show_default is not None:
+             prompt_kwargs["show_default"] = self.show_default
+ 
+-        return prompt(
++        return _tag_prompt_param(self.name, lambda: prompt(
+             self.prompt,
+             # Use ``None`` to inform the prompt() function to reiterate until a valid
+             # value is provided by the user if we have no default.
+@@ -3550,7 +3578,7 @@ class Option(Parameter):
+             confirmation_prompt=self.confirmation_prompt,
+             value_proc=lambda x: self.process_value(ctx, x),
+             **prompt_kwargs,
+-        )
++        ))
+ 
+     def resolve_envvar_value(self, ctx: Context) -> str | None:
+         """:class:`Option` resolves its environment variable the same way as
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..d72f567 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -33,6 +33,9 @@ V = t.TypeVar("V")
+ # functions to customize how they work.
+ visible_prompt_func: t.Callable[[str], str] = input
+ 
++# Prompt records collected during CliRunner.invoke; None when not recording.
++_prompt_records: list[t.Any] | None = None
++
+ _ansi_colors = {
+     "black": 30,
+     "red": 31,
+@@ -232,17 +235,29 @@ def prompt(
+ 
+     """
+ 
+-    def prompt_func(text: str) -> str:
++    rec = _new_prompt_record("prompt", "", default, err)
++
++    def prompt_func(text: str, main: bool = True) -> str:
+         f = hidden_prompt_func if hide_input else visible_prompt_func
++        if rec is not None and main:
++            rec.attempts += 1
+         try:
+-            return _readline_prompt(f, text, err)
++            answer = _readline_prompt(f, text, err)
+         except (KeyboardInterrupt, EOFError):
+             # getpass doesn't print a newline if the user aborts input with ^C.
+             # Allegedly this behavior is inherited from getpass(3).
+             # A doc bug has been filed at https://bugs.python.org/issue24711
+             if hide_input:
+                 echo(None, err=err)
++            if rec is not None:
++                rec.aborted = True
++                rec.answer = None
++                rec.value = None
++                rec.default_used = False
+             raise Abort() from None
++        if rec is not None and main:
++            rec.answer = None if hide_input else answer
++        return answer
+ 
+     if value_proc is None:
+         value_proc = convert_type(type, default)
+@@ -257,35 +272,89 @@ def prompt(
+ 
+         confirmation_prompt = _build_prompt(confirmation_prompt, prompt_suffix)
+ 
++    if rec is not None:
++        rec.text = _record_text(prompt, err)
++        rec.default = default
++
+     while True:
+         while True:
+             value = prompt_func(prompt)
+             if value:
++                if rec is not None:
++                    rec.default_used = False
+                 break
+             elif default is not None:
+                 # Defaults of any type are accepted and round trip through
+                 # value_proc like typed input, so the annotation is only
+                 # accurate for typed input.
+                 value = t.cast("str", default)
++                if rec is not None:
++                    rec.default_used = True
+                 break
+         try:
+             result = value_proc(value)
+         except UsageError as e:
+             message = _mask_hidden_input(e.message, value) if hide_input else e.message
++            if rec is not None:
++                rec.errors.append(message)
+             echo(_("Error: {message}").format(message=message), err=err)
+             continue
+         if not confirmation_prompt:
++            if rec is not None:
++                rec.value = result
+             return result
+         while True:
+-            value2 = prompt_func(confirmation_prompt)
++            value2 = prompt_func(confirmation_prompt, main=False)
+             is_empty = not value and not value2
+             if value2 or is_empty:
+                 break
+         if value == value2:
++            if rec is not None:
++                rec.value = result
+             return result
++        if rec is not None:
++            rec.errors.append("The two entered values do not match.")
+         echo(_("Error: The two entered values do not match."), err=err)
+ 
+ 
++def _record_text(text: str, err: bool) -> str:
++    """Return prompt text as the user sees it: ANSI is stripped only when
++    the destination stream does not support color."""
++    stream = sys.stderr if err else sys.stdout
++    if _compat.should_strip_ansi(stream, resolve_color_default()):
++        return strip_ansi(text)
++    return text
++
++
++def _new_prompt_record(
++    kind: str,
++    text: str,
++    default: t.Any,
++    err: bool,
++    param: str | None = None,
++) -> t.Any:
++    """Create and store a PromptRecord when a CliRunner is recording prompts."""
++    if _prompt_records is None:
++        return None
++
++    text = _record_text(text, err)
++
++    from .globals import get_current_context
++    from .testing import PromptRecord
++
++    ctx = get_current_context(silent=True)
++    rec = PromptRecord(
++        kind=kind,
++        text=text,
++        default=default,
++        err=err,
++        param=param,
++        command_path=ctx.command_path if ctx is not None else None,
++    )
++    _prompt_records.append(rec)
++    return rec
++
++
+ def confirm(
+     text: str,
+     default: bool | None = False,
+@@ -325,22 +394,44 @@ def confirm(
+         "y/n" if default is None else ("Y/n" if default else "y/N"),
+     )
+ 
++    rec = _new_prompt_record("confirm", prompt, default, err)
++
+     while True:
+         try:
+-            value = _readline_prompt(visible_prompt_func, prompt, err).lower().strip()
++            raw = _readline_prompt(visible_prompt_func, prompt, err)
+         except (KeyboardInterrupt, EOFError):
++            if rec is not None:
++                rec.aborted = True
++                rec.answer = None
++                rec.value = None
++                rec.default_used = False
+             raise Abort() from None
++        if rec is not None:
++            rec.answer = raw
++        value = raw.lower().strip()
+         if value in ("y", "yes"):
+             rv = True
++            if rec is not None:
++                rec.default_used = False
+         elif value in ("n", "no"):
+             rv = False
++            if rec is not None:
++                rec.default_used = False
+         elif default is not None and value == "":
+             rv = default
++            if rec is not None:
++                rec.default_used = True
+         else:
++            if rec is not None:
++                rec.errors.append("invalid input")
+             echo(_("Error: invalid input"), err=err)
+             continue
+         break
++    if rec is not None:
++        rec.value = rv
+     if abort and not rv:
++        if rec is not None:
++            rec.aborted = True
+         raise Abort()
+     return rv
+ 
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..9ed9e02 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -2,6 +2,7 @@ from __future__ import annotations
+ 
+ import collections.abc as cabc
+ import contextlib
++import dataclasses
+ import io
+ import os
+ import pdb
+@@ -228,6 +229,32 @@ def make_input_stream(
+     return io.BytesIO(input)
+ 
+ 
++@dataclasses.dataclass
++class PromptRecord:
++    kind: str
++    text: str
++    answer: str | None = None
++    value: t.Any = None
++    default: t.Any = None
++    default_used: bool = False
++    attempts: int = 0
++    errors: list[str] = dataclasses.field(default_factory=list)
++    param: str | None = None
++    command_path: str | None = None
++    err: bool = False
++    aborted: bool = False
++
++
++@contextlib.contextmanager
++def _record_prompts(records: list[PromptRecord]) -> cabc.Generator[None]:
++    prev = termui._prompt_records
++    termui._prompt_records = records
++    try:
++        yield
++    finally:
++        termui._prompt_records = prev
++
++
+ class Result:
+     """Holds the captured result of an invoked CLI script.
+ 
+@@ -258,6 +285,7 @@ class Result:
+     exit_code: int
+     exception: BaseException | None
+     exc_info: ExceptionInfo | None
++    prompts: list[PromptRecord]
+ 
+     def __init__(
+         self,
+@@ -269,6 +297,8 @@ class Result:
+         exit_code: int,
+         exception: BaseException | None,
+         exc_info: ExceptionInfo | None = None,
++        *,
++        prompts: list[PromptRecord] | None = None,
+     ) -> None:
+         self.runner = runner
+         self.stdout_bytes = stdout_bytes
+@@ -278,6 +308,7 @@ class Result:
+         self.exit_code = exit_code
+         self.exception = exception
+         self.exc_info = exc_info
++        self.prompts = prompts if prompts is not None else []
+ 
+     @property
+     def output(self) -> str:
+@@ -662,7 +693,11 @@ class CliRunner:
+             except OSError:
+                 cap_out = cap_err = None
+ 
+-        with self.isolation(input=input, env=env, color=color) as outstreams:
++        prompt_records: list[PromptRecord] = []
++        with (
++            self.isolation(input=input, env=env, color=color) as outstreams,
++            _record_prompts(prompt_records),
++        ):
+             # Point the captured streams' fileno() at the saved (original)
+             # fd so that C-level consumers like faulthandler keep working
+             # while fd 1/2 are redirected to the capture tmpfile.
+@@ -735,6 +770,7 @@ class CliRunner:
+             exit_code=exit_code,
+             exception=exception,
+             exc_info=exc_info,  # type: ignore
++            prompts=prompt_records,
+         )
+ 
+     @contextlib.contextmanager

@@ -1,0 +1,392 @@
+{
+ "task": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+ "solutions": [
+  {
+   "name": "sol1",
+   "trial": "pallets__click-ui-20261127-18124__YEDbgAZ",
+   "reward": 0.971,
+   "model": "haiku"
+  },
+  {
+   "name": "sol2",
+   "trial": "pallets__click-ui-20261127-18124__jwCZpZz",
+   "reward": 0.971,
+   "model": "haiku"
+  },
+  {
+   "name": "sol3",
+   "trial": "pallets__click-ui-20261127-18124__v2S4wMW",
+   "reward": 0.8406,
+   "model": "haiku"
+  },
+  {
+   "name": "sol4",
+   "trial": "pallets__click-ui-20261127-18124__Axae8nQ",
+   "reward": 0.971,
+   "model": "opus"
+  }
+ ],
+ "audit": [
+  {
+   "test": "test_parser_error_aborts_before_warning",
+   "verdict": "fix",
+   "reason": "The parser raises BadOptionUsage without a ctx, so Click 8.5.1 prints only the 'Error:' line with no usage or 'Try' header (the guard test relies on the same behaviour); the spec only requires that the typed alias is named and that no warning is printed, so the test now checks just those two things."
+  },
+  {
+   "test": "test_parser_error_does_not_take_value_names_alias",
+   "verdict": "fix",
+   "reason": "Same issue: the parser's BadOptionUsage carries no ctx, so no usage header is printed; the test now checks only that the message names '--colour' and that no warning appears."
+  },
+  {
+   "test": "test_example_bool_flag_false_side",
+   "verdict": "keep",
+   "reason": "The spec states that the right side of a split boolean entry means False, that it warns, and that the replacement is the longest secondary opt '--no-color'."
+  },
+  {
+   "test": "test_bool_split_strips_whitespace",
+   "verdict": "keep",
+   "reason": "The spec explicitly says to split at the first separator and strip whitespace, with each side warning against its own replacement."
+  },
+  {
+   "test": "test_bool_entry_with_empty_right_side",
+   "verdict": "keep",
+   "reason": "The spec says either side may be empty, so '--colour/' defines only a True alias and '--no-colour' is unknown."
+  },
+  {
+   "test": "test_bool_semicolon_separator_for_slash_entries",
+   "verdict": "keep",
+   "reason": "The spec states ';' is the separator when an entry starts with '/', and the replacements are the primary and secondary '/'-prefixed opts."
+  },
+  {
+   "test": "test_replacement_longest_secondary_opt",
+   "verdict": "keep",
+   "reason": "The spec says the True side uses the longest of opts and the False side the longest of secondary_opts, giving '--color' and '--no-color'."
+  },
+  {
+   "test": "test_help_name_claimed_by_false_side_alias",
+   "verdict": "keep",
+   "reason": "The spec says a help name equal to either side of an alias is dropped and then parses as that alias, and '-h' here is the False side, which warns against '--no-color'."
+  }
+ ],
+ "audit_passes": [
+  [
+   {
+    "test": "test_parser_error_aborts_before_warning",
+    "verdict": "fix"
+   },
+   {
+    "test": "test_parser_error_does_not_take_value_names_alias",
+    "verdict": "fix"
+   },
+   {
+    "test": "test_example_bool_flag_false_side",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_bool_split_strips_whitespace",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_bool_entry_with_empty_right_side",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_bool_semicolon_separator_for_slash_entries",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_replacement_longest_secondary_opt",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_help_name_claimed_by_false_side_alias",
+    "verdict": "keep"
+   }
+  ],
+  [
+   {
+    "test": "test_parser_error_aborts_before_warning",
+    "verdict": "fix"
+   },
+   {
+    "test": "test_parser_error_does_not_take_value_names_alias",
+    "verdict": "fix"
+   },
+   {
+    "test": "test_bool_entry_with_empty_right_side",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_bool_semicolon_separator_for_slash_entries",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_bool_split_strips_whitespace",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_example_bool_flag_false_side",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_help_name_claimed_by_false_side_alias",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_replacement_longest_secondary_opt",
+    "verdict": "keep"
+   }
+  ]
+ ],
+ "audit_flags": [
+  {
+   "test": "test_parser_error_aborts_before_warning",
+   "verdict": "fix",
+   "reason": "The parser raises BadOptionUsage without a ctx, so Click 8.5.1 prints only the 'Error:' line with no usage or 'Try' header (the guard test relies on the same behaviour); the spec only requires that the typed alias is named and that no warning is printed, so the test now checks just those two things."
+  },
+  {
+   "test": "test_parser_error_does_not_take_value_names_alias",
+   "verdict": "fix",
+   "reason": "Same issue: the parser's BadOptionUsage carries no ctx, so no usage header is printed; the test now checks only that the message names '--colour' and that no warning appears."
+  }
+ ],
+ "scenarios": 85,
+ "differing": 16,
+ "verdict_counts": {
+  "gold": 11,
+  "other": 4,
+  "none": 0,
+  "unspecified": 1
+ },
+ "verdicts": [
+  {
+   "id": "s_flag_false_side",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "For a boolean flag with secondary opts, the right side of a split entry means False and its use must print the spelling warning naming the longest secondary opt as the replacement."
+  },
+  {
+   "id": "s_flag_true_side",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The left side of a split entry means True, so using it must warn with the longest primary opt as the replacement."
+  },
+  {
+   "id": "s_flag_empty_right",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Either side may be empty, so '--colour' is still a True alias and must warn, while '--no-colour' stays unknown and suggestions exclude aliases."
+  },
+  {
+   "id": "s_flag_whitespace_strip",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Both sides of the split entry are stripped of whitespace and become working deprecated aliases, so each use must print the spelling warning."
+  },
+  {
+   "id": "s_semicolon_separator",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "';' is the separator when the entry starts with '/', so '/dbg' and '/nodbg' are deprecated aliases and each use must warn."
+  },
+  {
+   "id": "s_replacement_false_tie",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The True replacement is the longest of opts ('--yes'), and the False replacement is the first declared among equally long secondary opts ('--off'); both uses must warn."
+  },
+  {
+   "id": "s_replacement_false_longest",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The replacement is the longest of opts or secondary opts, i.e. '--color' and '--no-color', and alias use must warn."
+  },
+  {
+   "id": "s_parser_error_requires_arg",
+   "verdict": "other",
+   "required": "A",
+   "impls": [
+    "sol1",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "Parser errors print no spelling warnings, and error output stays as in existing Click, where the parser's BadOptionUsage carries no ctx and so prints no usage line."
+  },
+  {
+   "id": "s_parser_error_no_value",
+   "verdict": "other",
+   "required": "B",
+   "impls": [
+    "sol1",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "Existing Click raises 'does not take a value' as BadOptionUsage without ctx, so only the Error line prints, and parser errors print no warnings."
+  },
+  {
+   "id": "s_hint_missing_parameter",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "MissingParameter uses the normal hint ''-o' / '--output'', but the spelling warning is still printed before conversion."
+  },
+  {
+   "id": "s_hint_nargs_conversion",
+   "verdict": "other",
+   "required": "C",
+   "impls": [
+    "sol1",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "A bad integer gives the alias hint with the type's message; too few values is a parser error, so it prints no warning and, as in existing Click, no usage line; a valid tuple succeeds with a warning."
+  },
+  {
+   "id": "s_flag_last_wins",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The last occurrence wins across spellings, and every distinct deprecated spelling used must print a warning in order of first appearance."
+  },
+  {
+   "id": "s_eager_order",
+   "verdict": "other",
+   "required": "B",
+   "impls": [
+    "sol1",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "Warnings are printed once per distinct spelling in order of first appearance on the command line ('--dd' before '--bb'), while callbacks follow eager and invocation order."
+  },
+  {
+   "id": "s_completion_alias_value",
+   "verdict": "unspecified",
+   "required": "unspecified",
+   "impls": [],
+   "reason": "The spec only says completion never proposes aliases and that alias use counts as using the option; it does not state whether the option's values are completed after an alias."
+  },
+  {
+   "id": "s_help_option_false_side",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "A help option name equal to an alias side is dropped and parses as the alias, so '-h' means False and must print the spelling warning naming '--no-x'."
+  },
+  {
+   "id": "s_multiple_nargs",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "With multiple, values are appended in command-line order across spellings, and the alias warns once."
+  }
+ ],
+ "fairness_flags": [
+  {
+   "id": "s_parser_error_requires_arg",
+   "verdict": "other",
+   "reason": "Parser errors print no spelling warnings, and error output stays as in existing Click, where the parser's BadOptionUsage carries no ctx and so prints no usage line.",
+   "required_output": "[(2, \"Error: Option '--out' requires an argument.\\n\"), (2, \"Error: Option '--out' requires an argument.\\n\")]",
+   "gold_output": "[(2, \"Usage: cli [OPTIONS]\\nTry 'cli --help' for help.\\n\\nError: Option '--out' requires an argument.\\n\"), (2, \"Usage: cli [OPTIONS]\\nTry 'cli --help' for help.\\n\\nError: Option '--out' requires an argument.\\n\")]"
+  },
+  {
+   "id": "s_parser_error_no_value",
+   "verdict": "other",
+   "reason": "Existing Click raises 'does not take a value' as BadOptionUsage without ctx, so only the Error line prints, and parser errors print no warnings.",
+   "required_output": "(2, \"Error: Option '--colour' does not take a value.\\n\")",
+   "gold_output": "(2, \"Usage: cli [OPTIONS]\\nTry 'cli --help' for help.\\n\\nError: Option '--colour' does not take a value.\\n\")"
+  },
+  {
+   "id": "s_hint_nargs_conversion",
+   "verdict": "other",
+   "reason": "A bad integer gives the alias hint with the type's message; too few values is a parser error, so it prints no warning and, as in existing Click, no usage line; a valid tuple succeeds with a warning.",
+   "required_output": "[(2, \"DeprecationWarning: The option '--point' is deprecated, use '--pt' instead.\\nUsage: cli [OPTIONS]\\nTry 'cli --help' for help.\\n\\nError: Invalid value for '--point' (deprecated alias of '--pt'): 'x' is not a valid integer.\\n\"), (2, \"Error: Option '--point' requires 2 arguments.\\n\"), (0, \"DeprecationWarning: The option '--point' is deprecated, use '--pt' instead.\\npt=(1, 2)\\n\")]",
+   "gold_output": "[(2, \"DeprecationWarning: The option '--point' is deprecated, use '--pt' instead.\\nUsage: cli [OPTIONS]\\nTry 'cli --help' for help.\\n\\nError: Invalid value for '--point' (deprecated alias of '--pt'): 'x' is not a valid integer.\\n\"), (2, \"Usage: cli [OPTIONS]\\nTry 'cli --help' for help.\\n\\nError: Option '--point' requires 2 arguments.\\n\"), (0, \"DeprecationWarning: The option '--point' is deprecated, use '--pt' instead.\\npt=(1, 2)\\n\")]"
+  },
+  {
+   "id": "s_eager_order",
+   "verdict": "other",
+   "reason": "Warnings are printed once per distinct spelling in order of first appearance on the command line ('--dd' before '--bb'), while callbacks follow eager and invocation order.",
+   "required_output": "((0, \"DeprecationWarning: The option '--dd' is deprecated, use '--d' instead.\\nDeprecationWarning: The option '--bb' is deprecated, use '--b' instead.\\n\"), [('b', '1'), ('a', '2'), ('d', '4'), ('c', '3')])",
+   "gold_output": "((0, \"DeprecationWarning: The option '--bb' is deprecated, use '--b' instead.\\nDeprecationWarning: The option '--dd' is deprecated, use '--d' instead.\\n\"), [('b', '1'), ('a', '2'), ('d', '4'), ('c', '3')])"
+  }
+ ],
+ "error": "audit: 2 hidden test(s) need fix/drop as packaged",
+ "today_probe": {
+  "scenarios": 50,
+  "differing": 1,
+  "verdicts": [
+   {
+    "id": "s_add_option_signature",
+    "verdict": "unspecified",
+    "reason": "The spec only says `add_option` keeps its current positional and keyword arguments, and both outcomes keep all of them, so a new optional keyword-only parameter is neither required nor forbidden."
+   }
+  ],
+  "flags": []
+ }
+}

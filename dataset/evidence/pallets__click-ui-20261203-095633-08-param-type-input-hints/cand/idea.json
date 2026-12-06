@@ -1,0 +1,163 @@
+{
+ "slug": "param-type-input-hints",
+ "title": "ParamType.get_input_hint(): one expected-input hint shown consistently in help rows, error messages, missing-value errors and prompt retries",
+ "summary": "ParamType gains a public hook `get_input_hint(param, ctx) -> str | None`. The base implementation returns None, and so does every built-in type, so no existing output changes until a type overrides the hook. When a parameter's type returns a non-empty hint, help shows it as a bracketed `expected: HINT` item for options and in the help rows of arguments. BadParameter and MissingParameter error messages end with an extra line `Expected: HINT`, and so does the error line printed when an interactive prompt rejects an answer. BadParameter and MissingParameter gain an `input_hint` constructor argument and attribute, plus a read-only `effective_input_hint` property. ParamType.fail fills the hint from the failing type, and any BadParameter attached to a parameter falls back to the hint of that parameter's type, so the same text shows on every surface whatever the input source or the place that raised the error.",
+ "interactions": [
+  "Option help extras ordering: the hint item is rendered as `expected: HINT` inside the existing brackets, after `env var: ...`, `default: ...` and the range item, and before `required`, joined with '; '. Example: `[default: 3; 1<=x<=9; expected: N; required]`. With no help text, the brackets stand alone, exactly as other extras do today.",
+  "Option.get_help_extra returns the raw hint under a new key 'expected', for example {'expected': 'N'}. The key is absent when the hint is None or ''. The existing keys envvars, default, range and required are unchanged.",
+  "Hidden options (hidden=True) produce no help record, as today. Their conversion errors still end with the `Expected: HINT` line.",
+  "Argument help rows: when the argument's type has a hint, the description becomes `<help>  [expected: HINT]`, or `[expected: HINT]` when help is None. The 'Positional arguments' section is still written only when at least one argument has help, so a hint alone never makes the section appear. The usage line and metavars are unchanged.",
+  "BadParameter.format_message keeps today's text, 'Invalid value for {param_hint}: {message}' or 'Invalid value: {message}', and appends '\\nExpected: HINT' when effective_input_hint is non-empty. With show_envvar=True, the '(env var: ...)' suffix stays inside param_hint, before the colon. str(exc) and exc.message never include the hint.",
+  "effective_input_hint resolution: an explicit input_hint wins, and an explicit '' suppresses the hint. Otherwise, if exc.param is set, the result is exc.param.type.get_input_hint(exc.param, exc.ctx). Otherwise it is None. Because ParamType.fail passes input_hint=self.get_input_hint(param, ctx), conversion errors carry the hint even when param is None. A BadParameter raised by a user callback without input_hint gets the hint of its parameter's type once augment_usage_errors attaches the param.",
+  "MissingParameter: the hint line comes after the type's get_missing_message text. A missing Choice option with a hinted Choice subclass renders as \"Missing option '--mode'. Choose from:\\n\\ta,\\n\\tb\\nExpected: HINT\". MissingParameter.__str__ is unchanged.",
+  "Input sources: values from the command line in both the `--opt=value` and `--opt value` forms, from envvar, from default_map and from the parameter default all fail through the same type conversion. All of them show the same `Expected: HINT` line. Exit code stays 2.",
+  "Core-raised parameter errors, such as \"Takes 2 values but 1 was given.\" for nargs mismatch and \"Value must be an iterable.\", have param set and no explicit hint, so they end with the hint of the parameter's type.",
+  "Prompt retry loop in termui.prompt: when value conversion raises a BadParameter whose effective_input_hint is non-empty, the line 'Expected: HINT' is echoed right after the existing 'Error: ...' line, on the same stream (err flag), and the prompt repeats. With hide_input=True the hint line still follows the generic 'Error: The value you entered was invalid.' line. This applies to Option prompts and to click.prompt(type=...) with no parameter.",
+  "Tuple: Tuple.get_input_hint is the base (None). When an item type with a hint fails, that item's hint is the explicit one and is shown. Help for the tuple option shows no expected item.",
+  "Non-parameter usage errors (NoSuchOption, NoSuchCommand, plain UsageError, ctx.fail) never get a hint line.",
+  "to_info_dict output of types and parameters is unchanged; the hint is not added to it."
+ ],
+ "touched_files": [
+  "src/click/types.py",
+  "src/click/exceptions.py",
+  "src/click/core.py",
+  "src/click/termui.py"
+ ],
+ "difficulty_notes": "The hint has to be produced from three different places, and each one covers a path the others cannot reach. ParamType.fail is the only place that sees the type when param is None (click.prompt). The param fallback in the exception is the only way callback-raised and core-raised BadParameters, such as the nargs mismatch, get it. MissingParameter overrides format_message, so changing only BadParameter.format_message misses it. The prompt loop prints e.message rather than format_message, so the hint never reaches prompts unless termui is changed as well, including the hide_input branch. On the help side, the item must be inserted at a specific position among the existing extras. The extras dict and the rendered string must agree. Arguments need the same text without making the Positional arguments section appear. A quick implementation usually covers option help plus BadParameter.format_message and misses prompts, MissingParameter, hidden or envvar or callback errors, or the precedence between an explicit '' hint and the fallback.",
+ "integration_points": [
+  "types.py: ParamType.get_input_hint, a new public hook returning None by default",
+  "types.py: ParamType.fail, which passes input_hint=self.get_input_hint(param, ctx) to BadParameter",
+  "types.py: OptionHelpExtra, which gains the optional key 'expected'",
+  "exceptions.py: BadParameter.__init__, which takes a new input_hint=None argument and stores it on the attribute",
+  "exceptions.py: BadParameter.effective_input_hint, a new property that resolves explicit-over-param-type precedence and treats '' as suppression",
+  "exceptions.py: BadParameter.format_message, which appends '\\nExpected: HINT'",
+  "exceptions.py: MissingParameter.__init__ and format_message, which forward input_hint and append the hint line after the get_missing_message text",
+  "core.py: Option.get_help_extra, which adds extra['expected'] from self.type.get_input_hint(self, ctx)",
+  "core.py: Option.get_help_record, which renders 'expected: HINT' between the range and required items",
+  "core.py: Argument.get_help_record, which appends '[expected: HINT]' to the description",
+  "termui.py: prompt, which echoes 'Expected: HINT' after the error line in both the visible-input and hide_input branches"
+ ],
+ "breakage_risks": [
+  "Error output for every built-in type must stay byte-identical, for example \"Error: Invalid value for '--x': 'a' is not a valid integer.\" with no trailing line, because built-in types return None.",
+  "str(BadParameter) and str(MissingParameter) must stay unchanged, including 'Missing parameter: {name}' for MissingParameter without a message. Tests check them.",
+  "The IntRange help item (for example '[0<=x<=5]') must keep its position, and the count-option range skip must still apply.",
+  "Argument.get_help_record must still return (metavar, '') for undocumented arguments, and the Positional arguments section must still appear only when some argument has help.",
+  "Prompt retry output for built-in types must stay unchanged: 'Error: ... is not a valid integer.', and 'Error: The value you entered was invalid.' for hidden input.",
+  "Existing positional construction of MissingParameter(message, ctx, param, param_hint, param_type) and BadParameter(message, ctx, param, param_hint) must keep working.",
+  "augment_usage_errors must keep filling e.ctx and e.param exactly as before.",
+  "to_info_dict dicts must stay unchanged (tests/test_info_dict.py)."
+ ],
+ "per_file": [
+  {
+   "file": "src/click/types.py",
+   "changes": "Add the public ParamType.get_input_hint(param: Parameter | None, ctx: Context | None) -> str | None, returning None, with no built-in overrides. ParamType.fail passes input_hint=self.get_input_hint(param, ctx) to BadParameter. OptionHelpExtra gains `expected: str`."
+  },
+  {
+   "file": "src/click/exceptions.py",
+   "changes": "BadParameter and MissingParameter take a keyword input_hint=None, stored as an attribute. A new read-only property effective_input_hint returns the explicit value when it is not None ('' means none), otherwise param.type.get_input_hint(param, ctx) when param is set, otherwise None. Both format_message implementations append '\\nExpected: {hint}' when the hint is truthy; for MissingParameter the line goes after the missing-message extra. __str__ is unchanged."
+  },
+  {
+   "file": "src/click/core.py",
+   "changes": "Option.get_help_extra sets extra['expected'] when the type's hint is truthy. Option.get_help_record inserts 'expected: {hint}' after the range item and before required. Argument.get_help_record appends '  [expected: {hint}]', or '[expected: {hint}]' without help. format_arguments keeps its any-help rule."
+  },
+  {
+   "file": "src/click/termui.py",
+   "changes": "In prompt's conversion-error branch, after echoing the existing error line (visible or hide_input variant), echo 'Expected: {hint}' when the error is a BadParameter whose effective_input_hint is truthy."
+  }
+ ],
+ "hazards": [
+  {
+   "category": "another entry point or input form",
+   "file": "src/click/termui.py",
+   "behaviour": "click.prompt('Date', type=HintedType()) with an invalid answer prints 'Error: <msg>' followed by 'Expected: HINT' even though no Parameter exists, because the hint comes from ParamType.fail. The same holds with hide_input=True after the generic invalid-value line."
+  },
+  {
+   "category": "another entry point or input form",
+   "file": "src/click/core.py",
+   "behaviour": "An invalid value for a hinted option from envvar, from default_map or from a user callback raising BadParameter('bad') still ends with 'Expected: HINT', exactly as with the --opt=value and --opt value command-line forms."
+  },
+  {
+   "category": "another entry point or input form",
+   "file": "src/click/exceptions.py",
+   "behaviour": "A required hinted option that is missing raises MissingParameter, whose own format_message must also append 'Expected: HINT' after the type's missing message. Changing only BadParameter.format_message misses this."
+  },
+  {
+   "category": "rendered value vs stored value",
+   "file": "src/click/exceptions.py",
+   "behaviour": "exc.message and str(exc) never contain the hint, exc.effective_input_hint returns the raw hint, and only format_message (what the CLI prints) includes the 'Expected: HINT' line."
+  },
+  {
+   "category": "rendered value vs stored value",
+   "file": "src/click/core.py",
+   "behaviour": "Option.get_help_extra(ctx)['expected'] equals the raw hint, and the rendered help row shows it as 'expected: HINT' inside the same bracket as the other extras. A hinted argument's row shows '[expected: HINT]' without changing its metavar or the usage line."
+  },
+  {
+   "category": "ordering and precedence",
+   "file": "src/click/core.py",
+   "behaviour": "In option help the hint item sits after env var, default and range and before required, for example '[env var: X; default: 3; 1<=x<=9; expected: N; required]'."
+  },
+  {
+   "category": "ordering and precedence",
+   "file": "src/click/exceptions.py",
+   "behaviour": "An explicit input_hint on the exception wins over the parameter type's hint. input_hint='' suppresses the line entirely, even when the parameter's type has a hint."
+  }
+ ],
+ "building_block": "help_rendering",
+ "subsystem": "types_errors_help",
+ "shape": "composite",
+ "plan_gate": {
+  "tries": [
+   [
+    "core.py",
+    "exceptions.py",
+    "termui.py",
+    "types.py"
+   ]
+  ],
+  "ok": true
+ },
+ "block_gate": {
+  "block": "help_rendering",
+  "used_before": 1,
+  "unused": [],
+  "ok": true,
+  "tries": [
+   "help_rendering"
+  ]
+ },
+ "novelty": {
+  "verdict": "novel",
+  "evidence": [
+   {
+    "source": "CHANGES.md (Click main, 8.6.0 unreleased)",
+    "ref": "Version 8.6.0 entries",
+    "why": "No entry adds a type-level input hint hook or an 'Expected:' line in errors, help or prompts. Parameter.spec (#3877) changes how parameters are named, which is unrelated."
+   },
+   {
+    "source": "identifier search",
+    "ref": "get_input_hint, input_hint, effective_input_hint",
+    "why": "None of these names occurs on Click main."
+   },
+   {
+    "source": "pallets/click PR",
+    "ref": "#2696 (merged) show env var in error hint",
+    "why": "Only puts the env var into param_hint. It touches the same error-message area but is not a shared input hint from the type."
+   },
+   {
+    "source": "docs",
+    "ref": "docs/parameter-types.md paragraph 64; docs/support-multiple-versions.md paragraph 18",
+    "why": "These show a custom ParamType with fail() and get_metavar. That is a different mechanism, with no expected-input hint shown in help, errors and prompts."
+   }
+  ],
+  "disclosure": "Checked Click main's unreleased CHANGES, identifier occurrences, docs and related issues/PRs (e.g. #2696, #1364): no existing or requested ParamType input-hint hook was found.",
+  "reason": "Click main has nothing like a ParamType hint shown in help extras, BadParameter/MissingParameter messages and prompt retries. No docs recipe does this, and no issue or PR asks for it; the closest items, #2696 (env var in error hint) and #1364 (friendlier datetime error), only overlap on side details. I know of no third-party package that provides this hook.",
+  "reject": false,
+  "main_commit": "08b803c"
+ },
+ "dedupe": {
+  "duplicate": false,
+  "duplicate_of": "",
+  "reason": "The closest earlier feature, choice-value-help-detail-rows, adds per-choice value descriptions as aligned detail rows. The new feature adds a single free-form 'expected input' hint that any ParamType can supply, shown in help, error and missing-value messages and prompt retries. Both use a ParamType hook rendered on several surfaces, but the capability a user gains is different.",
+  "compared": 8
+ }
+}

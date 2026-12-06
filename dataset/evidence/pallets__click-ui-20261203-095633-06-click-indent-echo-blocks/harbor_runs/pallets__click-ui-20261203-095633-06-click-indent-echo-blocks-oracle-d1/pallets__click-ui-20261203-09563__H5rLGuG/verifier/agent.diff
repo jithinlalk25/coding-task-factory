@@ -1,0 +1,408 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..a0447b7 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -70,6 +70,7 @@ from .types import UUID as UUID
+ from .utils import echo as echo
+ from .utils import format_filename as format_filename
+ from .utils import get_app_dir as get_app_dir
++from .utils import indent as indent
+ from .utils import open_file as open_file
+ 
+ 
+diff --git a/src/click/_termui_impl.py b/src/click/_termui_impl.py
+index 99ba7f9..1882e20 100644
+--- a/src/click/_termui_impl.py
++++ b/src/click/_termui_impl.py
+@@ -27,7 +27,7 @@ from ._compat import strip_ansi
+ from ._compat import term_len
+ from ._compat import WIN
+ from .exceptions import ClickException
+-from .utils import echo
++from .utils import _echo
+ 
+ V = t.TypeVar("V")
+ 
+@@ -255,7 +255,9 @@ class ProgressBar(t.Generic[V]):
+             # Only output the label once if the output is not a TTY.
+             if self._last_line != self.label:
+                 self._last_line = self.label
+-                echo(self.label, file=self.file, color=self.color)
++                # The bar manages its own lines, so it is not indented and
++                # does not affect the line-start state of the stream.
++                _echo(self.label, file=self.file, color=self.color, track_lines=False)
+             return
+ 
+         buf = []
+@@ -290,7 +292,7 @@ class ProgressBar(t.Generic[V]):
+ 
+         if line != self._last_line:
+             self._last_line = line
+-            echo(line, file=self.file, color=self.color, nl=False)
++            _echo(line, file=self.file, color=self.color, nl=False, track_lines=False)
+             self.file.flush()
+ 
+     def make_step(self, n_steps: int) -> None:
+diff --git a/src/click/formatting.py b/src/click/formatting.py
+index c4aa2de..bd82961 100644
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -6,6 +6,7 @@ from gettext import gettext as _
+ 
+ from ._compat import term_len
+ from .parser import _split_opt
++from .utils import _get_indent_total
+ 
+ # Can force a width.  This is used by the test system
+ FORCED_WIDTH: int | None = None
+@@ -117,6 +118,10 @@ class HelpFormatter:
+     :param indent_increment: the additional increment for each level.
+     :param width: the width for the text.  This defaults to the terminal
+                   width clamped to a maximum of 78.
++
++    .. versionchanged:: 8.6
++        The default width is reduced by the total indent of the active
++        :func:`~click.indent` blocks.
+     """
+ 
+     indent_increment: int
+@@ -139,6 +144,9 @@ class HelpFormatter:
+             width = FORCED_WIDTH
+             if width is None:
+                 width = max(min(shutil.get_terminal_size().columns, max_width) - 2, 50)
++
++            # Leave room for the indent that echo adds to each line.
++            width -= _get_indent_total()
+         self.width = width
+         self.current_indent = 0
+         self.buffer = []
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..10ffc85 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -22,6 +22,8 @@ from .types import Choice
+ from .types import convert_type
+ from .types import ParamType
+ from .utils import _LazyFile
++from .utils import _line_prefix
++from .utils import _set_line_start
+ from .utils import echo
+ 
+ if t.TYPE_CHECKING:
+@@ -91,18 +93,31 @@ def _readline_prompt(func: t.Callable[[str], str], text: str, err: bool) -> str:
+     codes itself when the destination stream does not support them. Without
+     this the prompt would keep codes that :func:`echo` removes from the
+     rest of the output.
++
++    If the stream that :func:`echo` would write to is at the start of a
++    line, the prompt is prefixed with the active :func:`~click.indent`.
++    Afterwards, that stream counts as being at the start of a line, since
++    the user's input ends the line.
+     """
+     stream = sys.stderr if err else sys.stdout
++    target = _compat._default_text_stderr() if err else _compat._default_text_stdout()
+ 
+-    # Look up ``should_strip_ansi`` on the module so that ``CliRunner``,
+-    # which patches it there during test isolation, is honored.
+-    if _compat.should_strip_ansi(stream, resolve_color_default()):
+-        text = strip_ansi(text)
++    if target is not None:
++        text = _line_prefix(target) + text
+ 
+-    if err:
+-        with redirect_stdout(sys.stderr):
+-            return func(text)
+-    return func(text)
++    try:
++        # Look up ``should_strip_ansi`` on the module so that ``CliRunner``,
++        # which patches it there during test isolation, is honored.
++        if _compat.should_strip_ansi(stream, resolve_color_default()):
++            text = strip_ansi(text)
++
++        if err:
++            with redirect_stdout(sys.stderr):
++                return func(text)
++        return func(text)
++    finally:
++        if target is not None:
++            _set_line_start(target, True)
+ 
+ 
+ def _build_prompt(
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..2912a45 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -560,6 +560,13 @@ class CliRunner:
+ 
+         pdb.Pdb.__init__ = _patched_pdb_init  # type: ignore[assignment]
+ 
++        # Run without indent and with every stream at the start of a line,
++        # even inside an outer ``click.indent()`` block.
++        old_indent_total = utils._indent_total
++        old_mid_line_streams = utils._mid_line_streams
++        utils._indent_total = 0
++        utils._mid_line_streams = {}
++
+         old_env = {}
+         try:
+             for key, value in env.items():
+@@ -591,6 +598,8 @@ class CliRunner:
+             _compat.should_strip_ansi = old__compat_should_strip_ansi
+             formatting.FORCED_WIDTH = old_forced_width
+             pdb.Pdb.__init__ = old_pdb_init  # type: ignore[method-assign]
++            utils._indent_total = old_indent_total
++            utils._mid_line_streams = old_mid_line_streams
+ 
+     def invoke(
+         self,
+diff --git a/src/click/utils.py b/src/click/utils.py
+index 617ff5e..f95f415 100644
+--- a/src/click/utils.py
++++ b/src/click/utils.py
+@@ -5,6 +5,9 @@ import os
+ import re
+ import sys
+ import typing as t
++import weakref
++from contextlib import AbstractContextManager
++from functools import partial
+ from functools import update_wrapper
+ from gettext import gettext as _
+ from types import ModuleType
+@@ -237,6 +240,160 @@ class _KeepOpenFile:
+         return iter(self._file)
+ 
+ 
++# The total indent added by the active :func:`indent` blocks. This is
++# process-wide state on purpose, it is not tied to a context.
++_indent_total: int = 0
++
++# Streams that :func:`echo` left in the middle of a line, keyed by ``id()``.
++# Streams that are not listed are at the start of a line. Values are weak
++# references where possible, otherwise the stream itself, so a reused ``id``
++# of a collected stream is never mistaken for the original stream.
++_mid_line_streams: dict[int, t.Any] = {}
++
++
++def _get_indent_total() -> int:
++    """Return the total indent of the active :func:`indent` blocks.
++
++    :meta private:
++    """
++    return _indent_total
++
++
++def _forget_stream(key: int, ref: weakref.ref[t.Any]) -> None:
++    """Weak reference callback that drops a collected stream's entry."""
++    if _mid_line_streams.get(key) is ref:
++        del _mid_line_streams[key]
++
++
++def _is_at_line_start(file: object) -> bool:
++    """Whether output on ``file`` is currently at the start of a line.
++
++    :meta private:
++    """
++    entry = _mid_line_streams.get(id(file))
++
++    if entry is None:
++        return True
++
++    if isinstance(entry, weakref.ref):
++        entry = entry()
++
++    return entry is not file
++
++
++def _set_line_start(file: object, at_line_start: bool) -> None:
++    """Record whether output on ``file`` is at the start of a line.
++
++    :meta private:
++    """
++    key = id(file)
++
++    if at_line_start:
++        _mid_line_streams.pop(key, None)
++        return
++
++    entry: t.Any
++
++    try:
++        entry = weakref.ref(file, partial(_forget_stream, key))
++    except TypeError:
++        # The stream does not support weak references, keep it alive so
++        # its id cannot be reused while it is listed.
++        entry = file
++
++    _mid_line_streams[key] = entry
++
++
++def _line_prefix(file: object) -> str:
++    """Return the indent prefix for output written to ``file`` next. This is
++    empty if no indent is active or the stream is in the middle of a line.
++
++    :meta private:
++    """
++    if _indent_total and _is_at_line_start(file):
++        return " " * _indent_total
++
++    return ""
++
++
++def _indent_lines(text: str, prefix: str, at_line_start: bool) -> str:
++    """Prefix every non-empty line of ``text`` that starts a new output line.
++
++    :meta private:
++    """
++    lines = text.split("\n")
++
++    for i, line in enumerate(lines):
++        if line and (i > 0 or at_line_start):
++            lines[i] = prefix + line
++
++    return "\n".join(lines)
++
++
++class _IndentBlock(AbstractContextManager[int]):
++    """The context manager returned by :func:`indent`.
++
++    :meta private:
++    """
++
++    def __init__(self, amount: int) -> None:
++        self.amount = amount
++        self._saved: list[int] = []
++
++    def __enter__(self) -> int:
++        global _indent_total
++        self._saved.append(_indent_total)
++        _indent_total += self.amount
++        return _indent_total
++
++    def __exit__(
++        self,
++        exc_type: type[BaseException] | None,
++        exc_value: BaseException | None,
++        tb: TracebackType | None,
++    ) -> None:
++        global _indent_total
++        _indent_total = self._saved.pop()
++
++
++def indent(amount: int = 2) -> AbstractContextManager[int]:
++    """Indent everything Click prints inside a ``with`` block.
++
++    Entering the block adds ``amount`` to the total indent, and the
++    ``with`` statement yields the new total. Nested blocks add up. Leaving
++    the block restores the total it had when the block was entered, also
++    when an exception propagates out of it.
++
++    While an indent is active, :func:`echo`, :func:`secho`,
++    :func:`prompt` and :func:`confirm` prefix every non-empty line that
++    starts a new output line with that many spaces. Click tracks for each
++    stream whether its output is at the start of a line, so continuations
++    written with ``nl=False`` are not prefixed again. A
++    :class:`HelpFormatter` created without an explicit width subtracts the
++    indent from its width, so help pages still fit the terminal.
++
++    .. code-block:: python
++
++        click.echo("Steps:")
++
++        with click.indent():
++            click.echo("first")
++
++    The indent is process-wide state, not tied to a :class:`Context`. To
++    indent the output of a group's subcommands, use
++    ``ctx.with_resource(click.indent())`` in the group callback.
++
++    :param amount: The number of spaces to add to the total indent.
++    :raise ValueError: If ``amount`` is negative.
++
++    .. versionadded:: 8.6
++    """
++    if amount < 0:
++        raise ValueError(f"indent amount must be >= 0, got {amount}")
++
++    return _IndentBlock(amount)
++
++
+ def echo(
+     message: object = None,
+     file: t.IO[t.Any] | None = None,
+@@ -267,6 +424,10 @@ def echo(
+         default Click will remove color if the output does not look like
+         an interactive terminal.
+ 
++    .. versionchanged:: 8.6
++        Lines that start a new output line are prefixed with the total
++        indent of the active :func:`indent` blocks.
++
+     .. versionchanged:: 8.5.0
+         Colorama is no longer used for color on Windows.
+ 
+@@ -284,6 +445,24 @@ def echo(
+     .. versionchanged:: 2.0
+         Support colors on Windows if colorama is installed.
+     """
++    _echo(message, file=file, nl=nl, err=err, color=color)
++
++
++def _echo(
++    message: object = None,
++    file: t.IO[t.Any] | None = None,
++    nl: bool = True,
++    err: bool = False,
++    color: bool | None = None,
++    track_lines: bool = True,
++) -> None:
++    """Implementation of :func:`echo`. With ``track_lines`` disabled, the
++    output is not indented and neither reads nor updates the line-start
++    state of the stream. This is used for output such as the progress bar
++    that manages its own lines.
++
++    :meta private:
++    """
+     if file is None:
+         if err:
+             file = _default_text_stderr()
+@@ -313,6 +492,16 @@ def echo(
+         file.flush()
+         return
+ 
++    # Indent lines that start a new output line, before ANSI codes are
++    # stripped. Bytes are written unchanged.
++    if isinstance(out, str):
++        if track_lines and _indent_total:
++            out = _indent_lines(out, " " * _indent_total, _is_at_line_start(file))
++
++        ends_with_nl = out.endswith("\n")
++    else:
++        ends_with_nl = out.endswith(b"\n")
++
+     # If there is a message and the value looks like bytes, we manually
+     # need to find the binary stream and write the message in there.
+     # This is done separately so that most stream types will work as you
+@@ -322,6 +511,10 @@ def echo(
+         if binary_file is not None:
+             file.flush()
+             binary_file.write(out)
++
++            if track_lines:
++                _set_line_start(file, ends_with_nl)
++
+             binary_file.flush()
+             return
+ 
+@@ -331,6 +524,10 @@ def echo(
+         out = strip_ansi(out)
+ 
+     file.write(out)  # type: ignore
++
++    if track_lines:
++        _set_line_start(file, ends_with_nl)
++
+     file.flush()
+ 
+ 

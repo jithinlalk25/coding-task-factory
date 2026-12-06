@@ -1,0 +1,60 @@
+[
+ {
+  "try": 1,
+  "f2p": 58,
+  "failing_new": 1,
+  "regress": 0,
+  "collect_err": false,
+  "test_issues": [],
+  "cost_usd": 0.754782,
+  "cached": false
+ },
+ {
+  "try": 2,
+  "f2p": 58,
+  "failing_new": 1,
+  "regress": 0,
+  "collect_err": false,
+  "test_issues": [
+   "test_example_context_mode_auto_prefix: `@cli.command()` on a function named `run_cmd` registers it as \"run\" (Click has stripped the `_cmd` suffix since 8.2), so `cli.commands.pop(\"run-cmd\")` raises KeyError before anything runs; the spec never says such a command is named \"run-cmd\"."
+  ],
+  "cost_usd": 0.31158,
+  "cached": false,
+  "test_repair": [
+   {
+    "test": "test_example_context_mode_auto_prefix",
+    "verdict": "fix",
+    "reason": "Since Click 8.2, `@cli.command()` strips the `_cmd` suffix, so `run_cmd` is already registered as \"run\" and `pop(\"run-cmd\")` raises KeyError; the test now names the command \"run\" explicitly, drops the bogus pop, and still checks spec Example 2 exactly."
+   }
+  ],
+  "after_test_repair": {
+   "f2p": 58,
+   "failing_new": 1,
+   "regress": 0
+  }
+ },
+ {
+  "try": 3,
+  "f2p": 58,
+  "failing_new": 1,
+  "regress": 0,
+  "collect_err": false,
+  "test_issues": [
+   "test_example_context_mode_auto_prefix: it expects `click.echo(os.environ.get(\"TOOL_RUN_LEVEL\"))` to print \"None\\n\", but `click.echo(None)` prints just \"\\n\" (a `None` message is treated as empty, which is also what makes `click.echo()` print a blank line). The real output is \"level=5\\n5\\n\\n\" unless long-standing `echo` behaviour is changed."
+  ],
+  "cost_usd": 0.379056,
+  "cached": false,
+  "test_repair": [
+   {
+    "test": "test_example_context_mode_auto_prefix",
+    "verdict": "fix",
+    "reason": "The implementer is right: in this repository `click.echo(None)` writes only a newline, so the spec example's literal output `None\\n` cannot be produced; the test now echoes `repr()` of the `os.environ` lookup and still checks what the spec states: level=5, `get_current_environ()` returns '5', and `os.environ` is not modified."
+   }
+  ],
+  "after_test_repair": {
+   "f2p": 59,
+   "failing_new": 0,
+   "regress": 0
+  }
+ }
+]

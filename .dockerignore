@@ -1,0 +1,9 @@
+# Build context for the factory image: only what `uv sync` needs. Local state (.factory/, runs/,
+# .env) never goes into the image; scripts/factory-docker mounts the repo at run time.
+*
+!pyproject.toml
+!uv.lock
+!LICENSE
+!README.md
+!src/
+**/__pycache__

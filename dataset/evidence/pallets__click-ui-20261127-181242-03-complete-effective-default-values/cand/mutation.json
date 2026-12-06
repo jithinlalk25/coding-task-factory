@@ -1,0 +1,58 @@
+{
+ "task": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+ "f2p": 71,
+ "hunks": {
+  "total": 10,
+  "killed": 8,
+  "cosmetic": 2,
+  "survived": [],
+  "apply_error": []
+ },
+ "mutants": {
+  "candidates": 49,
+  "run": 20,
+  "killed": 16,
+  "kill_rate": 0.8,
+  "survivors": [
+   {
+    "file": "src/click/shell_completion.py",
+    "line": 868,
+    "op": "return None",
+    "orig": "return None",
+    "repl": "return None",
+    "status": "survived",
+    "f2p_failing": 0
+   },
+   {
+    "file": "src/click/shell_completion.py",
+    "line": 881,
+    "op": "return None",
+    "orig": "return None",
+    "repl": "return None",
+    "status": "survived",
+    "f2p_failing": 0
+   },
+   {
+    "file": "src/click/types.py",
+    "line": 1118,
+    "op": "return None",
+    "orig": "return None",
+    "repl": "return None",
+    "status": "survived",
+    "f2p_failing": 0
+   },
+   {
+    "file": "src/click/types.py",
+    "line": 260,
+    "op": "return None",
+    "orig": "return None",
+    "repl": "return None",
+    "status": "survived",
+    "f2p_failing": 0
+   }
+  ],
+  "seed": 1
+ },
+ "secs": 42.4,
+ "ok": true
+}

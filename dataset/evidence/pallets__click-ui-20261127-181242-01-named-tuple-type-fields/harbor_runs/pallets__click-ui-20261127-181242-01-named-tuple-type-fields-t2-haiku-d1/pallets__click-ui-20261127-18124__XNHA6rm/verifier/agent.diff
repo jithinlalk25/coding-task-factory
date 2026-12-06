@@ -1,0 +1,214 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..123570d 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2464,7 +2464,7 @@ class Parameter(ABC):
+         if metavar is None:
+             metavar = self.type.name.upper()
+ 
+-        if self.nargs != 1:
++        if self.nargs != 1 and getattr(self.type, "names", None) is None:
+             metavar += "..."
+ 
+         return metavar
+@@ -3252,7 +3252,10 @@ class Option(Parameter):
+         return value
+ 
+     def get_error_hint(self, ctx: Context | None) -> str:
+-        result = super().get_error_hint(ctx)
++        if self.metavar is not None and getattr(self.type, "names", None) is not None:
++            result = f"'{self.metavar}'"
++        else:
++            result = super().get_error_hint(ctx)
+         if self.show_envvar and self.envvar:
+             envvars = [self.envvar] if isinstance(self.envvar, str) else self.envvar
+             # An environment variable is allowed to feature a space or a comma on all
+@@ -3420,6 +3423,27 @@ class Option(Parameter):
+ 
+         return self.get_help_spec(ctx), help
+ 
++    def _named_default_string(self, default_value: t.Any) -> str | None:
++        names = getattr(self.type, "names", None)
++        if names is None or not isinstance(default_value, (list, tuple)):
++            return None
++        n = len(names)
++        if self.multiple:
++            if not default_value or not all(
++                isinstance(item, (list, tuple)) and len(item) == n
++                for item in default_value
++            ):
++                return None
++            return ", ".join(
++                "(" + ", ".join(f"{k}={v}" for k, v in zip(names, item)) + ")"
++                for item in default_value
++            )
++        if len(default_value) != n or any(
++            isinstance(item, (list, tuple)) for item in default_value
++        ):
++            return None
++        return ", ".join(f"{k}={v}" for k, v in zip(names, default_value))
++
+     def get_help_extra(self, ctx: Context) -> types.OptionHelpExtra:
+         extra: types.OptionHelpExtra = {}
+ 
+@@ -3466,6 +3490,8 @@ class Option(Parameter):
+         ):
+             if show_default_is_str:
+                 default_string = f"({self.show_default})"
++            elif self._named_default_string(default_value) is not None:
++                default_string = self._named_default_string(default_value)
+             elif isinstance(default_value, (list, tuple)):
+                 default_string = ", ".join(str(d) for d in default_value)
+             elif isinstance(default_value, enum.Enum):
+@@ -3753,7 +3779,7 @@ class Argument(Parameter):
+             var += "!"
+         if not self.required and not already_bracketed:
+             var = f"[{var}]"
+-        if self.nargs != 1:
++        if self.nargs != 1 and getattr(self.type, "names", None) is None:
+             var += "..."
+         return var
+ 
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..ca57880 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -131,6 +131,7 @@ class BadParameter(UsageError):
+ 
+     param: Parameter | None
+     param_hint: cabc.Sequence[str] | str | None
++    field_hint: str | None
+ 
+     def __init__(
+         self,
+@@ -138,10 +139,12 @@ class BadParameter(UsageError):
+         ctx: Context | None = None,
+         param: Parameter | None = None,
+         param_hint: cabc.Sequence[str] | str | None = None,
++        field_hint: str | None = None,
+     ) -> None:
+         super().__init__(message, ctx)
+         self.param = param
+         self.param_hint = param_hint
++        self.field_hint = field_hint
+ 
+     def format_message(self) -> str:
+         if self.param_hint is not None:
+@@ -149,8 +152,18 @@ class BadParameter(UsageError):
+         elif self.param is not None:
+             param_hint = self.param.get_error_hint(self.ctx)
+         else:
++            if self.field_hint:
++                return _("Invalid value ({field_hint}): {message}").format(
++                    field_hint=self.field_hint, message=self.message
++                )
+             return _("Invalid value: {message}").format(message=self.message)
+ 
++        if self.field_hint:
++            return _("Invalid value for {param_hint} ({field_hint}): {message}").format(
++                param_hint=_join_param_hints(param_hint),
++                field_hint=self.field_hint,
++                message=self.message,
++            )
+         return _("Invalid value for {param_hint}: {message}").format(
+             param_hint=_join_param_hints(param_hint), message=self.message
+         )
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..521ea08 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1,6 +1,7 @@
+ from __future__ import annotations
+ 
+ import abc
++import collections
+ import collections.abc as cabc
+ import enum
+ import os
+@@ -1267,16 +1268,32 @@ class Tuple(CompositeParamType[tuple[t.Any, ...]]):
+     This can be selected by using a Python tuple literal as a type.
+ 
+     :param types: a list of types that should be used for the tuple items.
++    :param names: optional field names for the items. When given, the
++        converted value is a named tuple and help text uses the names.
+     """
+ 
+-    def __init__(self, types: cabc.Sequence[type[t.Any] | ParamType[t.Any]]) -> None:
++    def __init__(
++        self,
++        types: cabc.Sequence[type[t.Any] | ParamType[t.Any]],
++        names: cabc.Sequence[str] | None = None,
++    ) -> None:
+         self.types: cabc.Sequence[ParamType[t.Any]] = [convert_type(ty) for ty in types]
++        self.names: tuple[str, ...] | None = None
++        self._namedtuple_cls: type[tuple[t.Any, ...]] | None = None
++        if names is not None:
++            names_t = tuple(names)
++            _validate_tuple_names(names_t, len(self.types))
++            self.names = names_t
++            self._namedtuple_cls = collections.namedtuple("Tuple", names_t)  # type: ignore[misc]
+ 
+     def to_info_dict(self) -> TupleInfoDict:
+-        return {
++        info: dict[str, t.Any] = {
+             "types": [ty.to_info_dict() for ty in self.types],
+             **super().to_info_dict(),
+         }
++        if self.names is not None:
++            info["names"] = list(self.names)
++        return t.cast(TupleInfoDict, info)
+ 
+     @property
+     def name(self) -> str:  # type: ignore[override]
+@@ -1286,6 +1303,11 @@ class Tuple(CompositeParamType[tuple[t.Any, ...]]):
+     def arity(self) -> int:  # type: ignore[override]
+         return len(self.types)
+ 
++    def get_metavar(self, param: Parameter, ctx: Context) -> str | None:
++        if self.names is None:
++            return None
++        return " ".join(n.upper() for n in self.names)
++
+     def convert(
+         self, value: t.Any, param: Parameter | None, ctx: Context | None
+     ) -> tuple[t.Any, ...]:
+@@ -1303,9 +1325,36 @@ class Tuple(CompositeParamType[tuple[t.Any, ...]]):
+                 ctx=ctx,
+             )
+ 
+-        return tuple(
+-            ty(x, param, ctx) for ty, x in zip(self.types, value, strict=False)
+-        )
++        converted = []
++        for idx, (ty, x) in enumerate(zip(self.types, value, strict=False)):
++            try:
++                converted.append(ty(x, param, ctx))
++            except BadParameter as e:
++                if self.names is not None:
++                    e.field_hint = self.names[idx].upper()
++                raise
++
++        if self._namedtuple_cls is not None:
++            return self._namedtuple_cls(*converted)
++        return tuple(converted)
++
++
++def _validate_tuple_names(names: tuple[str, ...], count: int) -> None:
++    import keyword
++
++    if len(names) != count:
++        raise ValueError("names must have the same length as types")
++    seen: set[str] = set()
++    for name in names:
++        if not isinstance(name, str):
++            raise ValueError(f"name {name!r} is not a string")
++        if not name.isidentifier() or keyword.iskeyword(name):
++            raise ValueError(f"name {name!r} is not a valid identifier")
++        if name.startswith("_"):
++            raise ValueError(f"name {name!r} must not start with '_'")
++        if name in seen:
++            raise ValueError(f"duplicate name {name!r}")
++        seen.add(name)
+ 
+ 
+ def _guess_type(

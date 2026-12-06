@@ -1,0 +1,149 @@
+{
+ "task": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+ "solutions": [
+  {
+   "name": "sol1",
+   "trial": "pallets__click-ui-20261203-09563__32pmhuE",
+   "reward": 1.0,
+   "model": "haiku"
+  },
+  {
+   "name": "sol2",
+   "trial": "pallets__click-ui-20261203-09563__6iWRmxj",
+   "reward": 0.9855,
+   "model": "haiku"
+  },
+  {
+   "name": "sol3",
+   "trial": "pallets__click-ui-20261203-09563__dZwendP",
+   "reward": 0.9855,
+   "model": "haiku"
+  },
+  {
+   "name": "sol4",
+   "trial": "pallets__click-ui-20261203-09563__3YnUy3T",
+   "reward": 1.0,
+   "model": "opus"
+  }
+ ],
+ "audit": [
+  {
+   "test": "test_prompt_menu_unmatched_default[choices1-3-1) a\\n2) b\\n3) c\\n-Error: '3' is not one of 'a', 'b', 'c'.]",
+   "verdict": "keep",
+   "reason": "The default \"3\" does not convert to any choice of Choice(['a','b','c']), so the spec requires it to be shown raw and Enter to give the not-one-of error and a re-prompt; the spec also says an empty line is never treated as a menu number and numbers only work as an interactive shortcut, so the implementation must not resolve the default through the menu number."
+  }
+ ],
+ "audit_passes": [
+  [
+   {
+    "test": "test_prompt_menu_unmatched_default[choices1-3-1) a\\n2) b\\n3) c\\n-Error: '3' is not one of 'a', 'b', 'c'.]",
+    "verdict": "keep"
+   }
+  ],
+  [
+   {
+    "test": "test_prompt_menu_unmatched_default[choices1-3-1) a\\n2) b\\n3) c\\n-Error: '3' is not one of 'a', 'b', 'c'.]",
+    "verdict": "keep"
+   }
+  ]
+ ],
+ "scenarios": 101,
+ "differing": 2,
+ "verdict_counts": {
+  "gold": 2,
+  "other": 0,
+  "none": 0,
+  "unspecified": 0
+ },
+ "verdicts": [
+  {
+   "id": "s_prompt_default_number_string",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol4"
+   ],
+   "reason": "The default '2' converts to no choice name, so the spec shows it raw and says Enter gives the 'is not one of' error and a re-prompt; it also says an empty line is never treated as a menu number."
+  },
+  {
+   "id": "s_opt_default_map_number_prompt",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol4"
+   ],
+   "reason": "Numbers must never be accepted from default_map, and a default that matches no choice is shown raw, with Enter giving the 'is not one of' error and a re-prompt, so selecting green is wrong."
+  }
+ ],
+ "today_probe": {
+  "scenarios": 49,
+  "differing": 0,
+  "verdicts": [],
+  "flags": []
+ },
+ "version": "repaired",
+ "repair": {
+  "task": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+  "flags": {
+   "tests": 1,
+   "gold": 0,
+   "today": 0
+  },
+  "rounds": [
+   {
+    "round": 1,
+    "gold_ok": true,
+    "repair_tries": 0,
+    "spec_repaired": false,
+    "differing": 2,
+    "verdict_counts": {
+     "gold": 2,
+     "other": 0,
+     "none": 0,
+     "unspecified": 0
+    },
+    "error": null,
+    "left": {
+     "gold": 0,
+     "today": 0
+    }
+   }
+  ],
+  "status": "repaired",
+  "result_stands": false,
+  "f2p_before": 69,
+  "f2p_after": 69,
+  "tests_changed": true,
+  "spec_changed": false,
+  "structure": [],
+  "trace_untraceable": [],
+  "mutation": {
+   "ok": true,
+   "kill_rate": 0.9
+  }
+ },
+ "audit_before_repair": [
+  {
+   "test": "test_prompt_menu_token_normalize_func",
+   "verdict": "fix",
+   "reason": "The spec says menu labels use the current context's normalization, but it never says that plain click.prompt converts typed names with the current context (today it converts with ctx=None), so typing 'GREEN' is not guaranteed to be accepted; the fix types the menu number instead, which still checks the normalized labels and the returned original choice."
+  },
+  {
+   "test": "test_prompt_menu_unmatched_default[choices1-3-1) a\\n2) b\\n3) c\\n-Error: '3' is not one of 'a', 'b', 'c'.]",
+   "verdict": "keep",
+   "reason": "The spec says a default that matches no choice name is shown raw and Enter gives the invalid-choice error and a re-prompt, and that an empty line is never treated as a menu number, so the default '3' must not select 'c'."
+  }
+ ],
+ "audit_applied": [
+  {
+   "test": "test_prompt_menu_token_normalize_func",
+   "verdict": "fix",
+   "reason": "The spec says menu labels use the current context's normalization, but it never says that plain click.prompt converts typed names with the current context (today it converts with ctx=None), so typing 'GREEN' is not guaranteed to be accepted; the fix types the menu number instead, which still checks the normalized labels and the returned original choice."
+  }
+ ],
+ "post_recheck_audit": true
+}

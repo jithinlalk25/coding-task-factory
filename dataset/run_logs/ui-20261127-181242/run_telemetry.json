@@ -1,0 +1,2304 @@
+{
+ "pipeline": "task-factory/0.1.0",
+ "tasks": [
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-01-named-tuple-type-fields",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 805.6,
+   "model_calls": 8,
+   "attempts": 2,
+   "n_input_tokens": 1905352,
+   "n_output_tokens": 85118,
+   "n_cache_tokens": 1458504,
+   "cost_usd_api_equiv": 3.8794
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 1218.7,
+   "model_calls": 18,
+   "attempts": 2,
+   "n_input_tokens": 4645290,
+   "n_output_tokens": 212971,
+   "n_cache_tokens": 3588448,
+   "cost_usd_api_equiv": 9.4304
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 854.4,
+   "model_calls": 18,
+   "attempts": 1,
+   "n_input_tokens": 2817061,
+   "n_output_tokens": 215766,
+   "n_cache_tokens": 1489855,
+   "cost_usd_api_equiv": 10.0306
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 1287.0,
+   "model_calls": 16,
+   "attempts": 1,
+   "n_input_tokens": 2451447,
+   "n_output_tokens": 220798,
+   "n_cache_tokens": 1420124,
+   "cost_usd_api_equiv": 8.894
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 1164.6,
+   "model_calls": 11,
+   "attempts": 3,
+   "n_input_tokens": 2223322,
+   "n_output_tokens": 134326,
+   "n_cache_tokens": 1534503,
+   "cost_usd_api_equiv": 5.91
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 1254.8,
+   "model_calls": 22,
+   "attempts": 2,
+   "n_input_tokens": 4109542,
+   "n_output_tokens": 250675,
+   "n_cache_tokens": 2607124,
+   "cost_usd_api_equiv": 11.7175
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows",
+   "model": "claude-opus-5-5",
+   "wall_seconds": 997.5,
+   "model_calls": 9,
+   "attempts": 1,
+   "n_input_tokens": 1993760,
+   "n_output_tokens": 101118,
+   "n_cache_tokens": 1461749,
+   "cost_usd_api_equiv": 4.5206
+  }
+ ],
+ "factory": {
+  "run_id": "ui-20261127-181242",
+  "seed": 1,
+  "repo": "pallets/click",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "pack": "click",
+  "options": {
+   "run_id": "ui-20261127-181242",
+   "n": 8,
+   "seed": 1,
+   "cells": "",
+   "k": 3,
+   "workers": 2,
+   "gen_model": null,
+   "fresh": false,
+   "max_usd": null
+  },
+  "candidates": 8,
+  "valid": 7,
+  "aborted_candidates": 0,
+  "yield": 0.875,
+  "first_pass_yield": 0.429,
+  "usd_generation_api_equiv": 57.2621,
+  "usd_per_valid_task_api_equiv": 8.18,
+  "wall_secs": 6918.8,
+  "aborted": null,
+  "generation": {
+   "backend": "api",
+   "model": "claude-opus-5-5",
+   "effort": {
+    "plan_composite": "high",
+    "spec": "high",
+    "tests": "high",
+    "gold": "high",
+    "tests_repair": "high",
+    "trace": "high",
+    "probe_referee": "high",
+    "spec_repair": "high",
+    "probe_today": "medium",
+    "tests_mutation": "high",
+    "spec_lean": "medium",
+    "probe": "medium",
+    "novelty": "medium",
+    "dedupe": "medium"
+   },
+   "anthropic_sdk": "2.14.0",
+   "system_prompt": "the pack's role line for text calls; prompts/api_agent_system.md for the file-editing agent"
+  },
+  "solver": {
+   "agent": null,
+   "model": "claude-haiku-5-5",
+   "k": 3,
+   "max_turns": 150,
+   "harbor": "0.25.0",
+   "litellm": "1.111.0",
+   "deviation": "terminus-2 runs pass --ak max_turns=150"
+  },
+  "cache": {
+   "salt": "ui-20261127-181242",
+   "fresh": false
+  },
+  "cost": {
+   "calls": 147,
+   "cached_calls": 0,
+   "replayed_rows": 10,
+   "by_kind": {
+    "gen": {
+     "calls": 111,
+     "cost_usd_api_equiv": 57.262106,
+     "spent_usd_this_run": 57.262106,
+     "secs": 10533.399999999996,
+     "input_tokens": 20739198,
+     "output_tokens": 1300333
+    },
+    "eval": {
+     "calls": 36,
+     "cost_usd_api_equiv": 6.543159050000001,
+     "spent_usd_this_run": 6.543159050000001,
+     "secs": 19941.0,
+     "input_tokens": 53776727,
+     "output_tokens": 1848082
+    }
+   },
+   "by_stage": {
+    "plan_composite": {
+     "calls": 8,
+     "cost_usd_api_equiv": 4.440608,
+     "spent_usd_this_run": 4.440608,
+     "secs": 1073.8,
+     "input_tokens": 570397,
+     "output_tokens": 107951
+    },
+    "novelty": {
+     "calls": 8,
+     "cost_usd_api_equiv": 0.265652,
+     "spent_usd_this_run": 0.265652,
+     "secs": 63.0,
+     "input_tokens": 38738,
+     "output_tokens": 5535
+    },
+    "spec": {
+     "calls": 8,
+     "cost_usd_api_equiv": 3.8451759999999995,
+     "spent_usd_this_run": 3.8451759999999995,
+     "secs": 705.9999999999999,
+     "input_tokens": 554359,
+     "output_tokens": 81387
+    },
+    "tests": {
+     "calls": 8,
+     "cost_usd_api_equiv": 9.539344,
+     "spent_usd_this_run": 9.539344,
+     "secs": 2787.1000000000004,
+     "input_tokens": 580506,
+     "output_tokens": 360866
+    },
+    "gold": {
+     "calls": 13,
+     "cost_usd_api_equiv": 10.132398000000002,
+     "spent_usd_this_run": 10.132398000000002,
+     "secs": 1582.3999999999999,
+     "input_tokens": 13892748,
+     "output_tokens": 163736
+    },
+    "spec_lean": {
+     "calls": 8,
+     "cost_usd_api_equiv": 0.9881680000000002,
+     "spent_usd_this_run": 0.9881680000000002,
+     "secs": 174.6,
+     "input_tokens": 141487,
+     "output_tokens": 21111
+    },
+    "trace": {
+     "calls": 13,
+     "cost_usd_api_equiv": 5.35602,
+     "spent_usd_this_run": 5.35602,
+     "secs": 437.70000000000005,
+     "input_tokens": 1100945,
+     "output_tokens": 47612
+    },
+    "tests_mutation": {
+     "calls": 5,
+     "cost_usd_api_equiv": 0.43492800000000004,
+     "spent_usd_this_run": 0.43492800000000004,
+     "secs": 52.7,
+     "input_tokens": 81907,
+     "output_tokens": 5365
+    },
+    "haiku_k": {
+     "calls": 30,
+     "cost_usd_api_equiv": 1.5303504499999996,
+     "spent_usd_this_run": 1.5303504499999996,
+     "secs": 18912.400000000005,
+     "input_tokens": 47094182,
+     "output_tokens": 1739458
+    },
+    "tests_repair": {
+     "calls": 18,
+     "cost_usd_api_equiv": 13.451092,
+     "spent_usd_this_run": 13.451092,
+     "secs": 2228.1,
+     "input_tokens": 1689188,
+     "output_tokens": 334717
+    },
+    "opus_k": {
+     "calls": 6,
+     "cost_usd_api_equiv": 5.0128086,
+     "spent_usd_this_run": 5.0128086,
+     "secs": 1028.6000000000001,
+     "input_tokens": 6682545,
+     "output_tokens": 108624
+    },
+    "probe": {
+     "calls": 4,
+     "cost_usd_api_equiv": 2.030112,
+     "spent_usd_this_run": 2.030112,
+     "secs": 788.7,
+     "input_tokens": 11648,
+     "output_tokens": 99176
+    },
+    "probe_referee": {
+     "calls": 11,
+     "cost_usd_api_equiv": 3.9620119999999996,
+     "spent_usd_this_run": 3.9620119999999996,
+     "secs": 234.4,
+     "input_tokens": 864373,
+     "output_tokens": 25226
+    },
+    "probe_today": {
+     "calls": 4,
+     "cost_usd_api_equiv": 1.90028,
+     "spent_usd_this_run": 1.90028,
+     "secs": 281.09999999999997,
+     "input_tokens": 293235,
+     "output_tokens": 36367
+    },
+    "gold_fix": {
+     "calls": 3,
+     "cost_usd_api_equiv": 0.916316,
+     "spent_usd_this_run": 0.916316,
+     "secs": 123.80000000000001,
+     "input_tokens": 919667,
+     "output_tokens": 11284
+    }
+   },
+   "total_cost_usd_api_equiv": 63.8053
+  },
+  "difficulty": {
+   "tasks:haiku:terminus-2": {
+    "pallets__click-ui-20261127-181242-01-named-tuple-type-fields": {
+     "ts": 1795785188.882257,
+     "cand": "c01",
+     "task": "pallets__click-ui-20261127-181242-01-named-tuple-type-fields",
+     "tag": "d1",
+     "dir": "tasks",
+     "model": "haiku",
+     "section": "tasks:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-01-named-tuple-type-fields-t2-haiku-d1",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "3/3",
+     "resolve_rate": 1.0,
+     "mean_reward": 1.0,
+     "graded": 3,
+     "fails": 0,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": false,
+     "tags": [
+      "solved",
+      "solved",
+      "solved"
+     ]
+    },
+    "pallets__click-ui-20261127-181242-03-complete-effective-default-values": {
+     "ts": 1795785485.39397,
+     "cand": "c03",
+     "task": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+     "tag": "d1",
+     "dir": "tasks",
+     "model": "haiku",
+     "section": "tasks:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-03-complete-effective-default-values-t2-haiku-d1",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "0/3",
+     "resolve_rate": 0.0,
+     "mean_reward": 0.9343,
+     "graded": 3,
+     "fails": 3,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": true,
+     "tags": [
+      "f2p_partial:66/71",
+      "f2p_partial:66/71",
+      "f2p_partial:67/71"
+     ]
+    },
+    "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases": {
+     "ts": 1795786058.828616,
+     "cand": "c02",
+     "task": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+     "tag": "d1",
+     "dir": "tasks",
+     "model": "haiku",
+     "section": "tasks:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases-t2-haiku-d1",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "0/3",
+     "resolve_rate": 0.0,
+     "mean_reward": 0.9275,
+     "graded": 3,
+     "fails": 3,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": true,
+     "tags": [
+      "f2p_partial:67/69",
+      "f2p_partial:67/69",
+      "f2p_partial:58/69"
+     ]
+    },
+    "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping": {
+     "ts": 1795786288.78306,
+     "cand": "c05",
+     "task": "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping",
+     "tag": "d1",
+     "dir": "tasks",
+     "model": "haiku",
+     "section": "tasks:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping-t2-haiku-d1",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "3/3",
+     "resolve_rate": 1.0,
+     "mean_reward": 1.0,
+     "graded": 3,
+     "fails": 0,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": false,
+     "tags": [
+      "solved",
+      "solved",
+      "solved"
+     ]
+    },
+    "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch": {
+     "ts": 1795786753.974978,
+     "cand": "c04",
+     "task": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+     "tag": "d1",
+     "dir": "tasks",
+     "model": "haiku",
+     "section": "tasks:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-t2-haiku-d1",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "0/3",
+     "resolve_rate": 0.0,
+     "mean_reward": 0.9713,
+     "graded": 3,
+     "fails": 3,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": true,
+     "tags": [
+      "f2p_partial:56/58",
+      "f2p_partial:57/58",
+      "f2p_partial:56/58"
+     ]
+    },
+    "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records": {
+     "ts": 1795788045.6374779,
+     "cand": "c07",
+     "task": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+     "tag": "d1",
+     "dir": "tasks",
+     "model": "haiku",
+     "section": "tasks:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records-t2-haiku-d1",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "0/3",
+     "resolve_rate": 0.0,
+     "mean_reward": 0.8908,
+     "graded": 3,
+     "fails": 3,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": true,
+     "tags": [
+      "f2p_partial:55/58",
+      "f2p_partial:54/58",
+      "f2p_partial:46/58"
+     ]
+    },
+    "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows": {
+     "ts": 1795788075.08385,
+     "cand": "c08",
+     "task": "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows",
+     "tag": "d1",
+     "dir": "tasks",
+     "model": "haiku",
+     "section": "tasks:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows-t2-haiku-d1",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "3/3",
+     "resolve_rate": 1.0,
+     "mean_reward": 1.0,
+     "graded": 3,
+     "fails": 0,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": false,
+     "tags": [
+      "solved",
+      "solved",
+      "solved"
+     ]
+    }
+   },
+   "tasks:opus:claude-code": {
+    "pallets__click-ui-20261127-181242-03-complete-effective-default-values": {
+     "ts": 1795785672.9887831,
+     "cand": "c03",
+     "task": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+     "tag": "d1-opus",
+     "dir": "tasks",
+     "model": "opus",
+     "section": "tasks:opus:claude-code",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-03-complete-effective-default-values-cc-opus-d1-opus",
+     "solver": {
+      "agent": "claude-code",
+      "effort": "medium",
+      "image": "task-factory/click-env-cc:8.5.1",
+      "infra_retries": 2,
+      "model": "anthropic/claude-opus-5-5",
+      "agent_version": "2.1.329"
+     },
+     "k": 1,
+     "resolved_at_k": "1/1",
+     "resolve_rate": 1.0,
+     "mean_reward": 1.0,
+     "graded": 1,
+     "fails": 0,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": false,
+     "tags": [
+      "solved"
+     ]
+    },
+    "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases": {
+     "ts": 1795786394.571316,
+     "cand": "c02",
+     "task": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+     "tag": "d1-opus",
+     "dir": "tasks",
+     "model": "opus",
+     "section": "tasks:opus:claude-code",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases-cc-opus-d1-opus",
+     "solver": {
+      "agent": "claude-code",
+      "effort": "medium",
+      "image": "task-factory/click-env-cc:8.5.1",
+      "infra_retries": 2,
+      "model": "anthropic/claude-opus-5-5",
+      "agent_version": "2.1.329"
+     },
+     "k": 1,
+     "resolved_at_k": "0/1",
+     "resolve_rate": 0.0,
+     "mean_reward": 0.971,
+     "graded": 1,
+     "fails": 1,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": false,
+     "tags": [
+      "f2p_partial:67/69"
+     ]
+    },
+    "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch": {
+     "ts": 1795786992.217816,
+     "cand": "c04",
+     "task": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+     "tag": "d1-opus",
+     "dir": "tasks",
+     "model": "opus",
+     "section": "tasks:opus:claude-code",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-cc-opus-d1-opus",
+     "solver": {
+      "agent": "claude-code",
+      "effort": "medium",
+      "image": "task-factory/click-env-cc:8.5.1",
+      "infra_retries": 2,
+      "model": "anthropic/claude-opus-5-5",
+      "agent_version": "2.1.329"
+     },
+     "k": 1,
+     "resolved_at_k": "1/1",
+     "resolve_rate": 1.0,
+     "mean_reward": 1.0,
+     "graded": 1,
+     "fails": 0,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": false,
+     "tags": [
+      "solved"
+     ]
+    },
+    "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records": {
+     "ts": 1795788292.74806,
+     "cand": "c07",
+     "task": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+     "tag": "d1-opus",
+     "dir": "tasks",
+     "model": "opus",
+     "section": "tasks:opus:claude-code",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records-cc-opus-d1-opus",
+     "solver": {
+      "agent": "claude-code",
+      "effort": "medium",
+      "image": "task-factory/click-env-cc:8.5.1",
+      "infra_retries": 2,
+      "model": "anthropic/claude-opus-5-5",
+      "agent_version": "2.1.329"
+     },
+     "k": 1,
+     "resolved_at_k": "0/1",
+     "resolve_rate": 0.0,
+     "mean_reward": 0.9828,
+     "graded": 1,
+     "fails": 1,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": false,
+     "tags": [
+      "f2p_partial:57/58"
+     ]
+    }
+   },
+   "repaired:haiku:terminus-2": {
+    "pallets__click-ui-20261127-181242-03-complete-effective-default-values": {
+     "ts": 1795786641.2955892,
+     "cand": "c03",
+     "task": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+     "tag": "d1-rep",
+     "dir": "repaired",
+     "model": "haiku",
+     "section": "repaired:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-03-complete-effective-default-values-t2-haiku-d1-rep",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "0/3",
+     "resolve_rate": 0.0,
+     "mean_reward": 0.8309,
+     "graded": 3,
+     "fails": 3,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": true,
+     "tags": [
+      "f2p_partial:66/67",
+      "f2p_partial:66/67",
+      "f2p_partial:35/67"
+     ]
+    },
+    "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases": {
+     "ts": 1795788500.522421,
+     "cand": "c02",
+     "task": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+     "tag": "d1-rep",
+     "dir": "repaired",
+     "model": "haiku",
+     "section": "repaired:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases-t2-haiku-d1-rep",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "2/3",
+     "resolve_rate": 0.667,
+     "mean_reward": 0.9952,
+     "graded": 3,
+     "fails": 1,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": false,
+     "tags": [
+      "f2p_partial:68/69",
+      "solved",
+      "solved"
+     ]
+    },
+    "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records": {
+     "ts": 1795789891.361422,
+     "cand": "c07",
+     "task": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+     "tag": "d1-rep",
+     "dir": "repaired",
+     "model": "haiku",
+     "section": "repaired:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records-t2-haiku-d1-rep",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "1/3",
+     "resolve_rate": 0.333,
+     "mean_reward": 0.9368,
+     "graded": 3,
+     "fails": 2,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": true,
+     "tags": [
+      "f2p_partial:48/58",
+      "f2p_partial:57/58",
+      "solved"
+     ]
+    }
+   },
+   "repaired:opus:claude-code": {
+    "pallets__click-ui-20261127-181242-03-complete-effective-default-values": {
+     "ts": 1795786846.435974,
+     "cand": "c03",
+     "task": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+     "tag": "d1-rep-opus",
+     "dir": "repaired",
+     "model": "opus",
+     "section": "repaired:opus:claude-code",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-03-complete-effective-default-values-cc-opus-d1-rep-opus",
+     "solver": {
+      "agent": "claude-code",
+      "effort": "medium",
+      "image": "task-factory/click-env-cc:8.5.1",
+      "infra_retries": 2,
+      "model": "anthropic/claude-opus-5-5",
+      "agent_version": "2.1.329"
+     },
+     "k": 1,
+     "resolved_at_k": "1/1",
+     "resolve_rate": 1.0,
+     "mean_reward": 1.0,
+     "graded": 1,
+     "fails": 0,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": false,
+     "tags": [
+      "solved"
+     ]
+    },
+    "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records": {
+     "ts": 1795790133.436285,
+     "cand": "c07",
+     "task": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+     "tag": "d1-rep-opus",
+     "dir": "repaired",
+     "model": "opus",
+     "section": "repaired:opus:claude-code",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records-cc-opus-d1-rep-opus",
+     "solver": {
+      "agent": "claude-code",
+      "effort": "medium",
+      "image": "task-factory/click-env-cc:8.5.1",
+      "infra_retries": 2,
+      "model": "anthropic/claude-opus-5-5",
+      "agent_version": "2.1.329"
+     },
+     "k": 1,
+     "resolved_at_k": "1/1",
+     "resolve_rate": 1.0,
+     "mean_reward": 1.0,
+     "graded": 1,
+     "fails": 0,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": false,
+     "tags": [
+      "solved"
+     ]
+    }
+   }
+  },
+  "hard": {
+   "rule": "k=3, hard = fails >= 2 of 3 graded trials; timeout = graded fail",
+   "hard_tasks": [
+    "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+    "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+    "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records"
+   ],
+   "tasks": {
+    "pallets__click-ui-20261127-181242-01-named-tuple-type-fields": {
+     "tasks": {
+      "resolved_at_k": "3/3",
+      "mean_reward": 1.0,
+      "hard": false,
+      "timeouts": 0,
+      "infra_failures": 0,
+      "tag": "d1",
+      "section": "tasks:haiku:terminus-2"
+     },
+     "final": "tasks",
+     "hard": false,
+     "opus_solved": false
+    },
+    "pallets__click-ui-20261127-181242-03-complete-effective-default-values": {
+     "tasks": {
+      "resolved_at_k": "0/3",
+      "mean_reward": 0.9343,
+      "hard": true,
+      "timeouts": 0,
+      "infra_failures": 0,
+      "tag": "d1",
+      "section": "tasks:haiku:terminus-2"
+     },
+     "final": "repaired",
+     "hard": true,
+     "repaired": {
+      "resolved_at_k": "0/3",
+      "mean_reward": 0.8309,
+      "hard": true,
+      "timeouts": 0,
+      "infra_failures": 0,
+      "tag": "d1-rep",
+      "section": "repaired:haiku:terminus-2"
+     },
+     "opus": {
+      "claude-code": {
+       "resolved_at_k": "1/1",
+       "mean_reward": 1.0,
+       "tag": "d1-rep-opus"
+      }
+     },
+     "opus_solved": true
+    },
+    "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases": {
+     "tasks": {
+      "resolved_at_k": "0/3",
+      "mean_reward": 0.9275,
+      "hard": true,
+      "timeouts": 0,
+      "infra_failures": 0,
+      "tag": "d1",
+      "section": "tasks:haiku:terminus-2"
+     },
+     "final": "repaired",
+     "hard": false,
+     "repaired": {
+      "resolved_at_k": "2/3",
+      "mean_reward": 0.9952,
+      "hard": false,
+      "timeouts": 0,
+      "infra_failures": 0,
+      "tag": "d1-rep",
+      "section": "repaired:haiku:terminus-2"
+     },
+     "opus_solved": false
+    },
+    "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping": {
+     "tasks": {
+      "resolved_at_k": "3/3",
+      "mean_reward": 1.0,
+      "hard": false,
+      "timeouts": 0,
+      "infra_failures": 0,
+      "tag": "d1",
+      "section": "tasks:haiku:terminus-2"
+     },
+     "final": "tasks",
+     "hard": false,
+     "opus_solved": false
+    },
+    "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch": {
+     "tasks": {
+      "resolved_at_k": "0/3",
+      "mean_reward": 0.9713,
+      "hard": true,
+      "timeouts": 0,
+      "infra_failures": 0,
+      "tag": "d1",
+      "section": "tasks:haiku:terminus-2"
+     },
+     "final": "tasks",
+     "hard": true,
+     "opus": {
+      "claude-code": {
+       "resolved_at_k": "1/1",
+       "mean_reward": 1.0,
+       "tag": "d1-opus"
+      }
+     },
+     "opus_solved": true
+    },
+    "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records": {
+     "tasks": {
+      "resolved_at_k": "0/3",
+      "mean_reward": 0.8908,
+      "hard": true,
+      "timeouts": 0,
+      "infra_failures": 0,
+      "tag": "d1",
+      "section": "tasks:haiku:terminus-2"
+     },
+     "final": "repaired",
+     "hard": true,
+     "repaired": {
+      "resolved_at_k": "1/3",
+      "mean_reward": 0.9368,
+      "hard": true,
+      "timeouts": 0,
+      "infra_failures": 0,
+      "tag": "d1-rep",
+      "section": "repaired:haiku:terminus-2"
+     },
+     "opus": {
+      "claude-code": {
+       "resolved_at_k": "1/1",
+       "mean_reward": 1.0,
+       "tag": "d1-rep-opus"
+      }
+     },
+     "opus_solved": true
+    },
+    "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows": {
+     "tasks": {
+      "resolved_at_k": "3/3",
+      "mean_reward": 1.0,
+      "hard": false,
+      "timeouts": 0,
+      "infra_failures": 0,
+      "tag": "d1",
+      "section": "tasks:haiku:terminus-2"
+     },
+     "final": "tasks",
+     "hard": false,
+     "opus_solved": false
+    }
+   }
+  },
+  "certification": {
+   "pallets__click-ui-20261127-181242-01-named-tuple-type-fields": {
+    "version": "tasks",
+    "certified_valid": true,
+    "certified_hard": false,
+    "failed": [],
+    "missing": []
+   },
+   "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases": {
+    "version": "repaired",
+    "certified_valid": true,
+    "certified_hard": false,
+    "failed": [],
+    "missing": []
+   },
+   "pallets__click-ui-20261127-181242-03-complete-effective-default-values": {
+    "version": "repaired",
+    "certified_valid": true,
+    "certified_hard": true,
+    "failed": [],
+    "missing": []
+   },
+   "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch": {
+    "version": "tasks",
+    "certified_valid": true,
+    "certified_hard": true,
+    "failed": [],
+    "missing": []
+   },
+   "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping": {
+    "version": "tasks",
+    "certified_valid": true,
+    "certified_hard": false,
+    "failed": [],
+    "missing": []
+   },
+   "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records": {
+    "version": "repaired",
+    "certified_valid": true,
+    "certified_hard": true,
+    "failed": [],
+    "missing": []
+   },
+   "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows": {
+    "version": "tasks",
+    "certified_valid": true,
+    "certified_hard": false,
+    "failed": [],
+    "missing": []
+   }
+  },
+  "tasks": [
+   {
+    "cand": "c01",
+    "cell": "types_errors_help",
+    "slug": "named-tuple-type-fields",
+    "title": "Named fields for click.Tuple: field metavars, labelled field errors and named-tuple values",
+    "status": "valid",
+    "plan_secs": 158.8,
+    "guard_precheck": {
+     "rounds": [
+      {
+       "guards": 18,
+       "failing_on_base": []
+      }
+     ]
+    },
+    "f2p": 70,
+    "p2p": 2454,
+    "attempts": 2,
+    "first_pass": false,
+    "gold_stats": {
+     "files": 3,
+     "hunks": 11,
+     "added": 167,
+     "removed": 7
+    },
+    "spread": {
+     "files": 3,
+     "hunks": 11,
+     "added": 167,
+     "removed": 7,
+     "file_names": [
+      "core.py",
+      "exceptions.py",
+      "types.py"
+     ],
+     "rewrite": 0.042,
+     "ok": false,
+     "reason": "files=3 (need 3), rewrite=0.042 (need 0.3)"
+    },
+    "trace": [
+     {
+      "lean_words": 704,
+      "untraceable": 0,
+      "in_full": 0
+     }
+    ],
+    "guards": 18,
+    "mutation": {
+     "ok": true,
+     "hunks_survived": 0,
+     "kill_rate": 0.85,
+     "error": null
+    },
+    "task": "pallets__click-ui-20261127-181242-01-named-tuple-type-fields",
+    "gen_secs": 646.8,
+    "wall_seconds": 805.6,
+    "secs": 646.8,
+    "difficulty": {
+     "task": "pallets__click-ui-20261127-181242-01-named-tuple-type-fields",
+     "tag": "d1",
+     "dir": "tasks",
+     "model": "haiku",
+     "section": "tasks:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-01-named-tuple-type-fields-t2-haiku-d1",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "3/3",
+     "resolve_rate": 1.0,
+     "mean_reward": 1.0,
+     "graded": 3,
+     "fails": 0,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": false,
+     "tags": [
+      "solved",
+      "solved",
+      "solved"
+     ]
+    }
+   },
+   {
+    "cand": "c02",
+    "cell": "parser_usage_errors",
+    "slug": "deprecated-option-spelling-aliases",
+    "title": "Option(deprecated_opts=...): deprecated alias spellings that parse, warn, stay hidden and show up in error hints",
+    "status": "valid",
+    "plan_secs": 147.2,
+    "guard_precheck": {
+     "rounds": [
+      {
+       "guards": 17,
+       "failing_on_base": []
+      }
+     ]
+    },
+    "f2p": 69,
+    "p2p": 2456,
+    "attempts": 2,
+    "first_pass": false,
+    "gold_stats": {
+     "files": 2,
+     "hunks": 25,
+     "added": 260,
+     "removed": 10
+    },
+    "spread": {
+     "files": 2,
+     "hunks": 27,
+     "added": 266,
+     "removed": 10,
+     "file_names": [
+      "core.py",
+      "parser.py"
+     ],
+     "rewrite": 0.038,
+     "ok": false,
+     "reason": "files=2 (need 3), rewrite=0.038 (need 0.3)"
+    },
+    "trace": [
+     {
+      "lean_words": 831,
+      "untraceable": 0,
+      "in_full": 0
+     }
+    ],
+    "guards": 17,
+    "mutation_repair": {
+     "survived": [
+      "src/click/core.py#1",
+      "src/click/parser.py#3"
+     ],
+     "verdicts": {
+      "src/click/core.py#1": "unspecified",
+      "src/click/parser.py#3": "unspecified"
+     },
+     "pruned": [
+      "src/click/core.py#1: # Spellings each option was given with on the command line, in order of",
+      "src/click/parser.py#3: #: Uses of options recorded by the last call to :meth:`parse_args`,"
+     ]
+    },
+    "mutation": {
+     "ok": true,
+     "hunks_survived": 0,
+     "kill_rate": 0.85,
+     "error": null
+    },
+    "task": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+    "gen_secs": 1071.5,
+    "wall_seconds": 1218.7,
+    "secs": 1071.5,
+    "difficulty": {
+     "task": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+     "tag": "d1",
+     "dir": "tasks",
+     "model": "haiku",
+     "section": "tasks:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases-t2-haiku-d1",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "0/3",
+     "resolve_rate": 0.0,
+     "mean_reward": 0.9275,
+     "graded": 3,
+     "fails": 3,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": true,
+     "opus_spec_solve": {
+      "resolved_at_k": "0/1",
+      "mean_reward": 0.971,
+      "error": null
+     },
+     "fairness": {
+      "status": "repaired",
+      "flags": {
+       "tests": 2,
+       "gold": 4,
+       "today": 0
+      },
+      "result_stands": false,
+      "tests_changed": true,
+      "f2p_before": 69,
+      "f2p_after": 69,
+      "error": null,
+      "recheck": {
+       "harbor_valid": true,
+       "resolved_at_k": "2/3",
+       "mean_reward": 0.9952,
+       "hard": false,
+       "error": null
+      }
+     },
+     "tags": [
+      "f2p_partial:67/69",
+      "f2p_partial:67/69",
+      "f2p_partial:58/69"
+     ]
+    }
+   },
+   {
+    "cand": "c03",
+    "cell": "value_help_completion",
+    "slug": "complete-effective-default-values",
+    "title": "Command(complete_defaults=...): offer a parameter's effective fallback value as the first shell completion item",
+    "status": "valid",
+    "plan_secs": 185.2,
+    "guard_precheck": {
+     "rounds": [
+      {
+       "guards": 12,
+       "failing_on_base": []
+      }
+     ]
+    },
+    "f2p": 71,
+    "p2p": 2446,
+    "attempts": 1,
+    "first_pass": true,
+    "gold_stats": {
+     "files": 3,
+     "hunks": 10,
+     "added": 189,
+     "removed": 1
+    },
+    "spread": {
+     "files": 3,
+     "hunks": 10,
+     "added": 189,
+     "removed": 1,
+     "file_names": [
+      "core.py",
+      "shell_completion.py",
+      "types.py"
+     ],
+     "rewrite": 0.005,
+     "ok": false,
+     "reason": "files=3 (need 3), rewrite=0.005 (need 0.3)"
+    },
+    "trace": [
+     {
+      "lean_words": 564,
+      "untraceable": 0,
+      "in_full": 0
+     }
+    ],
+    "guards": 12,
+    "mutation": {
+     "ok": true,
+     "hunks_survived": 0,
+     "kill_rate": 0.8,
+     "error": null
+    },
+    "task": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+    "gen_secs": 669.1,
+    "wall_seconds": 854.4,
+    "secs": 669.1,
+    "difficulty": {
+     "task": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+     "tag": "d1",
+     "dir": "tasks",
+     "model": "haiku",
+     "section": "tasks:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-03-complete-effective-default-values-t2-haiku-d1",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "0/3",
+     "resolve_rate": 0.0,
+     "mean_reward": 0.9343,
+     "graded": 3,
+     "fails": 3,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": true,
+     "opus_spec_solve": {
+      "resolved_at_k": "1/1",
+      "mean_reward": 1.0,
+      "error": null
+     },
+     "fairness": {
+      "status": "repaired",
+      "flags": {
+       "tests": 4,
+       "gold": 0,
+       "today": 0
+      },
+      "result_stands": false,
+      "tests_changed": true,
+      "f2p_before": 71,
+      "f2p_after": 67,
+      "error": null,
+      "recheck": {
+       "harbor_valid": true,
+       "resolved_at_k": "0/3",
+       "mean_reward": 0.8309,
+       "hard": true,
+       "error": null,
+       "opus": {
+        "resolved_at_k": "1/1",
+        "mean_reward": 1.0,
+        "error": null
+       }
+      },
+      "post_audit": {
+       "flags": {
+        "tests": 0,
+        "gold": 0,
+        "today": 0
+       },
+       "error": null
+      }
+     },
+     "tags": [
+      "f2p_partial:66/71",
+      "f2p_partial:66/71",
+      "f2p_partial:67/71"
+     ]
+    }
+   },
+   {
+    "cand": "c04",
+    "cell": "commands_decorators_help",
+    "slug": "command-aliases-for-group-dispatch",
+    "title": "Command(aliases=...): extra command names that dispatch, list, complete and introspect consistently",
+    "status": "valid",
+    "plan_secs": 130.7,
+    "guard_precheck": {
+     "rounds": [
+      {
+       "guards": 14,
+       "failing_on_base": [
+        "tests/test_command_aliases_for_group_dispatch_guards.py::test_guard_plain_dispatch_and_usage_errors"
+       ]
+      },
+      {
+       "guards": 14,
+       "failing_on_base": []
+      }
+     ],
+     "repair": [
+      {
+       "test": "test_guard_plain_dispatch_and_usage_errors",
+       "verdict": "fix",
+       "reason": "This guard should describe unchanged Click 8.5.1 behaviour, and the observed output shows the unmodified parser's message is \"No such option '--zzz'.\", so the expected error line is corrected to that real message while the canonical usage and hint lines stay as they are."
+      }
+     ]
+    },
+    "f2p": 58,
+    "p2p": 2448,
+    "attempts": 1,
+    "first_pass": true,
+    "gold_stats": {
+     "files": 3,
+     "hunks": 26,
+     "added": 166,
+     "removed": 24
+    },
+    "spread": {
+     "files": 3,
+     "hunks": 26,
+     "added": 166,
+     "removed": 24,
+     "file_names": [
+      "core.py",
+      "formatting.py",
+      "shell_completion.py"
+     ],
+     "rewrite": 0.145,
+     "ok": false,
+     "reason": "files=3 (need 3), rewrite=0.145 (need 0.3)"
+    },
+    "trace": [
+     {
+      "lean_words": 695,
+      "untraceable": 0,
+      "in_full": 0
+     }
+    ],
+    "guards": 14,
+    "mutation_repair": {
+     "survived": [
+      "src/click/shell_completion.py#3"
+     ],
+     "verdicts": {
+      "src/click/shell_completion.py#3": "covered"
+     },
+     "tests_added": [
+      "test_chain_completion_context_has_raw_invoked_as"
+     ],
+     "tests_dropped": [],
+     "pruned": []
+    },
+    "mutation": {
+     "ok": true,
+     "hunks_survived": 0,
+     "kill_rate": 1.0,
+     "error": null
+    },
+    "task": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+    "gen_secs": 1156.4,
+    "wall_seconds": 1287.0,
+    "secs": 1156.4,
+    "difficulty": {
+     "task": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+     "tag": "d1",
+     "dir": "tasks",
+     "model": "haiku",
+     "section": "tasks:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-t2-haiku-d1",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "0/3",
+     "resolve_rate": 0.0,
+     "mean_reward": 0.9713,
+     "graded": 3,
+     "fails": 3,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": true,
+     "opus_spec_solve": {
+      "resolved_at_k": "1/1",
+      "mean_reward": 1.0,
+      "error": null
+     },
+     "fairness": {
+      "status": "fair",
+      "flags": {
+       "tests": 0,
+       "gold": 0,
+       "today": 0
+      },
+      "result_stands": null,
+      "tests_changed": null,
+      "f2p_before": null,
+      "f2p_after": null,
+      "error": null
+     },
+     "tags": [
+      "f2p_partial:56/58",
+      "f2p_partial:57/58",
+      "f2p_partial:56/58"
+     ]
+    }
+   },
+   {
+    "cand": "c05",
+    "cell": "context_config_inheritance",
+    "slug": "context-scoped-environ-mapping",
+    "title": "Context(environ=...): an inherited environment mapping used for parameter envvar resolution, with a CliRunner mode that does not mutate os.environ",
+    "status": "valid",
+    "plan_secs": 148.8,
+    "guard_precheck": {
+     "rounds": [
+      {
+       "guards": 15,
+       "failing_on_base": []
+      }
+     ]
+    },
+    "f2p": 59,
+    "p2p": 2449,
+    "attempts": 3,
+    "first_pass": false,
+    "gold_stats": {
+     "files": 4,
+     "hunks": 20,
+     "added": 115,
+     "removed": 3
+    },
+    "spread": {
+     "files": 3,
+     "hunks": 20,
+     "added": 115,
+     "removed": 3,
+     "file_names": [
+      "core.py",
+      "globals.py",
+      "testing.py"
+     ],
+     "rewrite": 0.026,
+     "ok": false,
+     "reason": "files=3 (need 3), rewrite=0.026 (need 0.3)"
+    },
+    "trace": [
+     {
+      "lean_words": 709,
+      "untraceable": 0,
+      "in_full": 0
+     }
+    ],
+    "guards": 15,
+    "mutation": {
+     "ok": true,
+     "hunks_survived": 0,
+     "kill_rate": 0.8,
+     "error": null
+    },
+    "task": "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping",
+    "gen_secs": 1015.8,
+    "wall_seconds": 1164.6,
+    "secs": 1015.8,
+    "difficulty": {
+     "task": "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping",
+     "tag": "d1",
+     "dir": "tasks",
+     "model": "haiku",
+     "section": "tasks:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping-t2-haiku-d1",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "3/3",
+     "resolve_rate": 1.0,
+     "mean_reward": 1.0,
+     "graded": 3,
+     "fails": 0,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": false,
+     "tags": [
+      "solved",
+      "solved",
+      "solved"
+     ]
+    }
+   },
+   {
+    "cand": "c06",
+    "cell": "output_styling_streams",
+    "slug": "echo-wrap-to-help-width",
+    "title": "click.echo(wrap=...): paragraph-aware wrapping at the help-page width, with a configurable CliRunner terminal width",
+    "status": "rejected",
+    "plan_secs": 92.1,
+    "guard_precheck": {
+     "rounds": [
+      {
+       "guards": 18,
+       "failing_on_base": []
+      }
+     ]
+    },
+    "f2p": 94,
+    "p2p": 2452,
+    "attempts": 1,
+    "first_pass": true,
+    "gold_stats": {
+     "files": 4,
+     "hunks": 14,
+     "added": 119,
+     "removed": 11
+    },
+    "spread": {
+     "files": 4,
+     "hunks": 14,
+     "added": 119,
+     "removed": 11,
+     "file_names": [
+      "formatting.py",
+      "termui.py",
+      "testing.py",
+      "utils.py"
+     ],
+     "rewrite": 0.092,
+     "ok": false,
+     "reason": "files=4 (need 3), rewrite=0.092 (need 0.3)"
+    },
+    "trace": [
+     {
+      "lean_words": 590,
+      "untraceable": 0,
+      "in_full": 0
+     }
+    ],
+    "guards": 18,
+    "mutation_repair": {
+     "survived": [
+      "src/click/formatting.py#1"
+     ],
+     "verdicts": {
+      "src/click/formatting.py#1": "covered"
+     },
+     "tests_added": [],
+     "tests_dropped": [
+      "test_help_formatter_width_uses_get_text_width_for_zero_max_width"
+     ],
+     "pruned": []
+    },
+    "mutation": {
+     "ok": false,
+     "hunks_survived": 1,
+     "kill_rate": 0.95,
+     "error": null
+    },
+    "reason": "mutation: 1 changed block(s) of the reference solution can be reverted without any test failing (src/click/formatting.py#1); mutant kill rate 0.95",
+    "secs": 653.3
+   },
+   {
+    "cand": "c07",
+    "cell": "runner_prompts",
+    "slug": "clirunner-result-prompt-records",
+    "title": "Result.prompts: structured records of every prompt and confirm shown during CliRunner.invoke",
+    "status": "valid",
+    "plan_secs": 90.7,
+    "guard_precheck": {
+     "rounds": [
+      {
+       "guards": 12,
+       "failing_on_base": [
+        "tests/test_clirunner_result_prompt_records_guards.py::test_guard_prompt_runs_conversion_and_callback_per_attempt"
+       ]
+      },
+      {
+       "guards": 12,
+       "failing_on_base": []
+      }
+     ],
+     "repair": [
+      {
+       "test": "test_guard_prompt_runs_conversion_and_callback_per_attempt",
+       "verdict": "fix",
+       "reason": "Unmodified Click runs the callback once per prompt attempt (3, then 7) and then once more when handle_parse_result processes the returned value, giving [3, 7, 7]; the spec only guarantees one conversion and callback per attempt, so the test now checks the per-attempt calls and no longer forbids that existing extra call."
+      }
+     ]
+    },
+    "f2p": 58,
+    "p2p": 2446,
+    "attempts": 2,
+    "first_pass": false,
+    "gold_stats": {
+     "files": 3,
+     "hunks": 23,
+     "added": 339,
+     "removed": 60
+    },
+    "spread": {
+     "files": 3,
+     "hunks": 26,
+     "added": 344,
+     "removed": 66,
+     "file_names": [
+      "core.py",
+      "termui.py",
+      "testing.py"
+     ],
+     "rewrite": 0.192,
+     "ok": false,
+     "reason": "files=3 (need 3), rewrite=0.192 (need 0.3)"
+    },
+    "trace": [
+     {
+      "lean_words": 729,
+      "untraceable": 0,
+      "in_full": 0
+     }
+    ],
+    "guards": 12,
+    "mutation_repair": {
+     "survived": [
+      "src/click/core.py#8",
+      "src/click/core.py#9",
+      "src/click/termui.py#2"
+     ],
+     "verdicts": {
+      "src/click/core.py#8": "unspecified",
+      "src/click/core.py#9": "unspecified",
+      "src/click/termui.py#2": "unspecified"
+     },
+     "pruned": [
+      "src/click/core.py#8: # Callbacks run while prompting can inspect the source.",
+      "src/click/core.py#9: # Callbacks run while prompting can inspect the source.",
+      "src/click/termui.py#2: stream = sys.stderr if err else sys.stdout"
+     ]
+    },
+    "mutation": {
+     "ok": true,
+     "hunks_survived": 0,
+     "kill_rate": 0.85,
+     "error": null
+    },
+    "task": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+    "gen_secs": 1164.2,
+    "wall_seconds": 1254.8,
+    "secs": 1164.2,
+    "difficulty": {
+     "task": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+     "tag": "d1",
+     "dir": "tasks",
+     "model": "haiku",
+     "section": "tasks:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records-t2-haiku-d1",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "0/3",
+     "resolve_rate": 0.0,
+     "mean_reward": 0.8908,
+     "graded": 3,
+     "fails": 3,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": true,
+     "opus_spec_solve": {
+      "resolved_at_k": "0/1",
+      "mean_reward": 0.9828,
+      "error": null
+     },
+     "fairness": {
+      "status": "repaired",
+      "flags": {
+       "tests": 1,
+       "gold": 5,
+       "today": 3
+      },
+      "result_stands": false,
+      "tests_changed": true,
+      "f2p_before": 58,
+      "f2p_after": 58,
+      "error": null,
+      "recheck": {
+       "harbor_valid": true,
+       "resolved_at_k": "1/3",
+       "mean_reward": 0.9368,
+       "hard": true,
+       "error": null,
+       "opus": {
+        "resolved_at_k": "1/1",
+        "mean_reward": 1.0,
+        "error": null
+       }
+      },
+      "post_audit": {
+       "flags": {
+        "tests": 0,
+        "gold": 0,
+        "today": 0
+       },
+       "error": null
+      }
+     },
+     "tags": [
+      "f2p_partial:55/58",
+      "f2p_partial:54/58",
+      "f2p_partial:46/58"
+     ]
+    }
+   },
+   {
+    "cand": "c08",
+    "cell": "types_errors_help",
+    "slug": "choice-value-help-detail-rows",
+    "title": "Choice(help=...): per-value descriptions rendered as aligned detail rows in help pages, error messages, missing-value messages and completion",
+    "status": "valid",
+    "plan_secs": 186.3,
+    "guard_precheck": {
+     "rounds": [
+      {
+       "guards": 16,
+       "failing_on_base": [
+        "tests/test_choice_value_help_detail_rows_guards.py::test_guard_usage_error_exit_code"
+       ]
+      },
+      {
+       "guards": 16,
+       "failing_on_base": []
+      }
+     ],
+     "repair": [
+      {
+       "test": "test_guard_usage_error_exit_code",
+       "verdict": "fix",
+       "reason": "In Click 8.5.1, NoSuchOption formats its message as \"No such option '--nope'.\", so the guard's expected text was wrong; it now asserts the real message and keeps the exit-code-2 check that Compatibility 6 requires."
+      }
+     ]
+    },
+    "f2p": 54,
+    "p2p": 2451,
+    "attempts": 1,
+    "first_pass": true,
+    "gold_stats": {
+     "files": 4,
+     "hunks": 16,
+     "added": 235,
+     "removed": 33
+    },
+    "spread": {
+     "files": 4,
+     "hunks": 17,
+     "added": 245,
+     "removed": 33,
+     "file_names": [
+      "core.py",
+      "exceptions.py",
+      "formatting.py",
+      "types.py"
+     ],
+     "rewrite": 0.135,
+     "ok": false,
+     "reason": "files=4 (need 3), rewrite=0.135 (need 0.3)"
+    },
+    "trace": [
+     {
+      "lean_words": 766,
+      "untraceable": 0,
+      "in_full": 0
+     }
+    ],
+    "guards": 16,
+    "mutation_repair": {
+     "survived": [
+      "src/click/types.py#7"
+     ],
+     "verdicts": {
+      "src/click/types.py#7": "unspecified"
+     },
+     "pruned": [
+      "src/click/types.py#7: def get_value_help("
+     ]
+    },
+    "mutation": {
+     "ok": true,
+     "hunks_survived": 0,
+     "kill_rate": 0.9,
+     "error": null
+    },
+    "task": "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows",
+    "gen_secs": 811.1,
+    "wall_seconds": 997.5,
+    "secs": 811.1,
+    "difficulty": {
+     "task": "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows",
+     "tag": "d1",
+     "dir": "tasks",
+     "model": "haiku",
+     "section": "tasks:haiku:terminus-2",
+     "harbor_rc": {
+      "oracle": 0,
+      "nop": 0,
+      "solver": 0
+     },
+     "lint_rc": 0,
+     "oracle": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "nop": [
+      0.0
+     ],
+     "harbor_valid": true,
+     "solver_job": "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows-t2-haiku-d1",
+     "solver": {
+      "agent": "terminus-2",
+      "effort": "API default",
+      "max_turns": 150,
+      "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+      "infra_retries": 2,
+      "harbor": "0.25.0",
+      "litellm": "1.111.0",
+      "model": "anthropic/claude-haiku-5-5",
+      "agent_version": "2.0.0"
+     },
+     "k": 3,
+     "resolved_at_k": "3/3",
+     "resolve_rate": 1.0,
+     "mean_reward": 1.0,
+     "graded": 3,
+     "fails": 0,
+     "timeouts": 0,
+     "infra_failures": 0,
+     "hard": false,
+     "tags": [
+      "solved",
+      "solved",
+      "solved"
+     ]
+    }
+   }
+  ]
+ }
+}

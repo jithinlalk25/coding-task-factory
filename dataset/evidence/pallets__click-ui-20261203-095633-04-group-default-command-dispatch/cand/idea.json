@@ -1,0 +1,168 @@
+{
+ "slug": "group-default-command-dispatch",
+ "title": "Group(default_command=...): a fallback subcommand that dispatches, lists, shows in usage and completes consistently",
+ "summary": "click.Group, and therefore @click.group, gains `default_command: str | None = None`, stored as `Group.default_command`. `Group.add_command`, `Group.command` and `Group.group` gain `default=False`, which registers the command and sets `default_command` to its registered name. When the group's command position is empty, or (for non-chain groups) its first remaining token is not a resolvable command name, the default command is invoked under its registered name. In that case all remaining tokens go to the default command, and option tokens the group does not define are passed through instead of failing at the group level. Help shows the default in the Commands listing with a ` (default)` label and adds a second usage line `   or: <path> <default usage pieces>`, written by a new public `HelpFormatter.write_usage_alternative`. That line appears in the group's help page and in the group's usage errors. Shell completion labels the default's item the same way. At the group's command position, completion merges the default command's own completions after the group's, dropping items with duplicate values.",
+ "interactions": [
+  "Explicit names win: a token equal to a registered command name, or equal to one after `token_normalize_func` is applied, dispatches to that command. The default is used only after both lookups fail.",
+  "Empty command position: a non-chain group with a resolvable default runs its own callback with `ctx.invoked_subcommand` equal to the default's registered name, then invokes the default with no arguments. The result_callback receives the default's return value. This happens regardless of `invoke_without_command`.",
+  "no_args_is_help: if it was not passed explicitly, a group with a default command never shows help for empty args. This holds whether the default was given to the constructor or assigned later via `Group.command(default=True)` / `add_command(..., default=True)`. An explicit `no_args_is_help=True` still shows the help page.",
+  "Unknown options: for a non-chain group with a default, option tokens the group does not define are kept, in order, and passed to the default command. Options the group defines are still consumed by the group. An option known to neither raises the default command's 'No such option' usage error, with usage 'Usage: cli run [OPTIONS] ...', exit code 2. Groups without a default keep raising at the group level.",
+  "Chain mode: the default is used only when no command tokens remain at all. It is invoked once, the result_callback gets a one-element list, and `ctx.invoked_subcommand` is '*'. An unknown token or unknown option still raises the existing NoSuchCommand / NoSuchOption errors.",
+  "Sub-context identity: the default runs in a sub-context whose info_name is the registered name, for example 'go' for `add_command(cmd, 'go', default=True)` even when `cmd.name == 'run'`. It therefore reads `default_map['go']`, uses the auto envvar prefix `<PREFIX>_GO`, and its usage errors show 'cli go'.",
+  "Nested defaults: if the default command is itself a Group with its own default, an empty invocation descends through both defaults. The intermediate group does not show its help page.",
+  "Help listing: the default's row in the Commands section is its short help followed by ' (default)', placed after any '(DEPRECATED)' label. If the short help is empty, the row text is exactly '(default)'. A hidden default gets no row.",
+  "Usage: the group's usage (help page and usage errors raised in the group's context) gains a second line. It is produced by `HelpFormatter.write_usage_alternative(command_path, ' '.join(pieces))`, where pieces are the default command's `collect_usage_pieces` in a sub-context named with the registered name. In English the line reads '   or: cli [OPTIONS] NAME'. No such line is written when there is no resolvable default or the default is hidden. The default's own --help page has a single usage line.",
+  "Shell completion values: the default's CompletionItem keeps the value 'run', and its help is the short help followed by ' (default)'.",
+  "Shell completion merge: when the completion target is the group itself at its command position (subcommand names or option names), the group's items come first. They are followed by the items the default command produces for the same incomplete value in a resilient sub-context with no args. Items whose value already appeared are dropped, so the default's '--help' is not repeated. Nothing is merged when the default is hidden.",
+  "Shell completion through dispatch: `cli --run-opt <TAB>` and `cli somevalue <TAB>` resolve into the default command, as at runtime, so its option values and remaining arguments complete."
+ ],
+ "touched_files": [
+  "src/click/core.py",
+  "src/click/formatting.py",
+  "src/click/shell_completion.py"
+ ],
+ "difficulty_notes": "The same 'which command runs' decision appears on six surfaces: runtime dispatch, the resilient-parsing path used by completion, no-args handling, usage lines, the help listing and completion items. A quick implementation patches only resolve_command and misses several of these. It may disable unknown-option pass-through in the resilient completion path. It may leave the eager no_args_is_help=True computed in __init__ in force when the default is assigned later through Group.command(default=True), which also requires the check in both Group.parse_args and Command.parse_args. It may name the sub-context after cmd.name instead of the registered name, which breaks default_map and auto envvar lookups. Applying the fallback in chain mode causes an infinite resolve loop. The '(default)' label must come after the deprecated label and must not leak into CompletionItem.value or invoked_subcommand. The alternative usage line must appear in usage errors as well as help, because it lives in format_usage and not in format_help.",
+ "integration_points": [
+  "core.py: Group.__init__ - accept and store default_command, and remember whether no_args_is_help was passed explicitly",
+  "core.py: Group.add_command / Group.command / Group.group - new `default` keyword that sets default_command to the registered name and is not forwarded to the command class",
+  "core.py: new Group.resolve_default_command(ctx) - returns (registered_name, Command) or None when unset, unresolvable via get_command, or not applicable",
+  "core.py: Group.make_context - pass unknown options through (ignore_unknown_options) for non-chain groups with a default, so that both invoke and completion parsing use it",
+  "core.py: Group.parse_args and Command.parse_args - suppress the implicit no_args_is_help when a default exists",
+  "core.py: Group.invoke - dispatch to the default on an empty command position, in both non-chain and chain modes",
+  "core.py: Group.resolve_command - fall back to the default (keeping the token in args) for non-chain groups, before the option re-parse and NoSuchCommand",
+  "core.py: Group.format_commands - add the ' (default)' label after the deprecated label",
+  "core.py: Group.format_usage (new override) - write the alternative usage line, which then reaches both help and UsageError output via get_usage",
+  "core.py: Group.shell_complete - add ' (default)' to the default's item help",
+  "formatting.py: HelpFormatter.write_usage_alternative - new public method writing an 'or:' usage line aligned under the 'Usage:' prefix",
+  "shell_completion.py: ShellComplete.get_completions - merge the default command's completions at the group's command position and drop duplicate values"
+ ],
+ "breakage_risks": [
+  "A group without a default must still fail with 'Missing command.' when invoke_without_command is False and no_args_is_help=False is passed explicitly.",
+  "A group without a default must still show its help page for empty args (no_args_is_help defaults to not invoke_without_command).",
+  "Unknown option tokens before the command on a group without a default must still raise NoSuchOption via the re-parse in resolve_command, not be ignored.",
+  "NoSuchCommand with close-match suggestions for groups without a default must be unchanged.",
+  "Usage lines and full help pages of existing groups must stay a single usage line, and the Commands rows must be unchanged.",
+  "Group.command(**kwargs) must keep forwarding all other kwargs to the command class. A leaked `default=` would raise TypeError in Command.__init__.",
+  "Chain groups must keep resolving each command in turn, and must not loop forever on leftover tokens.",
+  "Group.to_info_dict / Context.to_info_dict must not gain a key, because tests/test_info_dict.py compares whole dicts.",
+  "Shell completion items for groups without a default must keep the same values, order and help text."
+ ],
+ "per_file": [
+  {
+   "file": "src/click/core.py",
+   "changes": "Group gains `default_command` (constructor and attribute) and `resolve_default_command(ctx)`. add_command, command and group gain `default=False`. Unknown-option pass-through is set up in make_context for non-chain groups with a default. no_args_is_help is suppressed when it was not passed explicitly and a default exists, checked in both parse_args paths. invoke dispatches on an empty position (non-chain: invoked_subcommand is the registered name; chain: one result). resolve_command falls back for non-chain groups, keeping the token. format_commands appends ' (default)' after the deprecated label, skipping hidden defaults. A format_usage override writes the alternative line from the default's collect_usage_pieces in a sub-context. shell_complete adds ' (default)' to the default item's help."
+  },
+  {
+   "file": "src/click/formatting.py",
+   "changes": "New public `HelpFormatter.write_usage_alternative(prog, args='')`. Its output is identical to `write_usage(prog, args, prefix=P)`, where P is the translated 'or:' right-justified to term_len of the translated 'Usage:', plus one space ('   or: ' in English). Wrapping and continuation indentation follow write_usage exactly."
+  },
+  {
+   "file": "src/click/shell_completion.py",
+   "changes": "ShellComplete.get_completions applies when the resolved object is the group itself, the resolved context's command is a Group, and resolve_default_command returns a non-hidden default. In that case it builds a resilient sub-context for the default under its registered name with no args, resolves the incomplete value there via _resolve_incomplete, and appends that object's shell_complete items, skipping values already present."
+  }
+ ],
+ "hazards": [
+  {
+   "category": "(b) rendered value vs stored value",
+   "file": "src/click/core.py",
+   "behaviour": "The Commands listing shows 'Run it. (default)', and the CompletionItem help ends with ' (default)'. CompletionItem.value, ctx.invoked_subcommand and the sub-context info_name all stay exactly 'run'."
+  },
+  {
+   "category": "(b) rendered value vs stored value",
+   "file": "src/click/formatting.py",
+   "behaviour": "The '   or: cli [OPTIONS] NAME' line appears in the --help page and also in the usage block of a UsageError raised in the group context (e.g. a bad value for a group option). It is absent from the default command's own --help."
+  },
+  {
+   "category": "(c) ordering and precedence",
+   "file": "src/click/core.py",
+   "behaviour": "An exact registered name, then a token_normalize_func match, beats the default. An explicit no_args_is_help=True beats default dispatch. The deprecated label is written before ' (default)'."
+  },
+  {
+   "category": "(c) ordering and precedence",
+   "file": "src/click/shell_completion.py",
+   "behaviour": "For `cli -<TAB>`, the group's option items come first, then the default command's option items. The default's '--help' is dropped because a group item with that value already appeared."
+  },
+  {
+   "category": "(d) spreading into child scopes",
+   "file": "src/click/core.py",
+   "behaviour": "A default registered as add_command(cmd, 'go', default=True) runs with info_name 'go'. It reads default_map['go'] and the CLI_GO_* auto envvars, and reports usage errors as 'Usage: cli go ...'."
+  },
+  {
+   "category": "(d) spreading into child scopes",
+   "file": "src/click/core.py",
+   "behaviour": "A default that is itself a Group with its own default runs through both levels for an empty invocation. The intermediate group does not show its help page, even though its no_args_is_help would otherwise default to True."
+  },
+  {
+   "category": "(a) another entry point or input form",
+   "file": "src/click/core.py",
+   "behaviour": "A default assigned after construction via @cli.command(default=True) behaves exactly like default_command passed to @click.group. This covers suppression of implicit help on empty args, pass-through of unknown options, and the usage line."
+  },
+  {
+   "category": "(a) another entry point or input form",
+   "file": "src/click/shell_completion.py",
+   "behaviour": "`cli --run-opt <TAB>` completes the default command's option values. This requires the unknown-option pass-through to also apply in the resilient parsing path used by completion."
+  },
+  {
+   "category": "(e) introspection",
+   "file": "src/click/core.py",
+   "behaviour": "In the group callback, ctx.invoked_subcommand is the default's registered name when dispatch fell back (non-chain), and '*' for the chain empty-position case."
+  }
+ ],
+ "building_block": "command_group",
+ "subsystem": "commands_decorators_help",
+ "shape": "composite",
+ "plan_gate": {
+  "tries": [
+   [
+    "core.py",
+    "formatting.py",
+    "shell_completion.py"
+   ]
+  ],
+  "ok": true
+ },
+ "block_gate": {
+  "block": "command_group",
+  "used_before": 1,
+  "unused": [],
+  "ok": true,
+  "tries": [
+   "command_group"
+  ]
+ },
+ "novelty": {
+  "verdict": "requested",
+  "evidence": [
+   {
+    "source": "issue",
+    "ref": "#1654 Support default subcommand in a group (closed)",
+    "why": "Asks for a default subcommand in a group, which is the core of this feature; it was closed without being added to Click."
+   },
+   {
+    "source": "issue",
+    "ref": "#430 default (sub)command for Group (closed)",
+    "why": "An earlier request for the same default-subcommand behaviour, also not implemented."
+   },
+   {
+    "source": "CHANGES.md",
+    "ref": "Version 8.6.0 unreleased",
+    "why": "No entry mentions a default command, and default_command and write_usage_alternative do not occur on main, so the feature is not upstream."
+   },
+   {
+    "source": "docs",
+    "ref": "docs/commands-and-groups.md paragraph 22",
+    "why": "Only says a group invoked with no command shows its help by default; there is no default-subcommand recipe, so docs-recipe does not apply."
+   }
+  ],
+  "disclosure": "A default subcommand for groups was requested in issues #430 and #1654 (both closed, not implemented); it is not in Click, and the third-party package click-default-group offers a basic version.",
+  "reason": "Click main has no default_command, write_usage_alternative or related CHANGES entry, and the docs contain no recipe for this. Issues #430 and #1654 ask for essentially this feature and were closed without it being added. The click-default-group package on PyPI (DefaultGroup with default=, default_if_no_args) also covers the basic dispatch. It does not cover the planned usage alternative line, completion merging or chain semantics. Under the priority rule, requested outranks third-party.",
+  "reject": false,
+  "main_commit": "08b803c"
+ },
+ "dedupe": {
+  "duplicate": false,
+  "duplicate_of": "",
+  "reason": "The new feature adds a default/fallback subcommand that a group invokes when no resolvable subcommand is given. None of the earlier features provide this; the closest, command aliases, only adds extra names for explicitly invoked commands.",
+  "compared": 8
+ }
+}

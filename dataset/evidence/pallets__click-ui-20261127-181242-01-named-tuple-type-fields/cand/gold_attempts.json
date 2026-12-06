@@ -1,0 +1,22 @@
+[
+ {
+  "try": 1,
+  "f2p": 70,
+  "failing_new": 0,
+  "regress": 1,
+  "collect_err": false,
+  "test_issues": [],
+  "cost_usd": 0.94943,
+  "cached": false
+ },
+ {
+  "try": 2,
+  "f2p": 70,
+  "failing_new": 0,
+  "regress": 0,
+  "collect_err": false,
+  "test_issues": [],
+  "cost_usd": 0.217064,
+  "cached": false
+ }
+]

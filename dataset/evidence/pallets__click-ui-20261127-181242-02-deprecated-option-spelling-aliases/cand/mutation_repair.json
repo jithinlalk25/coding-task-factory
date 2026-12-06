@@ -1,0 +1,14 @@
+{
+ "survived": [
+  "src/click/core.py#1",
+  "src/click/parser.py#3"
+ ],
+ "verdicts": {
+  "src/click/core.py#1": "unspecified",
+  "src/click/parser.py#3": "unspecified"
+ },
+ "pruned": [
+  "src/click/core.py#1: # Spellings each option was given with on the command line, in order of",
+  "src/click/parser.py#3: #: Uses of options recorded by the last call to :meth:`parse_args`,"
+ ]
+}

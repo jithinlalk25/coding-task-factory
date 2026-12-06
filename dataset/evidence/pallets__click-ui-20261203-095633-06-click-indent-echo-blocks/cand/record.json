@@ -1,0 +1,126 @@
+{
+ "cand": "c06",
+ "cell": "output_styling_streams",
+ "slug": "click-indent-echo-blocks",
+ "title": "click.indent(): block-scoped output indentation for echo, prompts and help",
+ "status": "valid",
+ "plan_secs": 306.1,
+ "guard_precheck": {
+  "rounds": [
+   {
+    "guards": 20,
+    "failing_on_base": [
+     "tests/test_click_indent_echo_blocks_guards.py::test_guard_verbatim_help_and_usage_error"
+    ]
+   },
+   {
+    "guards": 20,
+    "failing_on_base": []
+   }
+  ],
+  "repair": [
+   {
+    "test": "test_guard_verbatim_help_and_usage_error",
+    "verdict": "fix",
+    "reason": "Click 8.5.1 really prints \"Error: No such option '--bad'.\" (as the failure output shows), and Compatibility 7 says error messages must not change, so the guard must expect the real message rather than the old \"No such option: --bad\" form."
+   },
+   {
+    "test": "test_group_subcommand_usage_error_unprefixed",
+    "verdict": "fix",
+    "reason": "It expects the same outdated \"No such option: --bad\" text, which can never be produced in this repository; it now expects the real message and still checks what the spec states: the usage error is unprefixed and uses full width."
+   }
+  ]
+ },
+ "f2p": 47,
+ "p2p": 2455,
+ "attempts": 1,
+ "first_pass": true,
+ "gold_stats": {
+  "files": 6,
+  "hunks": 18,
+  "added": 243,
+  "removed": 11
+ },
+ "spread": {
+  "files": 5,
+  "hunks": 18,
+  "added": 243,
+  "removed": 11,
+  "file_names": [
+   "_termui_impl.py",
+   "formatting.py",
+   "termui.py",
+   "testing.py",
+   "utils.py"
+  ],
+  "rewrite": 0.045,
+  "ok": false,
+  "reason": "files=5 (need 3), rewrite=0.045 (need 0.3)"
+ },
+ "trace": [
+  {
+   "lean_words": 717,
+   "untraceable": 0,
+   "in_full": 0
+  }
+ ],
+ "guards": 20,
+ "mutation": {
+  "ok": true,
+  "hunks_survived": 0,
+  "kill_rate": 0.85,
+  "error": null
+ },
+ "task": "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks",
+ "gen_secs": 1072.0,
+ "wall_seconds": 1378.1,
+ "secs": 1072.0,
+ "difficulty": {
+  "task": "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks",
+  "tag": "d1",
+  "dir": "tasks",
+  "model": "haiku",
+  "section": "tasks:haiku:terminus-2",
+  "harbor_rc": {
+   "oracle": 0,
+   "nop": 0,
+   "solver": 0
+  },
+  "lint_rc": 0,
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "harbor_valid": true,
+  "solver_job": "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks-t2-haiku-d1",
+  "solver": {
+   "agent": "terminus-2",
+   "effort": "API default",
+   "max_turns": 150,
+   "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+   "infra_retries": 2,
+   "harbor": "0.25.0",
+   "litellm": "1.111.0",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent_version": "2.0.0"
+  },
+  "k": 3,
+  "resolved_at_k": "3/3",
+  "resolve_rate": 1.0,
+  "mean_reward": 1.0,
+  "graded": 3,
+  "fails": 0,
+  "timeouts": 0,
+  "infra_failures": 0,
+  "hard": false,
+  "tags": [
+   "solved",
+   "solved",
+   "solved"
+  ]
+ }
+}

@@ -1,0 +1,152 @@
+{
+ "slug": "context-scoped-environ-mapping",
+ "title": "Context(environ=...): an inherited environment mapping used for parameter envvar resolution, with a CliRunner mode that does not mutate os.environ",
+ "summary": "click.Context gains an `environ` setting: a mapping of environment variable names to string values that replaces `os.environ` for every parameter envvar lookup made in that context. It can be given through context_settings, Command.main/make_context extras or the Context constructor. Child contexts inherit the parent's mapping object unless they set their own, so subcommands, nested groups, chained commands and Context.invoke sub-contexts all read the same mapping. A new public function `click.get_current_environ()` returns the effective mapping of the active context, or `os.environ` when there is none. CliRunner gains `env_mode='os'|'context'`. In 'context' mode it builds the merged environment and passes it as `environ=` to main instead of patching `os.environ`, so parameter values, ParameterSource, prompts, deprecation warnings and error messages behave as if the variables were set in the process environment.",
+ "interactions": [
+  "Explicit envvar and auto_envvar_prefix: when ctx.environ is not None, both the explicit `envvar` names (a string or a sequence, first non-empty wins) and the auto-generated `{auto_envvar_prefix}_{NAME}` name are looked up only in ctx.environ. The explicit envvar is still checked before the auto name. A variable present only in os.environ is ignored.",
+  "Value precedence and ParameterSource: command line beats environ, environ beats default_map, default_map beats the parameter default. A value taken from environ reports ParameterSource.ENVIRONMENT. An empty-string value in environ counts as unset and falls through to default_map/default.",
+  "Prompts: an option with prompt=True whose value comes from environ is not prompted for (source ENVIRONMENT), exactly as with os.environ.",
+  "Deprecated parameters: a deprecated option whose value comes from environ prints the existing 'DeprecationWarning: The option ... is deprecated.' message to stderr.",
+  "Flag/multiple/nargs handling: environ values go through the same processing as os.environ values. Non-boolean flags parse with str_to_bool or match flag_value. Multiple and nargs>1 options split with the type's split_envvar_value. Conversion errors produce the usual BadParameter message quoting the environ value.",
+  "Context inheritance: a context created with parent and environ=None gets `ctx.environ is parent.environ`. This covers non-chained subcommands, nested groups, chain-mode sub-contexts and the sub-context created by Context.invoke(command).",
+  "context_settings precedence: a subcommand declaring context_settings={'environ': m2} uses m2 (no merging) for itself and its descendants. An `environ=` passed to Command.main (or make_context extras) beats the root command's own context_settings['environ'].",
+  "Shell completion: completion contexts created from main extras resolve parameter values (for example ctx.params in a custom completion function) from environ. The completion instruction variable (_PROG_COMPLETE) is still read only from os.environ.",
+  "Help and introspection surfaces are unchanged: the `[env var: NAME]` text, error hints, and Context/Parameter to_info_dict output are identical with or without environ.",
+  "CliRunner env_mode='context': the mapping passed to main is the base mapping (an explicit `environ=` extra passed to invoke, else a dict copy of os.environ), updated with runner.env, then with the invoke `env` overrides. A value of None removes the key. os.environ is never modified, including by CliRunner.isolation(env=...) in this mode."
+ ],
+ "touched_files": [
+  "src/click/core.py",
+  "src/click/globals.py",
+  "src/click/testing.py",
+  "src/click/__init__.py"
+ ],
+ "difficulty_notes": "The envvar reads are spread over two independent code paths in core.py: Parameter.resolve_envvar_value for explicit envvars, and a separate os.environ.get in Option.resolve_envvar_value for the auto_envvar_prefix name. A quick implementation usually patches only one of them, or falls back to os.environ when a key is missing from environ instead of treating environ as a full replacement. Inheritance must give children the same object, and a subcommand's own context_settings value must take over for its whole subtree, while main extras override the root command's context_settings. The CliRunner mode needs a merge with three layers and None-deletion. It must also leave os.environ untouched both in invoke and in isolation(), and still honour an explicit environ= extra as the base. get_current_environ must follow the active context, including Context.invoke sub-contexts, and fall back live to os.environ. Shell completion must pick up environ for parameter resolution through main's extras, but not for the instruction variable.",
+ "integration_points": [
+  "core.py: Context.__init__ \u2014 new `environ` keyword. Store it, or inherit parent.environ when None. Document it as a context setting so context_settings and main/make_context extras reach it.",
+  "core.py: Parameter.resolve_envvar_value \u2014 read explicit envvar names from ctx.environ when it is not None instead of os.environ, keeping the first-non-empty rule.",
+  "core.py: Option.resolve_envvar_value \u2014 the auto_envvar_prefix lookup has its own os.environ.get and must also use ctx.environ.",
+  "core.py: Command.main / make_context \u2014 docstrings. `environ` flows through **extra into the context, extras beat context_settings, and _main_shell_completion keeps reading the instruction from os.environ.",
+  "globals.py: new get_current_environ() \u2014 returns the active context's ctx.environ when it is set, else os.environ, and os.environ when no context is active.",
+  "testing.py: CliRunner.__init__ \u2014 new env_mode parameter validated like `capture` (ValueError for other values).",
+  "testing.py: CliRunner.invoke \u2014 in 'context' mode, build the merged mapping (base = explicit environ extra or dict(os.environ), then runner.env, then invoke env, with None deleting keys) and pass it as environ= to main.",
+  "testing.py: CliRunner.isolation \u2014 skip os.environ patching and restoration when env_mode='context'.",
+  "__init__.py: export get_current_environ."
+ ],
+ "breakage_risks": [
+  "With no environ configured, envvar resolution must keep reading os.environ live at lookup time, not a snapshot taken at Context creation. Tests that set os.environ via monkeypatch or CliRunner(env=...) must keep working.",
+  "Empty-string environment values must still be treated as unset, and a sequence envvar must still return the first non-empty value.",
+  "An explicit Parameter.envvar must still win over the auto_envvar_prefix-derived name.",
+  "CliRunner default behaviour (env_mode='os') must still patch os.environ, delete keys mapped to None, and restore the original environment afterwards.",
+  "Context.to_info_dict and Command/Parameter to_info_dict must not gain an `environ` key (tests/test_info_dict.py compares whole dicts).",
+  "Help pages, `[env var: ...]` text and error hints of existing commands must be byte-identical.",
+  "Shell completion triggered via CliRunner(env={'_ROOT_COMPLETE': ...}) in default mode must keep working, since the instruction is still read from os.environ.",
+  "Non-boolean flag envvar parsing (flag_value match, str_to_bool, None for unrecognized values) and multiple/nargs splitting must keep their current results.",
+  "obj, default_map and auto_envvar_prefix inheritance in Context.__init__ must be unaffected by the new parameter's position (it is keyword-only in practice, added at the end)."
+ ],
+ "per_file": [
+  {
+   "file": "src/click/core.py",
+   "changes": "Add `environ: Mapping[str, str] | None = None` to Context.__init__ with parent inheritance (same object) and an `environ` attribute. Route Parameter.resolve_envvar_value and the auto-prefix branch of Option.resolve_envvar_value through a small helper that uses ctx.environ when it is not None, else os.environ. Update the Context/Command.main docstrings."
+  },
+  {
+   "file": "src/click/globals.py",
+   "changes": "Add the public get_current_environ() function. It returns get_current_context(silent=True).environ when a context is active and its environ is not None, otherwise os.environ."
+  },
+  {
+   "file": "src/click/testing.py",
+   "changes": "Add `env_mode: Literal['os', 'context'] = 'os'` to CliRunner with validation. In 'context' mode, invoke builds the merged mapping (explicit environ extra or dict(os.environ), then self.env, then the per-call env, with None removing keys) and passes it as environ= to cli.main. isolation() skips os.environ patching in that mode."
+  },
+  {
+   "file": "src/click/__init__.py",
+   "changes": "Export get_current_environ from click.globals."
+  }
+ ],
+ "hazards": [
+  {
+   "category": "(a) another entry point or input form",
+   "file": "src/click/core.py",
+   "behaviour": "An option without an explicit envvar, on a group with auto_envvar_prefix='APP', reads APP_PORT from ctx.environ through Option.resolve_envvar_value's separate auto-prefix lookup. Setting APP_PORT only in os.environ has no effect when environ is given."
+  },
+  {
+   "category": "(a) another entry point or input form",
+   "file": "src/click/testing.py",
+   "behaviour": "CliRunner(env_mode='context').invoke(cli, env={'X': '1', 'Y': None}, environ={'Y': '2', 'Z': '3'}) runs with environ == {'Y'-less mapping containing X='1', Z='3'}, and os.environ is unchanged both during and after the call."
+  },
+  {
+   "category": "(e) introspection",
+   "file": "src/click/globals.py",
+   "behaviour": "Inside a chained subcommand's callback, click.get_current_environ() returns the very mapping passed to main(environ=...), and ctx.environ is the same object. Called with no active context it returns os.environ."
+  },
+  {
+   "category": "(e) introspection",
+   "file": "src/click/core.py",
+   "behaviour": "ctx.get_parameter_source('port') is ParameterSource.ENVIRONMENT when the value came from environ. It is DEFAULT_MAP when environ holds an empty string for that variable and default_map supplies the value."
+  },
+  {
+   "category": "(d) spreading into child scopes",
+   "file": "src/click/core.py",
+   "behaviour": "A subcommand with context_settings={'environ': m2} resolves its envvars, and those of its own subcommands, from m2 only. Its sibling commands keep using the root mapping."
+  },
+  {
+   "category": "(b) rendered value vs stored value",
+   "file": "src/click/core.py",
+   "behaviour": "The help line still shows `[env var: APP_PORT]` unchanged. A bad environ value 'abc' yields `Invalid value for '--port': 'abc' is not a valid integer.` quoting the environ value, not any os.environ value."
+  }
+ ],
+ "building_block": "context_setting",
+ "subsystem": "context_config_inheritance",
+ "shape": "composite",
+ "plan_gate": {
+  "tries": [
+   [
+    "core.py",
+    "globals.py",
+    "testing.py"
+   ]
+  ],
+  "ok": true
+ },
+ "block_gate": {
+  "block": "context_setting",
+  "used_before": 0,
+  "unused": [
+   "context_setting",
+   "runner_result",
+   "terminal_io",
+   "help_rendering"
+  ],
+  "ok": true,
+  "tries": [
+   "context_setting"
+  ]
+ },
+ "novelty": {
+  "verdict": "novel",
+  "evidence": [
+   {
+    "source": "CHANGES.md (8.6.0 unreleased)",
+    "ref": "CliRunner.invoke context_settings, issue #2110 / PR #3896",
+    "why": "Only lets CliRunner pass Context settings; it adds no environ mapping and no non-mutating env mode, so it is partial overlap at most."
+   },
+   {
+    "source": "identifier search",
+    "ref": "env_mode, get_current_environ",
+    "why": "Neither name appears on Click main, so there is no upstream implementation."
+   },
+   {
+    "source": "docs/options.md",
+    "ref": "paragraph 162",
+    "why": "Documents envvar precedence against os.environ only, with no context-scoped environment mapping recipe."
+   },
+   {
+    "source": "issue/PR titles",
+    "ref": "#1328, #2783, #2784",
+    "why": "#1328 is a docs rename and #2783/#2784 are about dynamic parameters. None asks for a context-level environ mapping or a CliRunner mode that leaves os.environ alone."
+   }
+  ],
+  "disclosure": "No Click release, main-branch change, documentation recipe or issue/PR provides or requests a per-Context environment mapping for envvar resolution or a CliRunner mode that leaves os.environ untouched; checked CHANGES for 8.6.0, docs on envvar handling, and related issue/PR titles.",
+  "reason": "Click main only adds context_settings to CliRunner.invoke (#3896), which is a side detail. Envvar lookup still reads os.environ, and the new names are absent from main. No issue in the evidence asks for this, and I know of no well-known extension package that provides context-scoped environ resolution.",
+  "reject": false,
+  "main_commit": "08b803c"
+ }
+}

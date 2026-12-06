@@ -1,0 +1,142 @@
+{
+ "slug": "cli-runner-named-prompt-answers",
+ "title": "CliRunner.invoke(answers=...): answer prompts by name instead of by stdin line order",
+ "summary": "CliRunner.invoke gains a keyword-only `answers` mapping from a prompt name to one answer string or a sequence of answer strings. click.prompt and click.confirm gain a keyword-only `name=None` argument, and Option prompting passes the option's parameter name (`Option.name`) as that name for both value prompts and boolean-flag confirms. While an invocation runs, a prompt whose name has unconsumed answers takes the next answer from that list instead of reading stdin. The transcript in Result.output is exactly the one the same text would produce as a stdin line: the visible answer is echoed and a hidden answer is not. Answers run through the normal conversion, validation, default and confirmation logic, so an invalid answer prints the usual error and the next answer or stdin line is used. Answers that were never consumed are reported on a new `Result.unused_answers` dict, so tests can assert that every scripted prompt actually appeared.",
+ "interactions": [
+  "Stdin fallback and ordering: answers for a name are consumed in list order. Once a name has no answers left, or has no entry at all, or the prompt has name=None, the prompt reads the next stdin line exactly as today. Answered prompts consume no stdin, so `answers={'b': 'B'}, input='A\\n'` lets prompt 'a' read 'A' from stdin while prompt 'b' gets 'B'. With answers exhausted and stdin empty the invocation aborts as today: exit code 1 and 'Aborted!' on stderr.",
+  "Defaults: an empty-string answer behaves like an empty input line. A prompt with a default (including a default coming from default_map) accepts that default, and the parameter source is ParameterSource.PROMPT. A prompt without a default consumes the empty answer, discards it and asks again, taking the next answer or stdin line.",
+  "Validation and errors: an answer that fails type conversion or the option callback prints the existing 'Error: {message}' line and the prompt is repeated with the next answer. For hide_input prompts the failing value is masked in that message by the existing masking, and the answer text never appears in Result.output. For click.confirm (and boolean-flag Option prompts) an unrecognised answer prints 'Error: invalid input' and takes the next answer.",
+  "Confirmation prompts: when confirmation_prompt is set, the 'Repeat for confirmation' prompt (or a custom confirmation text) belongs to the same name and consumes the next answer of that name's list. `answers={'password': ['x', 'y']}` prints 'Error: The two entered values do not match.' and then prompts again, using any remaining answers or stdin.",
+  "Command line, envvar and default_map precedence: an Option whose value came from the command line or an environment variable does not prompt, so its answers stay unconsumed and are listed in Result.unused_answers. A prompt=..., prompt_required=False option used as a bare flag (`--name` without a value) prompts and consumes answers[option name].",
+  "Nested commands: answers are keyed by name only and shared by the whole invocation. A group option and a subcommand option with the same parameter name consume successive entries of one list, in the order their prompts are shown (group first).",
+  "Output stream: for a prompt with err=True the prompt text and the echoed visible answer are written to Result.stderr, not Result.stdout, exactly as for a stdin-answered err=True prompt."
+ ],
+ "touched_files": [
+  "src/click/testing.py",
+  "src/click/termui.py",
+  "src/click/core.py"
+ ],
+ "difficulty_notes": "The runner's patched visible_input/hidden_input only receive the prompt text, and their one-argument signature cannot change, because users and doc tools assign plain functions such as `input` to termui.visible_prompt_func. The prompt name therefore has to reach the runner through termui-side state that is active only while prompt/confirm calls the prompt function. That state must also cover the confirmation prompt and be reset after an Abort. A quick implementation tends to handle click.prompt and forget click.confirm, so boolean-flag Option prompts are left unanswered. It may also forget that core's Option.prompt_for_value has to pass name=self.name on both branches. Other common slips: echoing hidden answers into the output; writing answered err=True prompts to stdout by bypassing _readline_prompt's redirect; consuming stdin for answered prompts; forwarding `answers` through **extra into Command.main, which raises a TypeError in Context; or computing unused_answers before prompts in subcommands or in the confirmation step have run.",
+ "integration_points": [
+  "testing.py: CliRunner.invoke - accept keyword-only `answers`, validate it (str or sequence of str per key, else TypeError raised before the command runs), keep it out of the **extra forwarded to Command.main, and pass the leftover queue state to Result",
+  "testing.py: CliRunner.isolation - accept `answers=None`, build per-name FIFO queues, and make the patched visible_input/hidden_input take the next answer for the active prompt name before falling back to stdin, echoing exactly like the stdin path",
+  "testing.py: Result.__init__ - new optional `unused_answers` argument (default empty dict) stored as Result.unused_answers",
+  "termui.py: prompt - new keyword-only `name=None`; mark the name as the active prompt name around every prompt_func call, including the confirmation prompt, and clear it in a finally block",
+  "termui.py: confirm - new keyword-only `name=None` with the same active-name handling around its _readline_prompt call",
+  "core.py: Option.prompt_for_value - pass name=self.name to confirm() for boolean flags and to prompt() otherwise, so value prompts, flag confirms and prompt_required=False bare-flag prompts are all answerable"
+ ],
+ "breakage_risks": [
+  "termui.visible_prompt_func and hidden_prompt_func are still called with a single prompt-text argument, so code that replaces them with `input` or a one-argument function keeps working.",
+  "Positional calls to click.prompt(text, default, hide_input, ...) and click.confirm(text, default, abort, ...) keep their meaning; `name` is keyword-only and added last.",
+  "Without `answers`, CliRunner.invoke with input='...' produces byte-identical output, including 'Repeat for confirmation' prompts, 'Error: invalid input' and 'Error: The two entered values do not match.' lines.",
+  "EOF on stdin during a prompt still raises Abort, giving exit code 1 and 'Aborted!' on stderr, and a hidden prompt still emits its newline before aborting.",
+  "Other keyword extras of CliRunner.invoke (prog_name, standalone_mode, obj, default_map, ...) are still forwarded to Command.main.",
+  "CliRunner.isolation still yields the 3-tuple (stdout, stderr, output) and restores termui.visible_prompt_func/hidden_prompt_func afterwards.",
+  "Result can still be constructed with the existing positional/keyword arguments, and repr(Result) is unchanged.",
+  "Option.to_info_dict output is unchanged (no new keys).",
+  "Prompts with err=True still route the prompt text through stderr via _readline_prompt's redirect_stdout."
+ ],
+ "per_file": [
+  {
+   "file": "src/click/testing.py",
+   "changes": "CliRunner.invoke and CliRunner.isolation gain an `answers` mapping, normalised to per-name deques. A non-str key, or a value that is neither str nor a sequence of str, raises TypeError before invocation. The patched visible_input/hidden_input read termui's active prompt name: if that name has a queued answer, they pop it instead of reading stdin. visible_input writes prompt + answer + newline; hidden_input writes prompt + newline only. When the name has no queued answer they fall back to the existing stdin logic. Result gains `unused_answers: dict[str, list[str]]`, which holds only names with leftover answers, in the original order. invoke fills it after the command finishes, also when the command exited with an error."
+  },
+  {
+   "file": "src/click/termui.py",
+   "changes": "prompt() and confirm() gain keyword-only `name: str | None = None`. A module-level active-name slot is set to `name` for the duration of each prompt-function call (the main prompt, the confirmation prompt and every retry) and restored in a finally block, so the runner hook can tell which prompt is reading. Outside CliRunner the argument has no effect."
+  },
+  {
+   "file": "src/click/core.py",
+   "changes": "Option.prompt_for_value passes name=self.name to confirm() in the boolean-flag branch and to prompt() in the value branch. This covers prompts triggered by a missing value, by a default_map/default source and by a bare prompt_required=False flag."
+  }
+ ],
+ "hazards": [
+  {
+   "category": "(e) introspection",
+   "file": "src/click/testing.py",
+   "behaviour": "Result.unused_answers equals {'name': ['x']} when --name was given on the command line, so the prompt never ran. It equals {} when every answer was consumed, including answers consumed by confirmation prompts and by subcommand prompts."
+  },
+  {
+   "category": "(a) another entry point or input form",
+   "file": "src/click/core.py",
+   "behaviour": "A boolean-flag Option with prompt=True asks through click.confirm, and answers={'force': 'y'} makes the parameter True, with ParameterSource.PROMPT and no stdin consumed. The same holds for a prompt_required=False option passed as a bare `--name`."
+  },
+  {
+   "category": "(b) rendered value vs stored value",
+   "file": "src/click/testing.py",
+   "behaviour": "For hide_input=True prompts answered from `answers`, the callback receives the answer but Result.output shows only the prompt text followed by a newline, never the answer, exactly matching stdin-driven hidden input."
+  },
+  {
+   "category": "(a) another entry point or input form",
+   "file": "src/click/termui.py",
+   "behaviour": "The 'Repeat for confirmation' prompt of a confirmation_prompt option consumes the next answer of the same name, not a stdin line. Mismatched answers print 'Error: The two entered values do not match.' and prompt again."
+  },
+  {
+   "category": "(d) spreading into child scopes",
+   "file": "src/click/core.py",
+   "behaviour": "A group option `--user` and a subcommand option `--user`, both prompting, consume answers={'user': ['a', 'b']} in order: the group receives 'a' and the subcommand receives 'b'."
+  },
+  {
+   "category": "(b) rendered value vs stored value",
+   "file": "src/click/termui.py",
+   "behaviour": "For click.prompt(..., err=True, name='x') answered from `answers`, the prompt text and echoed answer appear in Result.stderr and not in Result.stdout."
+  }
+ ],
+ "building_block": "runner_result",
+ "subsystem": "runner_prompts",
+ "shape": "composite",
+ "plan_gate": {
+  "tries": [
+   [
+    "core.py",
+    "termui.py",
+    "testing.py"
+   ]
+  ],
+  "ok": true
+ },
+ "block_gate": {
+  "block": "runner_result",
+  "used_before": 1,
+  "unused": [],
+  "ok": true,
+  "tries": [
+   "runner_result"
+  ]
+ },
+ "novelty": {
+  "verdict": "novel",
+  "evidence": [
+   {
+    "source": "CHANGES.md (8.6.0 unreleased)",
+    "ref": "PR #3896 context_settings for CliRunner.invoke",
+    "why": "Only CliRunner.invoke change on main; unrelated to name-keyed prompt answers."
+   },
+   {
+    "source": "identifier scan",
+    "ref": "unused_answers",
+    "why": "New identifier absent from both 8.5.1 and main."
+   },
+   {
+    "source": "docs/testing.md",
+    "ref": "paragraph 63 (test_prompts with input='wau wau\\n')",
+    "why": "The docs show only stdin line-order input, which is the mechanism this feature replaces, not the same recipe."
+   },
+   {
+    "source": "issues/PRs",
+    "ref": "#951, #459, #1497",
+    "why": "These concern stdin/stderr wrapping and tee, not answering prompts by name."
+   }
+  ],
+  "disclosure": "Checked Click main CHANGES, the identifiers, the testing/prompts docs and related issues/PRs; nothing provides or requests name-keyed prompt answers for CliRunner, and I know of no extension package that does.",
+  "reason": "Click main only adds context_settings to CliRunner.invoke. The docs show stdin-ordered input only. No listed issue or PR asks for named prompt answers or a Result.unused_answers report. Third-party tools I know of (pytest-click, click-testing helpers) do not provide name-keyed prompt answering.",
+  "reject": false,
+  "main_commit": "08b803c"
+ },
+ "dedupe": {
+  "duplicate": false,
+  "duplicate_of": "",
+  "reason": "The new feature lets tests answer prompts by name instead of by stdin line order, and it reports any answers that were never used. The closest earlier feature, clirunner-result-prompt-records, only records the prompts that were shown and does not let a test supply answers, so the core capability is different.",
+  "compared": 8
+ }
+}

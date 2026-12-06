@@ -1,0 +1,289 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..db7f2c8 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -24,6 +24,7 @@ from .decorators import help_option as help_option
+ from .decorators import make_pass_decorator as make_pass_decorator
+ from .decorators import option as option
+ from .decorators import pass_context as pass_context
++from .decorators import pass_default_map_key as pass_default_map_key
+ from .decorators import pass_obj as pass_obj
+ from .decorators import password_option as password_option
+ from .decorators import version_option as version_option
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..8b3e44d 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -280,6 +280,15 @@ class Context:
+         value is not set, it defaults to the value from the parent
+         context. ``Command.show_default`` overrides this default for the
+         specific command.
++    :param inherit_default_map: When a parameter's name is missing from
++        this context's own :attr:`default_map`, fall back to the
++        :attr:`default_map` entries of the ancestor contexts, nearest
++        first. Mapping values (subcommand sections) are skipped. If this
++        value is not set, it defaults to the value from the parent
++        context, or ``False`` if there is no parent.
++
++    .. versionchanged:: 8.6
++        Added the ``inherit_default_map`` parameter.
+ 
+     .. versionchanged:: 8.2
+         The ``protected_args`` attribute is deprecated and will be removed in
+@@ -336,6 +345,7 @@ class Context:
+     auto_envvar_prefix: str | None
+     color: bool | None
+     show_default: bool | None
++    inherit_default_map: bool
+     _close_callbacks: list[t.Callable[[], t.Any]]
+     _depth: int
+     _parameter_source: dict[str, ParameterSource]
+@@ -360,6 +370,7 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        inherit_default_map: bool | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -507,6 +518,17 @@ class Context:
+         #: Show option default values when formatting help text.
+         self.show_default = show_default
+ 
++        if inherit_default_map is None:
++            inherit_default_map = (
++                parent.inherit_default_map if parent is not None else False
++            )
++
++        #: Fall back to the ancestors' :attr:`default_map` entries when a
++        #: name is missing from this context's own :attr:`default_map`.
++        #:
++        #: .. versionadded:: 8.6
++        self.inherit_default_map = bool(inherit_default_map)
++
+         self._close_callbacks = []
+         self._depth = 0
+         self._parameter_source = {}
+@@ -776,6 +798,50 @@ class Context:
+             and self.default_map[name] is not UNSET
+         )
+ 
++    def _find_default_map_origin(self, name: str | None) -> Context | None:
++        """Find the context whose :attr:`default_map` supplies ``name``.
++
++        See :meth:`get_default_map_origin`. Accepts ``None`` as ``name``,
++        in which case no context supplies it.
++        """
++        if self._default_map_has(name):
++            return self
++
++        if not self.inherit_default_map:
++            return None
++
++        node = self.parent
++
++        while node is not None:
++            if node._default_map_has(name):
++                # Assert to make the type checker happy.
++                assert node.default_map is not None and name is not None
++
++                # Mapping values are subcommand sections, not values.
++                if not isinstance(node.default_map[name], cabc.Mapping):
++                    return node
++
++            node = node.parent
++
++        return None
++
++    def get_default_map_origin(self, name: str) -> Context | None:
++        """Get the context whose :attr:`default_map` supplies the default
++        for ``name``, as used by :meth:`lookup_default`.
++
++        This is this context if its own :attr:`default_map` contains
++        ``name``. Otherwise, if :attr:`inherit_default_map` is enabled, it
++        is the nearest ancestor whose :attr:`default_map` contains
++        ``name`` with a value that is not a mapping (mappings are
++        subcommand sections and are skipped). Returns ``None`` if no
++        context supplies the value.
++
++        :param name: Name of the parameter.
++
++        .. versionadded:: 8.6
++        """
++        return self._find_default_map_origin(name)
++
+     @t.overload
+     def lookup_default(
+         self, name: str, call: t.Literal[True] = True
+@@ -789,19 +855,30 @@ class Context:
+     def lookup_default(self, name: str, call: bool = True) -> t.Any | None:
+         """Get the default for a parameter from :attr:`default_map`.
+ 
++        If ``name`` is missing from this context's own :attr:`default_map`
++        and :attr:`inherit_default_map` is enabled, the ancestors'
++        :attr:`default_map` entries are used, nearest first. See
++        :meth:`get_default_map_origin`.
++
+         :param name: Name of the parameter.
+         :param call: If the default is a callable, call it. Disable to
+             return the callable instead.
+ 
++        .. versionchanged:: 8.6
++            Falls back to the ancestors' ``default_map`` entries if
++            :attr:`inherit_default_map` is enabled.
++
+         .. versionchanged:: 8.0
+             Added the ``call`` parameter.
+         """
+-        if not self._default_map_has(name):
++        origin = self._find_default_map_origin(name)
++
++        if origin is None:
+             return None
+ 
+         # Assert to make the type checker happy.
+-        assert self.default_map is not None
+-        value = self.default_map[name]
++        assert origin.default_map is not None
++        value = origin.default_map[name]
+ 
+         if call and callable(value):
+             return value()
+@@ -2504,7 +2581,7 @@ class Parameter(ABC):
+         """
+         value = ctx.lookup_default(self.name, call=False)
+ 
+-        if value is None and not ctx._default_map_has(self.name):
++        if value is None and ctx._find_default_map_origin(self.name) is None:
+             value = self.default
+ 
+         if call and callable(value):
+@@ -2546,7 +2623,10 @@ class Parameter(ABC):
+ 
+         if value is UNSET:
+             default_map_value = ctx.lookup_default(self.name)
+-            if default_map_value is not None or ctx._default_map_has(self.name):
++            if (
++                default_map_value is not None
++                or ctx._find_default_map_origin(self.name) is not None
++            ):
+                 value = default_map_value
+                 source = ParameterSource.DEFAULT_MAP
+ 
+diff --git a/src/click/decorators.py b/src/click/decorators.py
+index 0c7b6c4..798c9b0 100644
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -130,6 +130,39 @@ def pass_meta_key(
+     return decorator
+ 
+ 
++def pass_default_map_key(
++    key: str,
++) -> t.Callable[[t.Callable[..., R]], t.Callable[..., R]]:
++    """Create a decorator that passes the default for ``key`` from
++    :attr:`click.Context.default_map` as the first argument to the
++    decorated function.
++
++    The value is looked up with :meth:`click.Context.lookup_default`, so
++    it falls back to the ancestors' ``default_map`` entries if
++    :attr:`click.Context.inherit_default_map` is enabled, and a callable
++    value is called. ``None`` is passed if no value is found.
++
++    :param key: Key in ``Context.default_map`` to pass.
++
++    .. versionadded:: 8.6
++    """
++
++    def decorator(f: t.Callable[..., R]) -> t.Callable[..., R]:
++        def new_func(*args: t.Any, **kwargs: t.Any) -> R:
++            ctx = get_current_context()
++            value = ctx.lookup_default(key)
++            return ctx.invoke(f, value, *args, **kwargs)
++
++        return update_wrapper(new_func, f)
++
++    decorator.__doc__ = (
++        f"Decorator that passes the {key!r} key from"
++        " :attr:`click.Context.default_map` as the first argument to the"
++        " decorated function."
++    )
++    return decorator
++
++
+ CmdType = t.TypeVar("CmdType", bound=Command)
+ 
+ 
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..8b729be 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -336,6 +336,13 @@ class CliRunner:
+         ``1`` and ``2`` via :func:`os.dup2` to a temporary file, also catching
+         output from stale stream references, C extensions, and subprocesses.
+         ``fd`` is not supported on Windows.
++    :param context_settings: Default keyword arguments passed to
++        :meth:`~click.Command.main` on every :meth:`invoke`, such as
++        ``default_map`` or ``inherit_default_map``. Keyword arguments
++        given to :meth:`invoke` take precedence per key.
++
++    .. versionchanged:: 8.6
++        Added the ``context_settings`` parameter.
+ 
+     .. versionchanged:: 8.4.0
+         Added the ``capture`` parameter. The default ``sys`` mode no longer exposes the
+@@ -355,6 +362,7 @@ class CliRunner:
+     echo_stdin: bool
+     catch_exceptions: bool
+     capture: CaptureMode
++    context_settings: dict[str, t.Any]
+ 
+     def __init__(
+         self,
+@@ -363,6 +371,7 @@ class CliRunner:
+         echo_stdin: bool = False,
+         catch_exceptions: bool = True,
+         capture: CaptureMode = "sys",
++        context_settings: cabc.Mapping[str, t.Any] | None = None,
+     ) -> None:
+         if capture not in {"sys", "fd"}:
+             raise ValueError(
+@@ -377,6 +386,11 @@ class CliRunner:
+         self.echo_stdin = echo_stdin
+         self.catch_exceptions = catch_exceptions
+         self.capture = capture
++        #: Default keyword arguments passed to :meth:`~click.Command.main`
++        #: on every :meth:`invoke`. Per-call keyword arguments win.
++        #:
++        #: .. versionadded:: 8.6
++        self.context_settings = dict(context_settings or {})
+ 
+     def get_default_prog_name(self, cli: Command) -> str:
+         """Given a command object it will return the default program name
+@@ -619,10 +633,15 @@ class CliRunner:
+         :param catch_exceptions: Whether to catch any other exceptions than
+                                  ``SystemExit``. If :data:`None`, the value
+                                  from :class:`CliRunner` is used.
+-        :param extra: the keyword arguments to pass to :meth:`main`.
++        :param extra: the keyword arguments to pass to :meth:`main`. They
++                      are merged over :attr:`context_settings`, a key given
++                      here replacing the runner's value for that key.
+         :param color: whether the output should contain color codes. The
+                       application can still override this explicitly.
+ 
++        .. versionchanged:: 8.6
++            ``extra`` is merged over the runner's ``context_settings``.
++
+         .. versionadded:: 8.2
+             The result object has the ``output_bytes`` attribute with
+             the mix of ``stdout_bytes`` and ``stderr_bytes``, as the user would
+@@ -649,6 +668,9 @@ class CliRunner:
+         if catch_exceptions is None:
+             catch_exceptions = self.catch_exceptions
+ 
++        # Runner-wide settings are defaults; per-call keywords win per key.
++        extra = {**self.context_settings, **extra}
++
+         # Set up fd capture before isolation replaces sys.stdout and sys.stderr.
+         cap_out: _FDCapture | None = None
+         cap_err: _FDCapture | None = None

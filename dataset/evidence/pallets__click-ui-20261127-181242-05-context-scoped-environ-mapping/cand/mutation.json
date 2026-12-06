@@ -1,0 +1,58 @@
+{
+ "task": "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping",
+ "f2p": 59,
+ "hunks": {
+  "total": 20,
+  "killed": 13,
+  "cosmetic": 7,
+  "survived": [],
+  "apply_error": []
+ },
+ "mutants": {
+  "candidates": 30,
+  "run": 20,
+  "killed": 16,
+  "kill_rate": 0.8,
+  "survivors": [
+   {
+    "file": "src/click/testing.py",
+    "line": 368,
+    "op": "string",
+    "orig": "\"context\"",
+    "repl": "'context#'",
+    "status": "survived",
+    "f2p_failing": 0
+   },
+   {
+    "file": "src/click/testing.py",
+    "line": 377,
+    "op": "string",
+    "orig": "\"os\"",
+    "repl": "'os#'",
+    "status": "survived",
+    "f2p_failing": 0
+   },
+   {
+    "file": "src/click/testing.py",
+    "line": 368,
+    "op": "string",
+    "orig": "\"os\"",
+    "repl": "'os#'",
+    "status": "survived",
+    "f2p_failing": 0
+   },
+   {
+    "file": "src/click/testing.py",
+    "line": 377,
+    "op": "string",
+    "orig": "\"context\"",
+    "repl": "'context#'",
+    "status": "survived",
+    "f2p_failing": 0
+   }
+  ],
+  "seed": 1
+ },
+ "secs": 35.9,
+ "ok": true
+}

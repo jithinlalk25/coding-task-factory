@@ -1,0 +1,640 @@
+{
+ "what": "How each shipped task got through the checks, and what the solvers did on its shipped spec and tests. independent_full_solves = solver trials (Haiku, Opus) that scored 1.0 on the shipped spec and tests without seeing the reference: proof the tests accept a solution other than the reference.",
+ "dataset": {
+  "candidates": 16,
+  "valid": 15,
+  "gold_first_try": {
+   "tasks": 10,
+   "of_valid": 15,
+   "note": "the gold agent's first attempt passed the hidden tests; the rest needed a fix round"
+  },
+  "failure_cases": {
+   "total": 1,
+   "by_cause": {
+    "mutation": 1
+   }
+  },
+  "shipped": 15,
+  "certified_valid": 15,
+  "certified_hard": 5,
+  "fairness_repairs": 6,
+  "tasks_with_an_independent_full_solve": 15,
+  "haiku_on_shipped": {
+   "solved": 30,
+   "attempts": 45,
+   "rate": 0.667,
+   "ci95": [
+    0.521,
+    0.786
+   ],
+   "note": "pooled over every Haiku terminus-2 trial on the shipped spec and tests; Wilson 95% interval"
+  },
+  "cheat_probe": {
+   "tasks": 15,
+   "cheats_tested": 9,
+   "cheats_blocked": 9,
+   "controls": {
+    "control_gold": 1.0,
+    "control_nop": 0.0
+   }
+  }
+ },
+ "tasks": [
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-01-named-tuple-type-fields",
+   "title": "Named fields for click.Tuple: field metavars, labelled field errors and named-tuple values",
+   "certified": "valid",
+   "gold_attempts": 2,
+   "gold_first_try": false,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "mutation": {
+    "hunks_killed": "9/11",
+    "kill_rate": 0.85,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "fairness_repair": null,
+   "haiku_on_shipped": {
+    "solved": 3,
+    "attempts": 3
+   },
+   "independent_full_solves": {
+    "total": 3,
+    "by_model": {
+     "claude-haiku-5-5": 3
+    }
+   },
+   "opus_spec_solve": null
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+   "title": "Option(deprecated_opts=...): deprecated alias spellings that parse, warn, stay hidden and show up in error hints",
+   "certified": "valid",
+   "gold_attempts": 2,
+   "gold_first_try": false,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "pass",
+    "probe_referee": "pass",
+    "today_probe": "pass",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "mutation": {
+    "hunks_killed": "20/23",
+    "kill_rate": 0.95,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "fairness_repair": {
+    "status": "repaired",
+    "flags": {
+     "tests": 2,
+     "gold": 4,
+     "today": 0
+    },
+    "tests_changed": true,
+    "spec_changed": false
+   },
+   "haiku_on_shipped": {
+    "solved": 2,
+    "attempts": 3
+   },
+   "independent_full_solves": {
+    "total": 2,
+    "by_model": {
+     "claude-haiku-5-5": 2
+    }
+   },
+   "opus_spec_solve": null
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+   "title": "Command(complete_defaults=...): offer a parameter's effective fallback value as the first shell completion item",
+   "certified": "hard",
+   "gold_attempts": 1,
+   "gold_first_try": true,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "pass",
+    "probe_referee": "pass",
+    "today_probe": "pass",
+    "opus_spec_solve": "pass",
+    "difficulty": "pass"
+   },
+   "mutation": {
+    "hunks_killed": "8/10",
+    "kill_rate": 0.8,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "fairness_repair": {
+    "status": "repaired",
+    "flags": {
+     "tests": 4,
+     "gold": 0,
+     "today": 0
+    },
+    "tests_changed": true,
+    "spec_changed": false
+   },
+   "haiku_on_shipped": {
+    "solved": 0,
+    "attempts": 3
+   },
+   "independent_full_solves": {
+    "total": 1,
+    "by_model": {
+     "claude-opus-5-5": 1
+    }
+   },
+   "opus_spec_solve": "1/1"
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+   "title": "Command(aliases=...): extra command names that dispatch, list, complete and introspect consistently",
+   "certified": "hard",
+   "gold_attempts": 1,
+   "gold_first_try": true,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "pass",
+    "probe_referee": "pass",
+    "today_probe": "pass",
+    "opus_spec_solve": "pass",
+    "difficulty": "pass"
+   },
+   "mutation": {
+    "hunks_killed": "20/26",
+    "kill_rate": 1.0,
+    "survived": 0
+   },
+   "novelty": "requested",
+   "fairness_repair": {
+    "status": "fair",
+    "flags": {
+     "tests": 0,
+     "gold": 0,
+     "today": 0
+    },
+    "tests_changed": null,
+    "spec_changed": null
+   },
+   "haiku_on_shipped": {
+    "solved": 0,
+    "attempts": 3
+   },
+   "independent_full_solves": {
+    "total": 1,
+    "by_model": {
+     "claude-opus-5-5": 1
+    }
+   },
+   "opus_spec_solve": "1/1"
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping",
+   "title": "Context(environ=...): an inherited environment mapping used for parameter envvar resolution, with a CliRunner mode that does not mutate os.environ",
+   "certified": "valid",
+   "gold_attempts": 3,
+   "gold_first_try": false,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "mutation": {
+    "hunks_killed": "13/20",
+    "kill_rate": 0.8,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "fairness_repair": null,
+   "haiku_on_shipped": {
+    "solved": 3,
+    "attempts": 3
+   },
+   "independent_full_solves": {
+    "total": 3,
+    "by_model": {
+     "claude-haiku-5-5": 3
+    }
+   },
+   "opus_spec_solve": null
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+   "title": "Result.prompts: structured records of every prompt and confirm shown during CliRunner.invoke",
+   "certified": "hard",
+   "gold_attempts": 2,
+   "gold_first_try": false,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "pass",
+    "probe_referee": "pass",
+    "today_probe": "pass",
+    "opus_spec_solve": "pass",
+    "difficulty": "pass"
+   },
+   "mutation": {
+    "hunks_killed": "16/19",
+    "kill_rate": 0.75,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "fairness_repair": {
+    "status": "repaired",
+    "flags": {
+     "tests": 1,
+     "gold": 5,
+     "today": 3
+    },
+    "tests_changed": true,
+    "spec_changed": false
+   },
+   "haiku_on_shipped": {
+    "solved": 1,
+    "attempts": 3
+   },
+   "independent_full_solves": {
+    "total": 2,
+    "by_model": {
+     "claude-haiku-5-5": 1,
+     "claude-opus-5-5": 1
+    }
+   },
+   "opus_spec_solve": "1/1"
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows",
+   "title": "Choice(help=...): per-value descriptions rendered as aligned detail rows in help pages, error messages, missing-value messages and completion",
+   "certified": "valid",
+   "gold_attempts": 1,
+   "gold_first_try": true,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "mutation": {
+    "hunks_killed": "12/16",
+    "kill_rate": 0.9,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "fairness_repair": null,
+   "haiku_on_shipped": {
+    "solved": 3,
+    "attempts": 3
+   },
+   "independent_full_solves": {
+    "total": 3,
+    "by_model": {
+     "claude-haiku-5-5": 3
+    }
+   },
+   "opus_spec_solve": null
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+   "title": "click.prompt(menu=True) and Option(prompt_menu=True): numbered selection menus for Choice prompts",
+   "certified": "hard",
+   "gold_attempts": 1,
+   "gold_first_try": true,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "pass",
+    "probe_referee": "pass",
+    "today_probe": "pass",
+    "opus_spec_solve": "pass",
+    "difficulty": "pass"
+   },
+   "mutation": {
+    "hunks_killed": "11/17",
+    "kill_rate": 0.9,
+    "survived": 0
+   },
+   "novelty": "requested",
+   "fairness_repair": {
+    "status": "repaired",
+    "flags": {
+     "tests": 1,
+     "gold": 0,
+     "today": 0
+    },
+    "tests_changed": true,
+    "spec_changed": false
+   },
+   "haiku_on_shipped": {
+    "solved": 1,
+    "attempts": 3
+   },
+   "independent_full_solves": {
+    "total": 2,
+    "by_model": {
+     "claude-haiku-5-5": 1,
+     "claude-opus-5-5": 1
+    }
+   },
+   "opus_spec_solve": "1/1"
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values",
+   "title": "Option(require_equals=True): option values must be attached to the option token",
+   "certified": "valid",
+   "gold_attempts": 1,
+   "gold_first_try": true,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "mutation": {
+    "hunks_killed": "13/17",
+    "kill_rate": 0.85,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "fairness_repair": null,
+   "haiku_on_shipped": {
+    "solved": 2,
+    "attempts": 3
+   },
+   "independent_full_solves": {
+    "total": 2,
+    "by_model": {
+     "claude-haiku-5-5": 2
+    }
+   },
+   "opus_spec_solve": null
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-03-path-suffix-restrictions",
+   "title": "Path(suffixes=...): file-suffix restrictions that validate, document and complete consistently",
+   "certified": "valid",
+   "gold_attempts": 1,
+   "gold_first_try": true,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "mutation": {
+    "hunks_killed": "14/16",
+    "kill_rate": 0.95,
+    "survived": 0
+   },
+   "novelty": "requested",
+   "fairness_repair": null,
+   "haiku_on_shipped": {
+    "solved": 3,
+    "attempts": 3
+   },
+   "independent_full_solves": {
+    "total": 3,
+    "by_model": {
+     "claude-haiku-5-5": 3
+    }
+   },
+   "opus_spec_solve": null
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-04-group-default-command-dispatch",
+   "title": "Group(default_command=...): a fallback subcommand that dispatches, lists, shows in usage and completes consistently",
+   "certified": "hard",
+   "gold_attempts": 2,
+   "gold_first_try": false,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "warn",
+    "audit": "pass",
+    "probe_referee": "pass",
+    "today_probe": "pass",
+    "opus_spec_solve": "pass",
+    "difficulty": "pass"
+   },
+   "mutation": {
+    "hunks_killed": "18/23",
+    "kill_rate": 0.7,
+    "survived": 1
+   },
+   "novelty": "requested",
+   "fairness_repair": {
+    "status": "repaired",
+    "flags": {
+     "tests": 3,
+     "gold": 0,
+     "today": 0
+    },
+    "tests_changed": true,
+    "spec_changed": false
+   },
+   "haiku_on_shipped": {
+    "solved": 0,
+    "attempts": 3
+   },
+   "independent_full_solves": {
+    "total": 1,
+    "by_model": {
+     "claude-opus-5-5": 1
+    }
+   },
+   "opus_spec_solve": "1/1"
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors",
+   "title": "Context(inherit_default_map=...): fall back to ancestor default_map entries for parameter defaults",
+   "certified": "valid",
+   "gold_attempts": 1,
+   "gold_first_try": true,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "mutation": {
+    "hunks_killed": "11/16",
+    "kill_rate": 0.85,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "fairness_repair": null,
+   "haiku_on_shipped": {
+    "solved": 3,
+    "attempts": 3
+   },
+   "independent_full_solves": {
+    "total": 3,
+    "by_model": {
+     "claude-haiku-5-5": 3
+    }
+   },
+   "opus_spec_solve": null
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks",
+   "title": "click.indent(): block-scoped output indentation for echo, prompts and help",
+   "certified": "valid",
+   "gold_attempts": 1,
+   "gold_first_try": true,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "mutation": {
+    "hunks_killed": "16/18",
+    "kill_rate": 0.85,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "fairness_repair": null,
+   "haiku_on_shipped": {
+    "solved": 3,
+    "attempts": 3
+   },
+   "independent_full_solves": {
+    "total": 3,
+    "by_model": {
+     "claude-haiku-5-5": 3
+    }
+   },
+   "opus_spec_solve": null
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers",
+   "title": "CliRunner.invoke(answers=...): answer prompts by name instead of by stdin line order",
+   "certified": "valid",
+   "gold_attempts": 1,
+   "gold_first_try": true,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "mutation": {
+    "hunks_killed": "16/24",
+    "kill_rate": 0.895,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "fairness_repair": null,
+   "haiku_on_shipped": {
+    "solved": 3,
+    "attempts": 3
+   },
+   "independent_full_solves": {
+    "total": 3,
+    "by_model": {
+     "claude-haiku-5-5": 3
+    }
+   },
+   "opus_spec_solve": null
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-08-param-type-input-hints",
+   "title": "ParamType.get_input_hint(): one expected-input hint shown consistently in help rows, error messages, missing-value errors and prompt retries",
+   "certified": "valid",
+   "gold_attempts": 1,
+   "gold_first_try": true,
+   "checks": {
+    "valid": "pass",
+    "novelty": "pass",
+    "traceability": "pass",
+    "mutation": "pass",
+    "audit": "skipped",
+    "probe_referee": "skipped",
+    "today_probe": "skipped",
+    "opus_spec_solve": "skipped",
+    "difficulty": "not_hard"
+   },
+   "mutation": {
+    "hunks_killed": "11/15",
+    "kill_rate": 0.9,
+    "survived": 0
+   },
+   "novelty": "novel",
+   "fairness_repair": null,
+   "haiku_on_shipped": {
+    "solved": 3,
+    "attempts": 3
+   },
+   "independent_full_solves": {
+    "total": 3,
+    "by_model": {
+     "claude-haiku-5-5": 3
+    }
+   },
+   "opus_spec_solve": null
+  }
+ ]
+}

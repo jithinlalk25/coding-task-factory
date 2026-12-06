@@ -1,0 +1,174 @@
+{
+ "cand": "c07",
+ "cell": "runner_prompts",
+ "slug": "clirunner-result-prompt-records",
+ "title": "Result.prompts: structured records of every prompt and confirm shown during CliRunner.invoke",
+ "status": "valid",
+ "plan_secs": 90.7,
+ "guard_precheck": {
+  "rounds": [
+   {
+    "guards": 12,
+    "failing_on_base": [
+     "tests/test_clirunner_result_prompt_records_guards.py::test_guard_prompt_runs_conversion_and_callback_per_attempt"
+    ]
+   },
+   {
+    "guards": 12,
+    "failing_on_base": []
+   }
+  ],
+  "repair": [
+   {
+    "test": "test_guard_prompt_runs_conversion_and_callback_per_attempt",
+    "verdict": "fix",
+    "reason": "Unmodified Click runs the callback once per prompt attempt (3, then 7) and then once more when handle_parse_result processes the returned value, giving [3, 7, 7]; the spec only guarantees one conversion and callback per attempt, so the test now checks the per-attempt calls and no longer forbids that existing extra call."
+   }
+  ]
+ },
+ "f2p": 58,
+ "p2p": 2446,
+ "attempts": 2,
+ "first_pass": false,
+ "gold_stats": {
+  "files": 3,
+  "hunks": 23,
+  "added": 339,
+  "removed": 60
+ },
+ "spread": {
+  "files": 3,
+  "hunks": 26,
+  "added": 344,
+  "removed": 66,
+  "file_names": [
+   "core.py",
+   "termui.py",
+   "testing.py"
+  ],
+  "rewrite": 0.192,
+  "ok": false,
+  "reason": "files=3 (need 3), rewrite=0.192 (need 0.3)"
+ },
+ "trace": [
+  {
+   "lean_words": 729,
+   "untraceable": 0,
+   "in_full": 0
+  }
+ ],
+ "guards": 12,
+ "mutation_repair": {
+  "survived": [
+   "src/click/core.py#8",
+   "src/click/core.py#9",
+   "src/click/termui.py#2"
+  ],
+  "verdicts": {
+   "src/click/core.py#8": "unspecified",
+   "src/click/core.py#9": "unspecified",
+   "src/click/termui.py#2": "unspecified"
+  },
+  "pruned": [
+   "src/click/core.py#8: # Callbacks run while prompting can inspect the source.",
+   "src/click/core.py#9: # Callbacks run while prompting can inspect the source.",
+   "src/click/termui.py#2: stream = sys.stderr if err else sys.stdout"
+  ]
+ },
+ "mutation": {
+  "ok": true,
+  "hunks_survived": 0,
+  "kill_rate": 0.85,
+  "error": null
+ },
+ "task": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+ "gen_secs": 1164.2,
+ "wall_seconds": 1254.8,
+ "secs": 1164.2,
+ "difficulty": {
+  "task": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+  "tag": "d1",
+  "dir": "tasks",
+  "model": "haiku",
+  "section": "tasks:haiku:terminus-2",
+  "harbor_rc": {
+   "oracle": 0,
+   "nop": 0,
+   "solver": 0
+  },
+  "lint_rc": 0,
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "harbor_valid": true,
+  "solver_job": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records-t2-haiku-d1",
+  "solver": {
+   "agent": "terminus-2",
+   "effort": "API default",
+   "max_turns": 150,
+   "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+   "infra_retries": 2,
+   "harbor": "0.25.0",
+   "litellm": "1.111.0",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent_version": "2.0.0"
+  },
+  "k": 3,
+  "resolved_at_k": "0/3",
+  "resolve_rate": 0.0,
+  "mean_reward": 0.8908,
+  "graded": 3,
+  "fails": 3,
+  "timeouts": 0,
+  "infra_failures": 0,
+  "hard": true,
+  "opus_spec_solve": {
+   "resolved_at_k": "0/1",
+   "mean_reward": 0.9828,
+   "error": null
+  },
+  "fairness": {
+   "status": "repaired",
+   "flags": {
+    "tests": 1,
+    "gold": 5,
+    "today": 3
+   },
+   "result_stands": false,
+   "tests_changed": true,
+   "f2p_before": 58,
+   "f2p_after": 58,
+   "error": null,
+   "recheck": {
+    "harbor_valid": true,
+    "resolved_at_k": "1/3",
+    "mean_reward": 0.9368,
+    "hard": true,
+    "error": null,
+    "opus": {
+     "resolved_at_k": "1/1",
+     "mean_reward": 1.0,
+     "error": null
+    }
+   },
+   "post_audit": {
+    "flags": {
+     "tests": 0,
+     "gold": 0,
+     "today": 0
+    },
+    "error": null
+   }
+  },
+  "tags": [
+   "f2p_partial:55/58",
+   "f2p_partial:54/58",
+   "f2p_partial:46/58"
+  ]
+ }
+}

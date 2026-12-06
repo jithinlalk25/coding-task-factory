@@ -1,0 +1,58 @@
+{
+ "task": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+ "flags": {
+  "tests": 4,
+  "gold": 0,
+  "today": 0
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "gold_ok": true,
+   "repair_tries": 0,
+   "spec_repaired": false,
+   "differing": 2,
+   "verdict_counts": {
+    "gold": 1,
+    "other": 1,
+    "none": 0,
+    "unspecified": 0
+   },
+   "error": null,
+   "left": {
+    "gold": 1,
+    "today": 0
+   }
+  },
+  {
+   "round": 2,
+   "gold_ok": true,
+   "repair_tries": 0,
+   "spec_repaired": false,
+   "differing": 2,
+   "verdict_counts": {
+    "gold": 2,
+    "other": 0,
+    "none": 0,
+    "unspecified": 0
+   },
+   "error": null,
+   "left": {
+    "gold": 0,
+    "today": 0
+   }
+  }
+ ],
+ "status": "repaired",
+ "result_stands": false,
+ "f2p_before": 71,
+ "f2p_after": 67,
+ "tests_changed": true,
+ "spec_changed": false,
+ "structure": [],
+ "trace_untraceable": [],
+ "mutation": {
+  "ok": true,
+  "kill_rate": 0.8
+ }
+}

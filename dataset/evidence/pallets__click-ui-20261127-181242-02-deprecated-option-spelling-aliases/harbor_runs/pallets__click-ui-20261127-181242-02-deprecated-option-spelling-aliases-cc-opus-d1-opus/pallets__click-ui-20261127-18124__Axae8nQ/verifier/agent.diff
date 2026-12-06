@@ -1,0 +1,462 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..620ca47 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -340,6 +340,7 @@ class Context:
+     _depth: int
+     _parameter_source: dict[str, ParameterSource]
+     _param_default_explicit: dict[str, bool]
++    _deprecated_spelling: dict[Parameter, tuple[str, str] | None]
+     _exit_stack: ExitStack
+ 
+     def __init__(
+@@ -515,6 +516,10 @@ class Context:
+         # tie-break feature-switch groups where multiple options share a parameter name
+         # and both fall back to their default value.
+         self._param_default_explicit = {}
++        # The last spelling used on the command line by each option: the
++        # ``(alias, replacement)`` of a deprecated alias, or ``None`` for one of
++        # the option's own names.
++        self._deprecated_spelling = {}
+         self._exit_stack = ExitStack()
+ 
+     @property
+@@ -1186,7 +1191,11 @@ class Command:
+         """
+         all_names = dict.fromkeys(ctx.help_option_names)
+         for param in self.params:
+-            for name in (*param.opts, *param.secondary_opts):
++            for name in (
++                *param.opts,
++                *param.secondary_opts,
++                *getattr(param, "_deprecated_alias_names", ()),
++            ):
+                 all_names.pop(name, None)
+         return list(all_names)
+ 
+@@ -1370,6 +1379,9 @@ class Command:
+ 
+         parser = self.make_parser(ctx)
+         opts, args, param_order = parser.parse_args(args=args)
++        self._process_deprecated_spellings(
++            ctx, getattr(parser, "_spelling_uses", ())
++        )
+ 
+         for param in iter_params_for_processing(param_order, self.get_params(ctx)):
+             _, args = param.handle_parse_result(ctx, opts, args)
+@@ -1394,9 +1406,38 @@ class Command:
+             )
+ 
+         ctx.args = args
+-        ctx._opt_prefixes.update(parser._opt_prefixes)
++        ctx._opt_prefixes.update(
++            getattr(parser, "_primary_opt_prefixes", parser._opt_prefixes)
++        )
+         return args
+ 
++    def _process_deprecated_spellings(
++        self,
++        ctx: Context,
++        uses: cabc.Iterable[tuple[Parameter, str | None, str | None]],
++    ) -> None:
++        """Remember the last spelling used by each option, and warn once
++        about each deprecated alias that appeared on the command line.
++        """
++        warned: dict[str, str] = {}
++
++        for param, alias, replacement in uses:
++            if alias is None or replacement is None:
++                ctx._deprecated_spelling[param] = None
++            else:
++                ctx._deprecated_spelling[param] = (alias, replacement)
++                warned.setdefault(alias, replacement)
++
++        if ctx.resilient_parsing:
++            return
++
++        for alias, replacement in warned.items():
++            message = _(
++                "DeprecationWarning: The option {alias} is deprecated,"
++                " use {replacement} instead."
++            ).format(alias=f"'{alias}'", replacement=f"'{replacement}'")
++            echo(style(message, fg="red"), err=True)
++
+     def invoke(self, ctx: Context) -> t.Any:
+         """Given a context, this invokes the attached callback (if it exists)
+         in the right way.
+@@ -2809,8 +2850,18 @@ class Parameter(ABC):
+             # Process the value through the parameter's type.
+             try:
+                 value = self.process_value(ctx, value)
+-            except Exception:
++            except Exception as e:
+                 if not ctx.resilient_parsing:
++                    if (
++                        isinstance(e, BadParameter)
++                        and not isinstance(e, MissingParameter)
++                        and e.param_hint is None
++                        and e.param in (None, self)
++                        and source == ParameterSource.COMMANDLINE
++                    ):
++                        hint = self._deprecated_alias_hint(ctx)
++                        if hint is not None:
++                            e.param_hint = hint
+                     raise
+                 # In resilient parsing mode, we do not want to fail the command if the
+                 # value is incompatible with the parameter type, so we reset the value
+@@ -2848,6 +2899,13 @@ class Parameter(ABC):
+ 
+         return value, args
+ 
++    def _deprecated_alias_hint(self, ctx: Context) -> str | None:
++        """The error hint naming the deprecated alias last used on the
++        command line for this parameter, or ``None`` if the last spelling
++        was not a deprecated alias.
++        """
++        return None
++
+     def get_help_record(self, ctx: Context) -> tuple[str, str] | None:
+         return None
+ 
+@@ -2932,8 +2990,18 @@ class Option(Parameter):
+                                context.
+     :param help: the help string.
+     :param hidden: hide this option from help outputs.
++    :param deprecated_opts: Old spellings that are still accepted on the
++        command line, but print a deprecation warning naming the spelling
++        that replaces them. They are not shown in help, usage, completion,
++        or suggestions. For a boolean flag with secondary options, an entry
++        may be split like a declaration (``"--colour/--no-colour"``); the
++        left side means ``True`` and the right side ``False``, either side
++        may be empty.
+     :param attrs: Other command arguments described in :class:`Parameter`.
+ 
++    .. versionchanged:: 8.6.0
++        Added the ``deprecated_opts`` parameter.
++
+     .. versionchanged:: 8.4.0
+         Non-basic ``flag_value`` types (not ``str``, ``int``, ``float``, or
+         ``bool``) are passed through unchanged instead of being stringified.
+@@ -2979,6 +3047,7 @@ class Option(Parameter):
+     show_default: bool | str | None
+     show_choices: bool
+     show_envvar: bool
++    deprecated_opts: list[str]
+ 
+     def __init__(
+         self,
+@@ -2999,8 +3068,14 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        deprecated_opts: cabc.Sequence[str] | None = None,
+         **attrs: t.Any,
+     ) -> None:
++        if isinstance(deprecated_opts, str):
++            raise TypeError(
++                "'deprecated_opts' must be a sequence of strings, not a string."
++            )
++
+         super().__init__(
+             param_decls,
+             type=type,
+@@ -3057,6 +3132,94 @@ class Option(Parameter):
+         # Phase 5: validate. Raises on illegal kwarg combinations.
+         self._validate(prompt, deprecated)
+ 
++        # Phase 6: deprecated alternative spellings.
++        self.deprecated_opts = list(deprecated_opts) if deprecated_opts else []
++        self._deprecated_true, self._deprecated_false = self._parse_deprecated_opts(
++            self.deprecated_opts
++        )
++
++    def _parse_deprecated_opts(
++        self, entries: cabc.Sequence[str]
++    ) -> tuple[list[str], list[str]]:
++        """Split and validate :attr:`deprecated_opts` into the aliases that
++        activate the option (or its ``True`` side) and the aliases of the
++        secondary (``False``) side of a boolean flag.
++        """
++        own = {*self.opts, *self.secondary_opts}
++        split_allowed = self.is_bool_flag and bool(self.secondary_opts)
++        true_side: list[str] = []
++        false_side: list[str] = []
++
++        def check(alias: str) -> None:
++            if not isinstance(alias, str):
++                raise TypeError(
++                    f"'deprecated_opts' entries must be strings, got {alias!r}."
++                )
++            if not alias or alias[:1].isalnum():
++                raise ValueError(
++                    f"Invalid start character for deprecated option {alias!r}."
++                )
++            if alias in own:
++                raise ValueError(
++                    f"Deprecated option {alias!r} is already a name of the option"
++                    f" {self.name!r}."
++                )
++
++        for entry in entries:
++            check(entry)
++            split_char = ";" if entry[:1] == "/" else "/"
++
++            if split_char not in entry:
++                true_side.append(entry)
++                continue
++
++            if not split_allowed:
++                raise TypeError(
++                    f"Deprecated option {entry!r} declares a secondary spelling,"
++                    " which is only valid for a boolean flag with secondary"
++                    " options."
++                )
++
++            first, second = (x.strip() for x in entry.split(split_char, 1))
++
++            if first:
++                check(first)
++                true_side.append(first)
++
++            if second:
++                check(second)
++                false_side.append(second)
++
++        return true_side, false_side
++
++    @property
++    def _deprecated_alias_names(self) -> list[str]:
++        return [*self._deprecated_true, *self._deprecated_false]
++
++    def _deprecated_replacement(self, secondary: bool) -> str:
++        names = self.secondary_opts if secondary else self.opts
++        if not names:
++            return self.name
++        # ``max`` returns the first of equally long names, so ties go to the
++        # spelling declared first.
++        return max(names, key=len)
++
++    def _deprecated_alias_hint(self, ctx: Context) -> str | None:
++        used = ctx._deprecated_spelling.get(self)
++
++        if used is None:
++            return None
++
++        alias, replacement = used
++        hint = f"'{alias}' (deprecated alias of '{replacement}')"
++
++        if self.show_envvar and self.envvar:
++            envvars = [self.envvar] if isinstance(self.envvar, str) else self.envvar
++            var_str = ", ".join(f"'{var}'" for var in envvars)
++            hint += f" (env var: {var_str})"
++
++        return hint
++
+     @property
+     def is_bool_flag(self) -> bool:
+         """``True`` when this option is a flag with a boolean type.
+@@ -3333,6 +3496,41 @@ class Option(Parameter):
+         if self.is_flag:
+             action = f"{action}_const"
+ 
++        self._add_primary_to_parser(parser, action)
++
++        for alias in self._deprecated_true:
++            self._add_alias_to_parser(parser, alias, action, secondary=False)
++
++        for alias in self._deprecated_false:
++            self._add_alias_to_parser(parser, alias, action, secondary=True)
++
++    def _add_alias_to_parser(
++        self, parser: _OptionParser, alias: str, action: str, secondary: bool
++    ) -> None:
++        if self.is_flag:
++            if secondary:
++                const = False
++            elif self.is_bool_flag and self.secondary_opts:
++                const = True
++            else:
++                const = self.flag_activation_value
++            nargs = 1
++        else:
++            const = None
++            nargs = self.nargs
++
++        parser._add_deprecated_alias(
++            obj=self,
++            alias=alias,
++            replacement=self._deprecated_replacement(secondary),
++            dest=self.name,
++            action=action,
++            nargs=nargs,
++            const=const,
++        )
++
++    def _add_primary_to_parser(self, parser: _OptionParser, action: str) -> None:
++        if self.is_flag:
+             if self.is_bool_flag and self.secondary_opts:
+                 parser.add_option(
+                     obj=self, opts=self.opts, dest=self.name, action=action, const=True
+@@ -3730,6 +3928,9 @@ class Argument(Parameter):
+         if "multiple" in attrs:
+             raise TypeError("__init__() got an unexpected keyword argument 'multiple'.")
+ 
++        if "deprecated_opts" in attrs:
++            raise TypeError("'deprecated_opts' is only valid for options.")
++
+         super().__init__(param_decls, required=required, help=help, **attrs)
+ 
+     @property
+diff --git a/src/click/parser.py b/src/click/parser.py
+index 4fcbf7c..6663cba 100644
+--- a/src/click/parser.py
++++ b/src/click/parser.py
+@@ -161,6 +161,10 @@ class _Option:
+         self.nargs = nargs
+         self.const = const
+         self.obj = obj
++        #: The spelling as declared when this entry is a deprecated alias of
++        #: the option, with the spelling that replaces it.
++        self.deprecated_alias: str | None = None
++        self.replacement: str | None = None
+ 
+     @property
+     def takes_value(self) -> bool:
+@@ -219,6 +223,9 @@ class _ParsingState:
+         self.largs: list[str] = []
+         self.rargs = rargs
+         self.order: list[CoreParameter] = []
++        #: ``(param, deprecated alias or None, replacement or None)`` for every
++        #: option occurrence, in command line order.
++        self.spellings: list[tuple[CoreParameter, str | None, str | None]] = []
+ 
+ 
+ class _OptionParser:
+@@ -260,7 +267,14 @@ class _OptionParser:
+         self._short_opt: dict[str, _Option] = {}
+         self._long_opt: dict[str, _Option] = {}
+         self._opt_prefixes = {"-", "--"}
++        # Prefixes introduced by primary option names only. Deprecated
++        # aliases may add prefixes the parser must recognize, but which are
++        # not advertised (for example to shell completion).
++        self._primary_opt_prefixes = {"-", "--"}
++        # Normalized option strings currently registered as deprecated aliases.
++        self._deprecated_alias_opts: set[str] = set()
+         self._args: list[_Argument] = []
++        self._spelling_uses: list[tuple[CoreParameter, str | None, str | None]] = []
+ 
+     def add_option(
+         self,
+@@ -282,10 +296,41 @@ class _OptionParser:
+         opts = [_normalize_opt(opt, self.ctx) for opt in opts]
+         option = _Option(obj, opts, dest, action=action, nargs=nargs, const=const)
+         self._opt_prefixes.update(option.prefixes)
++        self._primary_opt_prefixes.update(option.prefixes)
++        self._register(option)
++
++    def _add_deprecated_alias(
++        self,
++        obj: CoreOption,
++        alias: str,
++        replacement: str,
++        dest: str | None,
++        action: str | None = None,
++        nargs: int = 1,
++        const: t.Any | None = None,
++    ) -> None:
++        """Register ``alias`` as a deprecated spelling of an option. It
++        parses like the option itself, but its use is recorded so the
++        command can warn about it, and it is never offered as a suggestion.
++        """
++        norm = _normalize_opt(alias, self.ctx)
++        option = _Option(obj, [norm], dest, action=action, nargs=nargs, const=const)
++        option.deprecated_alias = alias
++        option.replacement = replacement
++        self._opt_prefixes.update(option.prefixes)
++        self._register(option)
++
++    def _register(self, option: _Option) -> None:
++        is_alias = option.deprecated_alias is not None
+         for opt in option._short_opts:
+             self._short_opt[opt] = option
+         for opt in option._long_opts:
+             self._long_opt[opt] = option
++        for opt in (*option._short_opts, *option._long_opts):
++            if is_alias:
++                self._deprecated_alias_opts.add(opt)
++            else:
++                self._deprecated_alias_opts.discard(opt)
+ 
+     def add_argument(self, obj: CoreArgument, dest: str | None, nargs: int = 1) -> None:
+         """Adds a positional argument named `dest` to the parser.
+@@ -305,6 +350,7 @@ class _OptionParser:
+         will be memorized multiple times as well.
+         """
+         state = _ParsingState(args)
++        self._spelling_uses = state.spellings
+         try:
+             self._process_args_for_options(state)
+             self._process_args_for_args(state)
+@@ -313,6 +359,14 @@ class _OptionParser:
+                 raise
+         return state.opts, state.largs, state.order
+ 
++    def _process_option(
++        self, option: _Option, value: t.Any, state: _ParsingState
++    ) -> None:
++        option.process(value, state)
++        state.spellings.append(
++            (option.obj, option.deprecated_alias, option.replacement)
++        )
++
+     def _process_args_for_args(self, state: _ParsingState) -> None:
+         pargs, args = _unpack_args(
+             state.largs + state.rargs, [x.nargs for x in self._args]
+@@ -364,7 +418,13 @@ class _OptionParser:
+         self, opt: str, explicit_value: str | None, state: _ParsingState
+     ) -> None:
+         if opt not in self._long_opt:
+-            raise NoSuchOption(opt, possibilities=self._long_opt, ctx=self.ctx)
++            raise NoSuchOption(
++                opt,
++                possibilities=[
++                    x for x in self._long_opt if x not in self._deprecated_alias_opts
++                ],
++                ctx=self.ctx,
++            )
+ 
+         option = self._long_opt[opt]
+         if option.takes_value:
+@@ -385,7 +445,7 @@ class _OptionParser:
+         else:
+             value = UNSET
+ 
+-        option.process(value, state)
++        self._process_option(option, value, state)
+ 
+     def _match_short_opt(self, arg: str, state: _ParsingState) -> None:
+         stop = False
+@@ -415,7 +475,7 @@ class _OptionParser:
+             else:
+                 value = UNSET
+ 
+-            option.process(value, state)
++            self._process_option(option, value, state)
+ 
+             if stop:
+                 break
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 9cf2314..63389a3 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -685,7 +685,9 @@ def _is_incomplete_option(ctx: Context, args: list[str], param: Parameter) -> bo
+             last_option = arg
+             break
+ 
+-    return last_option is not None and last_option in param.opts
++    return last_option is not None and (
++        last_option in param.opts or last_option in param._deprecated_alias_names
++    )
+ 
+ 
+ def _resolve_context(

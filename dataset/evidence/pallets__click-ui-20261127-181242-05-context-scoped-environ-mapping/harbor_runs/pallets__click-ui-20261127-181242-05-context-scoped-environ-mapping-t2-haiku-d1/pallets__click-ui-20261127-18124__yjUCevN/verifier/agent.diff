@@ -1,0 +1,168 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..332517a 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -40,6 +40,7 @@ from .exceptions import UsageError as UsageError
+ from .formatting import HelpFormatter as HelpFormatter
+ from .formatting import wrap_text as wrap_text
+ from .globals import get_current_context as get_current_context
++from .globals import get_current_environ as get_current_environ
+ from .termui import clear as clear
+ from .termui import confirm as confirm
+ from .termui import echo_via_pager as echo_via_pager
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..b5bdba9 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -336,6 +336,7 @@ class Context:
+     auto_envvar_prefix: str | None
+     color: bool | None
+     show_default: bool | None
++    environ: cabc.Mapping[str, str] | None
+     _close_callbacks: list[t.Callable[[], t.Any]]
+     _depth: int
+     _parameter_source: dict[str, ParameterSource]
+@@ -360,6 +361,7 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        environ: cabc.Mapping[str, str] | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -504,6 +506,11 @@ class Context:
+         if show_default is None and parent is not None:
+             show_default = parent.show_default
+ 
++        #: Mapping used for envvar lookups. ``None`` means ``os.environ`` is used.
++        if environ is None and parent is not None:
++            environ = parent.environ
++        self.environ = environ
++
+         #: Show option default values when formatting help text.
+         self.show_default = show_default
+ 
+@@ -550,6 +557,14 @@ class Context:
+             "auto_envvar_prefix": self.auto_envvar_prefix,
+         }
+ 
++    def _envvar_source(self) -> cabc.Mapping[str, str]:
++        """The mapping used for envvar lookups: ``environ`` if set, otherwise
++        ``os.environ`` read live.
++        """
++        if self.environ is not None:
++            return self.environ
++        return os.environ
++
+     def __enter__(self) -> Self:
+         self._depth += 1
+         push_context(self)
+@@ -2728,13 +2743,13 @@ class Parameter(ABC):
+             return None
+ 
+         if isinstance(self.envvar, str):
+-            rv = os.environ.get(self.envvar)
++            rv = ctx._envvar_source().get(self.envvar)
+ 
+             if rv:
+                 return rv
+         else:
+             for envvar in self.envvar:
+-                rv = os.environ.get(envvar)
++                rv = ctx._envvar_source().get(envvar)
+ 
+                 # Return the first non-empty value of the list of environment variables.
+                 if rv:
+@@ -3569,7 +3584,7 @@ class Option(Parameter):
+ 
+         if self.allow_from_autoenv and ctx.auto_envvar_prefix is not None and self.name:
+             envvar = f"{ctx.auto_envvar_prefix}_{self.name.upper()}"
+-            rv = os.environ.get(envvar)
++            rv = ctx._envvar_source().get(envvar)
+ 
+             if rv:
+                 return rv
+diff --git a/src/click/globals.py b/src/click/globals.py
+index a2f9172..1a3256f 100644
+--- a/src/click/globals.py
++++ b/src/click/globals.py
+@@ -1,5 +1,7 @@
+ from __future__ import annotations
+ 
++import collections.abc as cabc
++import os
+ import typing as t
+ from threading import local
+ 
+@@ -41,6 +43,18 @@ def get_current_context(silent: bool = False) -> Context | None:
+     return None
+ 
+ 
++def get_current_environ() -> cabc.Mapping[str, str]:
++    """Returns the environment mapping of the active context if it has one,
++    otherwise the ``os.environ`` object.
++    """
++    ctx = get_current_context(silent=True)
++
++    if ctx is not None and ctx.environ is not None:
++        return ctx.environ
++
++    return os.environ
++
++
+ def push_context(ctx: Context) -> None:
+     """Pushes a new context to the current stack."""
+     _local.__dict__.setdefault("stack", []).append(ctx)
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..8f48fe3 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -363,7 +363,12 @@ class CliRunner:
+         echo_stdin: bool = False,
+         catch_exceptions: bool = True,
+         capture: CaptureMode = "sys",
++        env_mode: str = "os",
+     ) -> None:
++        if env_mode not in {"os", "context"}:
++            raise ValueError(
++                f"env_mode={env_mode!r} is not valid. Choose from 'os' or 'context'."
++            )
+         if capture not in {"sys", "fd"}:
+             raise ValueError(
+                 f"capture={capture!r} is not valid. Choose from 'sys' or 'fd'."
+@@ -377,6 +382,7 @@ class CliRunner:
+         self.echo_stdin = echo_stdin
+         self.catch_exceptions = catch_exceptions
+         self.capture = capture
++        self.env_mode = env_mode
+ 
+     def get_default_prog_name(self, cli: Command) -> str:
+         """Given a command object it will return the default program name
+@@ -562,7 +568,7 @@ class CliRunner:
+ 
+         old_env = {}
+         try:
+-            for key, value in env.items():
++            for key, value in (env.items() if self.env_mode == "os" else ()):
+                 old_env[key] = os.environ.get(key)
+                 if value is None:
+                     try:
+@@ -645,6 +651,18 @@ class CliRunner:
+             The result object has the ``exc_info`` attribute with the
+             traceback if available.
+         """
++        if self.env_mode == "context":
++            base = extra.pop("environ", None)
++            environ = dict(base) if base is not None else dict(os.environ)
++            overrides = {**self.env, **(env or {})}
++            for key, value in overrides.items():
++                if value is None:
++                    environ.pop(key, None)
++                else:
++                    environ[key] = value
++            extra["environ"] = environ
++            env = None
++
+         exc_info = None
+         if catch_exceptions is None:
+             catch_exceptions = self.catch_exceptions

@@ -1,0 +1,667 @@
+{
+ "cells": [
+  {
+   "name": "commands_decorators_help",
+   "description": "A command/group-level feature declared through decorators, applied in dispatch (core: Group, Context, resolve_command, invoke) and visible in help listings and usage (formatting).",
+   "files": [
+    "decorators.py",
+    "core.py",
+    "formatting.py",
+    "shell_completion.py"
+   ],
+   "tasks": [
+    "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+    "pallets__click-ui-20261203-095633-04-group-default-command-dispatch"
+   ]
+  },
+  {
+   "name": "context_config_inheritance",
+   "description": "Configuration flowing through the context tree: context_settings, default_map, auto_envvar_prefix, obj/meta and their inheritance (core: Context, make_context, invoke), the decorators that declare them, and how CliRunner invokes with them (testing).",
+   "files": [
+    "core.py",
+    "decorators.py",
+    "testing.py",
+    "globals.py"
+   ],
+   "tasks": [
+    "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping",
+    "pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors"
+   ]
+  },
+  {
+   "name": "output_styling_streams",
+   "description": "Output and styling: echo/secho/style and colour handling (termui, utils), how CliRunner captures and reports output (testing: Result, color, streams) and how help text is wrapped and styled (formatting).",
+   "files": [
+    "termui.py",
+    "utils.py",
+    "testing.py",
+    "formatting.py"
+   ],
+   "tasks": [
+    "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks"
+   ]
+  },
+  {
+   "name": "parser_usage_errors",
+   "description": "Low-level option parsing (parser: _OptionParser, _Option, prefixes, nargs), how Click wires parameters into it (core) and the usage errors it raises (exceptions).",
+   "files": [
+    "parser.py",
+    "core.py",
+    "exceptions.py"
+   ],
+   "tasks": [
+    "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+    "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values"
+   ]
+  },
+  {
+   "name": "runner_prompts",
+   "description": "Prompting and output under test: CliRunner and Result (testing), prompt/confirm/echo (termui), and Option prompting in core.",
+   "files": [
+    "testing.py",
+    "termui.py",
+    "core.py"
+   ],
+   "tasks": [
+    "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+    "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers"
+   ]
+  },
+  {
+   "name": "types_errors_help",
+   "description": "A ParamType-level feature spanning conversion and validation (types), how failures are reported (exceptions: BadParameter/UsageError messages, format_message, exit codes) and how the type shows up in help and metavars (core, formatting).",
+   "files": [
+    "types.py",
+    "exceptions.py",
+    "core.py",
+    "formatting.py"
+   ],
+   "tasks": [
+    "pallets__click-ui-20261127-181242-01-named-tuple-type-fields",
+    "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows",
+    "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+    "pallets__click-ui-20261203-095633-08-param-type-input-hints"
+   ]
+  },
+  {
+   "name": "value_help_completion",
+   "description": "A parameter-level feature that must stay consistent across value resolution (core: Option/Parameter, ParameterSource), help rendering (formatting: HelpFormatter, plus get_help_record) and shell completion (shell_completion: CompletionItem, ShellComplete, _resolve_context).",
+   "files": [
+    "core.py",
+    "formatting.py",
+    "shell_completion.py",
+    "types.py"
+   ],
+   "tasks": [
+    "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+    "pallets__click-ui-20261203-095633-03-path-suffix-restrictions"
+   ]
+  }
+ ],
+ "building_blocks": [
+  {
+   "name": "context_setting",
+   "description": "a new setting or mode stored on Context and inherited by child contexts (a context_settings key, a Context attribute, a flag passed down to subcommands)",
+   "cells": [
+    "context_config_inheritance"
+   ],
+   "tasks": [
+    "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping",
+    "pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors"
+   ]
+  },
+  {
+   "name": "parameter_option",
+   "description": "a new argument or behaviour of Option, Argument or Parameter (declaration, value processing, defaults, envvars, callbacks)",
+   "cells": null,
+   "tasks": [
+    "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+    "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values"
+   ]
+  },
+  {
+   "name": "param_type",
+   "description": "a new ParamType or a new capability of an existing type (Choice, Path, File, IntRange, DateTime, Tuple, ...)",
+   "cells": null,
+   "tasks": [
+    "pallets__click-ui-20261127-181242-01-named-tuple-type-fields",
+    "pallets__click-ui-20261203-095633-03-path-suffix-restrictions"
+   ]
+  },
+  {
+   "name": "command_group",
+   "description": "a new argument or behaviour of Command or Group (dispatch, lookup, listing, chaining, result handling)",
+   "cells": null,
+   "tasks": [
+    "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+    "pallets__click-ui-20261203-095633-04-group-default-command-dispatch"
+   ]
+  },
+  {
+   "name": "runner_result",
+   "description": "a new capability of CliRunner or Result (isolation, captured streams, inputs, records of what happened)",
+   "cells": null,
+   "tasks": [
+    "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+    "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers"
+   ]
+  },
+  {
+   "name": "terminal_io",
+   "description": "a new behaviour of prompt, confirm, echo, style, pager, progress bar or other terminal helpers",
+   "cells": null,
+   "tasks": [
+    "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+    "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks"
+   ]
+  },
+  {
+   "name": "help_rendering",
+   "description": "a new way help pages, usage lines or error messages are built or formatted",
+   "cells": null,
+   "tasks": [
+    "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows",
+    "pallets__click-ui-20261203-095633-08-param-type-input-hints"
+   ]
+  },
+  {
+   "name": "completion",
+   "description": "a new shell completion behaviour (items, resolution, shells)",
+   "cells": null,
+   "tasks": [
+    "pallets__click-ui-20261127-181242-03-complete-effective-default-values"
+   ]
+  }
+ ],
+ "tasks": [
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-01-named-tuple-type-fields",
+   "cell": "types_errors_help",
+   "building_block": "param_type",
+   "shape": "composite",
+   "run": "ui-20261127-181242",
+   "title": "Named fields for click.Tuple: field metavars, labelled field errors and named-tuple values",
+   "files_touched": [
+    "src/click/core.py",
+    "src/click/exceptions.py",
+    "src/click/types.py"
+   ],
+   "planned_files": [
+    "src/click/types.py",
+    "src/click/exceptions.py",
+    "src/click/core.py"
+   ],
+   "gold": {
+    "files": 3,
+    "hunks": 11,
+    "added": 167,
+    "removed": 7
+   },
+   "f2p": 70,
+   "certified_hard": false
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+   "cell": "parser_usage_errors",
+   "building_block": "parameter_option",
+   "shape": "composite",
+   "run": "ui-20261127-181242",
+   "title": "Option(deprecated_opts=...): deprecated alias spellings that parse, warn, stay hidden and show up in error hints",
+   "files_touched": [
+    "src/click/core.py",
+    "src/click/parser.py"
+   ],
+   "planned_files": [
+    "src/click/parser.py",
+    "src/click/core.py",
+    "src/click/exceptions.py"
+   ],
+   "gold": {
+    "files": 2,
+    "hunks": 23,
+    "added": 259,
+    "removed": 10
+   },
+   "f2p": 69,
+   "certified_hard": false
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+   "cell": "value_help_completion",
+   "building_block": "completion",
+   "shape": "composite",
+   "run": "ui-20261127-181242",
+   "title": "Command(complete_defaults=...): offer a parameter's effective fallback value as the first shell completion item",
+   "files_touched": [
+    "src/click/core.py",
+    "src/click/shell_completion.py",
+    "src/click/types.py"
+   ],
+   "planned_files": [
+    "src/click/core.py",
+    "src/click/shell_completion.py",
+    "src/click/types.py"
+   ],
+   "gold": {
+    "files": 3,
+    "hunks": 10,
+    "added": 193,
+    "removed": 1
+   },
+   "f2p": 67,
+   "certified_hard": true
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+   "cell": "commands_decorators_help",
+   "building_block": "command_group",
+   "shape": "composite",
+   "run": "ui-20261127-181242",
+   "title": "Command(aliases=...): extra command names that dispatch, list, complete and introspect consistently",
+   "files_touched": [
+    "src/click/core.py",
+    "src/click/formatting.py",
+    "src/click/shell_completion.py"
+   ],
+   "planned_files": [
+    "src/click/core.py",
+    "src/click/formatting.py",
+    "src/click/shell_completion.py"
+   ],
+   "gold": {
+    "files": 3,
+    "hunks": 26,
+    "added": 166,
+    "removed": 24
+   },
+   "f2p": 58,
+   "certified_hard": true
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping",
+   "cell": "context_config_inheritance",
+   "building_block": "context_setting",
+   "shape": "composite",
+   "run": "ui-20261127-181242",
+   "title": "Context(environ=...): an inherited environment mapping used for parameter envvar resolution, with a CliRunner mode that does not mutate os.environ",
+   "files_touched": [
+    "src/click/__init__.py",
+    "src/click/core.py",
+    "src/click/globals.py",
+    "src/click/testing.py"
+   ],
+   "planned_files": [
+    "src/click/core.py",
+    "src/click/globals.py",
+    "src/click/testing.py",
+    "src/click/__init__.py"
+   ],
+   "gold": {
+    "files": 4,
+    "hunks": 20,
+    "added": 115,
+    "removed": 3
+   },
+   "f2p": 59,
+   "certified_hard": false
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+   "cell": "runner_prompts",
+   "building_block": "runner_result",
+   "shape": "composite",
+   "run": "ui-20261127-181242",
+   "title": "Result.prompts: structured records of every prompt and confirm shown during CliRunner.invoke",
+   "files_touched": [
+    "src/click/core.py",
+    "src/click/termui.py",
+    "src/click/testing.py"
+   ],
+   "planned_files": [
+    "src/click/testing.py",
+    "src/click/termui.py",
+    "src/click/core.py"
+   ],
+   "gold": {
+    "files": 3,
+    "hunks": 19,
+    "added": 315,
+    "removed": 59
+   },
+   "f2p": 58,
+   "certified_hard": true
+  },
+  {
+   "instance_id": "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows",
+   "cell": "types_errors_help",
+   "building_block": "help_rendering",
+   "shape": "composite",
+   "run": "ui-20261127-181242",
+   "title": "Choice(help=...): per-value descriptions rendered as aligned detail rows in help pages, error messages, missing-value messages and completion",
+   "files_touched": [
+    "src/click/core.py",
+    "src/click/exceptions.py",
+    "src/click/formatting.py",
+    "src/click/types.py"
+   ],
+   "planned_files": [
+    "src/click/types.py",
+    "src/click/exceptions.py",
+    "src/click/core.py",
+    "src/click/formatting.py"
+   ],
+   "gold": {
+    "files": 4,
+    "hunks": 16,
+    "added": 235,
+    "removed": 33
+   },
+   "f2p": 54,
+   "certified_hard": false
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+   "cell": "types_errors_help",
+   "building_block": "terminal_io",
+   "shape": "composite",
+   "run": "ui-20261203-095633",
+   "title": "click.prompt(menu=True) and Option(prompt_menu=True): numbered selection menus for Choice prompts",
+   "files_touched": [
+    "src/click/core.py",
+    "src/click/formatting.py",
+    "src/click/termui.py",
+    "src/click/types.py"
+   ],
+   "planned_files": [
+    "src/click/types.py",
+    "src/click/formatting.py",
+    "src/click/core.py",
+    "src/click/termui.py"
+   ],
+   "gold": {
+    "files": 4,
+    "hunks": 17,
+    "added": 207,
+    "removed": 5
+   },
+   "f2p": 69,
+   "certified_hard": true
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values",
+   "cell": "parser_usage_errors",
+   "building_block": "parameter_option",
+   "shape": "composite",
+   "run": "ui-20261203-095633",
+   "title": "Option(require_equals=True): option values must be attached to the option token",
+   "files_touched": [
+    "src/click/__init__.py",
+    "src/click/core.py",
+    "src/click/exceptions.py",
+    "src/click/parser.py",
+    "src/click/shell_completion.py"
+   ],
+   "planned_files": [
+    "src/click/parser.py",
+    "src/click/core.py",
+    "src/click/exceptions.py",
+    "src/click/shell_completion.py",
+    "src/click/__init__.py"
+   ],
+   "gold": {
+    "files": 5,
+    "hunks": 17,
+    "added": 145,
+    "removed": 3
+   },
+   "f2p": 91,
+   "certified_hard": false
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-03-path-suffix-restrictions",
+   "cell": "value_help_completion",
+   "building_block": "param_type",
+   "shape": "composite",
+   "run": "ui-20261203-095633",
+   "title": "Path(suffixes=...): file-suffix restrictions that validate, document and complete consistently",
+   "files_touched": [
+    "src/click/core.py",
+    "src/click/shell_completion.py",
+    "src/click/types.py"
+   ],
+   "planned_files": [
+    "src/click/types.py",
+    "src/click/core.py",
+    "src/click/shell_completion.py"
+   ],
+   "gold": {
+    "files": 3,
+    "hunks": 16,
+    "added": 173,
+    "removed": 4
+   },
+   "f2p": 67,
+   "certified_hard": false
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-04-group-default-command-dispatch",
+   "cell": "commands_decorators_help",
+   "building_block": "command_group",
+   "shape": "composite",
+   "run": "ui-20261203-095633",
+   "title": "Group(default_command=...): a fallback subcommand that dispatches, lists, shows in usage and completes consistently",
+   "files_touched": [
+    "src/click/core.py",
+    "src/click/formatting.py"
+   ],
+   "planned_files": [
+    "src/click/core.py",
+    "src/click/formatting.py",
+    "src/click/shell_completion.py"
+   ],
+   "gold": {
+    "files": 2,
+    "hunks": 23,
+    "added": 298,
+    "removed": 24
+   },
+   "f2p": 62,
+   "certified_hard": true
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors",
+   "cell": "context_config_inheritance",
+   "building_block": "context_setting",
+   "shape": "composite",
+   "run": "ui-20261203-095633",
+   "title": "Context(inherit_default_map=...): fall back to ancestor default_map entries for parameter defaults",
+   "files_touched": [
+    "src/click/__init__.py",
+    "src/click/core.py",
+    "src/click/decorators.py",
+    "src/click/testing.py"
+   ],
+   "planned_files": [
+    "src/click/core.py",
+    "src/click/decorators.py",
+    "src/click/testing.py",
+    "src/click/__init__.py"
+   ],
+   "gold": {
+    "files": 4,
+    "hunks": 16,
+    "added": 142,
+    "removed": 6
+   },
+   "f2p": 62,
+   "certified_hard": false
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks",
+   "cell": "output_styling_streams",
+   "building_block": "terminal_io",
+   "shape": "composite",
+   "run": "ui-20261203-095633",
+   "title": "click.indent(): block-scoped output indentation for echo, prompts and help",
+   "files_touched": [
+    "src/click/__init__.py",
+    "src/click/_termui_impl.py",
+    "src/click/formatting.py",
+    "src/click/termui.py",
+    "src/click/testing.py",
+    "src/click/utils.py"
+   ],
+   "planned_files": [
+    "src/click/utils.py",
+    "src/click/termui.py",
+    "src/click/formatting.py",
+    "src/click/testing.py",
+    "src/click/__init__.py"
+   ],
+   "gold": {
+    "files": 6,
+    "hunks": 18,
+    "added": 243,
+    "removed": 11
+   },
+   "f2p": 47,
+   "certified_hard": false
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers",
+   "cell": "runner_prompts",
+   "building_block": "runner_result",
+   "shape": "composite",
+   "run": "ui-20261203-095633",
+   "title": "CliRunner.invoke(answers=...): answer prompts by name instead of by stdin line order",
+   "files_touched": [
+    "src/click/core.py",
+    "src/click/termui.py",
+    "src/click/testing.py"
+   ],
+   "planned_files": [
+    "src/click/testing.py",
+    "src/click/termui.py",
+    "src/click/core.py"
+   ],
+   "gold": {
+    "files": 3,
+    "hunks": 24,
+    "added": 157,
+    "removed": 4
+   },
+   "f2p": 57,
+   "certified_hard": false
+  },
+  {
+   "instance_id": "pallets__click-ui-20261203-095633-08-param-type-input-hints",
+   "cell": "types_errors_help",
+   "building_block": "help_rendering",
+   "shape": "composite",
+   "run": "ui-20261203-095633",
+   "title": "ParamType.get_input_hint(): one expected-input hint shown consistently in help rows, error messages, missing-value errors and prompt retries",
+   "files_touched": [
+    "src/click/core.py",
+    "src/click/exceptions.py",
+    "src/click/termui.py",
+    "src/click/types.py"
+   ],
+   "planned_files": [
+    "src/click/types.py",
+    "src/click/exceptions.py",
+    "src/click/core.py",
+    "src/click/termui.py"
+   ],
+   "gold": {
+    "files": 4,
+    "hunks": 15,
+    "added": 117,
+    "removed": 8
+   },
+   "f2p": 58,
+   "certified_hard": false
+  }
+ ],
+ "files": {
+  "src/click/__init__.py": [
+   "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping",
+   "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values",
+   "pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors",
+   "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks"
+  ],
+  "src/click/_termui_impl.py": [
+   "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks"
+  ],
+  "src/click/core.py": [
+   "pallets__click-ui-20261127-181242-01-named-tuple-type-fields",
+   "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+   "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+   "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+   "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping",
+   "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+   "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows",
+   "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+   "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values",
+   "pallets__click-ui-20261203-095633-03-path-suffix-restrictions",
+   "pallets__click-ui-20261203-095633-04-group-default-command-dispatch",
+   "pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors",
+   "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers",
+   "pallets__click-ui-20261203-095633-08-param-type-input-hints"
+  ],
+  "src/click/decorators.py": [
+   "pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors"
+  ],
+  "src/click/exceptions.py": [
+   "pallets__click-ui-20261127-181242-01-named-tuple-type-fields",
+   "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows",
+   "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values",
+   "pallets__click-ui-20261203-095633-08-param-type-input-hints"
+  ],
+  "src/click/formatting.py": [
+   "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+   "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows",
+   "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+   "pallets__click-ui-20261203-095633-04-group-default-command-dispatch",
+   "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks"
+  ],
+  "src/click/globals.py": [
+   "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping"
+  ],
+  "src/click/parser.py": [
+   "pallets__click-ui-20261127-181242-02-deprecated-option-spelling-aliases",
+   "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values"
+  ],
+  "src/click/shell_completion.py": [
+   "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+   "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+   "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values",
+   "pallets__click-ui-20261203-095633-03-path-suffix-restrictions"
+  ],
+  "src/click/termui.py": [
+   "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+   "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+   "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks",
+   "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers",
+   "pallets__click-ui-20261203-095633-08-param-type-input-hints"
+  ],
+  "src/click/testing.py": [
+   "pallets__click-ui-20261127-181242-05-context-scoped-environ-mapping",
+   "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+   "pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors",
+   "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks",
+   "pallets__click-ui-20261203-095633-07-cli-runner-named-prompt-answers"
+  ],
+  "src/click/types.py": [
+   "pallets__click-ui-20261127-181242-01-named-tuple-type-fields",
+   "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+   "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows",
+   "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+   "pallets__click-ui-20261203-095633-03-path-suffix-restrictions",
+   "pallets__click-ui-20261203-095633-08-param-type-input-hints"
+  ],
+  "src/click/utils.py": [
+   "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks"
+  ]
+ },
+ "dedupe_source": "plan-time dedupe gate against every earlier idea (evidence/_dataset/dedupe_report.json)"
+}

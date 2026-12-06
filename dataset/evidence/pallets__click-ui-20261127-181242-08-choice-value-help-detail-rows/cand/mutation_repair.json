@@ -1,0 +1,11 @@
+{
+ "survived": [
+  "src/click/types.py#7"
+ ],
+ "verdicts": {
+  "src/click/types.py#7": "unspecified"
+ },
+ "pruned": [
+  "src/click/types.py#7: def get_value_help("
+ ]
+}

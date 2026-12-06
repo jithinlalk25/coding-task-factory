@@ -1,0 +1,168 @@
+{
+    "id": "369d10a8-cc4a-438b-8523-81987406b2d5",
+    "task_name": "pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors",
+    "trial_name": "pallets__click-ui-20261203-09563__X4kyhsv",
+    "trial_uri": "file://coding-task-factory/runs/ui-20261203-095633/jobs/pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors-t2-haiku-d1/pallets__click-ui-20261203-09563__X4kyhsv",
+    "task_id": {
+        "path": "coding-task-factory/runs/ui-20261203-095633/tasks/pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors"
+    },
+    "source": null,
+    "task_checksum": "631bf0e04176014a949df1163ec3e261f5a14faaabd0999bbdf076e7f47ebc60",
+    "config": {
+        "task": {
+            "path": "coding-task-factory/runs/ui-20261203-095633/tasks/pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "pallets__click-ui-20261203-09563__X4kyhsv",
+        "trials_dir": "coding-task-factory/runs/ui-20261203-095633/jobs/pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors-t2-haiku-d1",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "terminus-2",
+            "import_path": null,
+            "model_name": "anthropic/claude-haiku-5-5",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "max_turns": 150
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "d2232adf-b480-41f8-8544-7c6d57819760",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "terminus-2",
+        "version": "2.0.0",
+        "model_info": {
+            "name": "claude-haiku-5-5",
+            "provider": "anthropic"
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 645293,
+        "n_cache_tokens": 607297,
+        "n_output_tokens": 47043,
+        "cost_usd": 0.03434086999999999,
+        "model_usage": {
+            "claude-haiku-5-5": {
+                "n_input_tokens": 645293,
+                "n_cache_tokens": 607297,
+                "n_output_tokens": 47043,
+                "cost_usd": 0.03434086999999999
+            }
+        },
+        "rollout_details": [],
+        "metadata": {
+            "n_episodes": 31,
+            "api_request_times_msec": [
+                1956.2089443206787,
+                2539.3049716949463,
+                3258.3038806915283,
+                3272.0608711242676,
+                4485.292911529541,
+                3804.4469356536865,
+                3634.540796279907,
+                3356.2328815460205,
+                50638.0090713501,
+                14154.537916183472,
+                6662.708044052124,
+                7747.801065444946,
+                4519.280910491943,
+                5477.3499965667725,
+                5372.0738887786865,
+                6462.38112449646,
+                5978.808879852295,
+                5496.217966079712,
+                4131.523847579956,
+                3099.9739170074463,
+                5875.330209732056,
+                3172.5211143493652,
+                11006.461143493652,
+                9978.446960449219,
+                16427.380323410034,
+                10239.309072494507,
+                14596.328973770142,
+                8705.811023712158,
+                5921.042203903198,
+                6823.045253753662,
+                8474.938154220581
+            ],
+            "summarization_count": 0
+        }
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 1.0
+        }
+    },
+    "verifier_environment_mode": "separate",
+    "exception_info": null,
+    "started_at": "2026-12-03T05:11:11.963253Z",
+    "finished_at": "2026-12-03T05:20:20.346156Z",
+    "environment_setup": {
+        "started_at": "2026-12-03T05:11:12.125577Z",
+        "finished_at": "2026-12-03T05:11:15.035097Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-03T05:11:15.035176Z",
+        "finished_at": "2026-12-03T05:11:26.353995Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-03T05:11:26.354186Z",
+        "finished_at": "2026-12-03T05:20:01.342548Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-03T05:20:05.551719Z",
+        "finished_at": "2026-12-03T05:20:20.346071Z"
+    },
+    "step_results": null
+}

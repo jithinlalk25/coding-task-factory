@@ -1,0 +1,205 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..2442b28 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -31,6 +31,7 @@ from .exceptions import MissingParameter
+ from .exceptions import NoArgsIsHelpError
+ from .exceptions import NoSuchCommand
+ from .exceptions import UsageError
++from .formatting import join_command_names
+ from .formatting import HelpFormatter
+ from .formatting import join_options
+ from .globals import pop_context
+@@ -360,8 +361,12 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        invoked_as: str | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
++        #: The raw token the user typed to invoke this context, which may
++        #: be an alias of ``info_name``. ``None`` if not applicable.
++        self.invoked_as: str | None = invoked_as
+         self.parent = parent
+         #: the :class:`Command` for this context.
+         self.command = command
+@@ -1047,6 +1052,7 @@ class Command:
+         no_args_is_help: bool = False,
+         hidden: bool = False,
+         deprecated: bool | str = False,
++        aliases: cabc.Sequence[str] | None = None,
+     ) -> None:
+         #: the name the command thinks it has.  Upon registering a command
+         #: on a :class:`Group` the group will default the command name
+@@ -1076,6 +1082,8 @@ class Command:
+         self.no_args_is_help = no_args_is_help
+         self.hidden = hidden
+         self.deprecated = deprecated
++        #: Alternative names for this command, in declared order.
++        self.aliases: tuple[str, ...] = tuple(aliases or ())
+ 
+     def to_info_dict(self, ctx: Context) -> dict[str, t.Any]:
+         return {
+@@ -1086,7 +1094,7 @@ class Command:
+             "short_help": self.short_help,
+             "hidden": self.hidden,
+             "deprecated": self.deprecated,
+-        }
++        } | ({"aliases": list(self.aliases)} if self.aliases else {})
+ 
+     def __repr__(self) -> str:
+         return f"<{self.__class__.__name__} {self.name}>"
+@@ -1452,11 +1460,21 @@ class Command:
+             ctx = ctx.parent
+ 
+             if isinstance(ctx.command, Group) and ctx.command.chain:
+-                results.extend(
+-                    CompletionItem(name, help=command.get_short_help_str())
+-                    for name, command in _complete_visible_commands(ctx, incomplete)
+-                    if name not in ctx._protected_args
+-                )
++                given = set(ctx._protected_args)
++                for name in ctx.command.list_commands(ctx):
++                    command = ctx.command.get_command(ctx, name)
++                    if command is None or command.hidden:
++                        continue
++                    help_text = command.get_short_help_str()
++                    if name.startswith(incomplete) and name not in given:
++                        results.append(
++                            CompletionItem(name, help=help_text, alias_of=None)
++                        )
++                    for alias in command.aliases:
++                        if alias.startswith(incomplete) and alias not in given:
++                            results.append(
++                                CompletionItem(alias, help=help_text, alias_of=name)
++                            )
+ 
+         return results
+ 
+@@ -1992,12 +2010,16 @@ class Group(Command):
+ 
+         # allow for 3 times the default spacing
+         if len(commands):
+-            limit = formatter.width - 6 - max(len(cmd[0]) for cmd in commands)
++            first_cols = [
++                (join_command_names(subcommand, cmd.aliases), cmd)
++                for subcommand, cmd in commands
++            ]
++            limit = formatter.width - 6 - max(len(c[0]) for c in first_cols)
+ 
+             rows = []
+-            for subcommand, cmd in commands:
++            for first, cmd in first_cols:
+                 help = cmd.get_short_help_str(limit)
+-                rows.append((subcommand, help))
++                rows.append((first, help))
+ 
+             if rows:
+                 with formatter.section(_("Commands")):
+@@ -2045,11 +2067,14 @@ class Group(Command):
+             # Make sure the context is entered so we do not clean up
+             # resources until the result processor has worked.
+             with ctx:
++                raw_token = args[0]
+                 cmd_name, cmd, args = self.resolve_command(ctx, args)
+                 assert cmd is not None
+                 ctx.invoked_subcommand = cmd_name
+                 super().invoke(ctx)
+-                sub_ctx = cmd.make_context(cmd_name, args, parent=ctx)
++                sub_ctx = cmd.make_context(
++                    cmd_name, args, parent=ctx, invoked_as=raw_token
++                )
+                 with sub_ctx:
+                     return _process_result(sub_ctx.command.invoke(sub_ctx))
+ 
+@@ -2067,12 +2092,14 @@ class Group(Command):
+             # is the list of all invoked subcommand's results.
+             contexts = []
+             while args:
++                raw_token = args[0]
+                 cmd_name, cmd, args = self.resolve_command(ctx, args)
+                 assert cmd is not None
+                 sub_ctx = cmd.make_context(
+                     cmd_name,
+                     args,
+                     parent=ctx,
++                    invoked_as=raw_token,
+                     allow_extra_args=True,
+                     allow_interspersed_args=False,
+                 )
+@@ -2085,6 +2112,21 @@ class Group(Command):
+                     rv.append(sub_ctx.command.invoke(sub_ctx))
+             return _process_result(rv)
+ 
++    def _find_alias(
++        self, ctx: Context, token: str
++    ) -> tuple[str | None, Command | None]:
++        normalize = ctx.token_normalize_func
++        want = normalize(token) if normalize is not None else token
++        for name in self.list_commands(ctx):
++            cmd = self.get_command(ctx, name)
++            if cmd is None:
++                continue
++            for alias in cmd.aliases:
++                got = normalize(alias) if normalize is not None else alias
++                if got == want:
++                    return name, cmd
++        return None, None
++
+     def resolve_command(
+         self, ctx: Context, args: list[str]
+     ) -> tuple[str | None, Command | None, list[str]]:
+@@ -2099,6 +2141,11 @@ class Group(Command):
+             cmd_name = ctx.token_normalize_func(cmd_name)
+             cmd = self.get_command(ctx, cmd_name)
+ 
++        if cmd is None:
++            alias_name, alias_cmd = self._find_alias(ctx, make_str(args[0]))
++            if alias_cmd is not None:
++                return alias_name, alias_cmd, args[1:]
++
+         # If we don't find the command we want to show an error message
+         # to the user that it was not provided.  However, there is
+         # something else we should do: if the first argument looks like
+@@ -2123,10 +2170,19 @@ class Group(Command):
+         """
+         from click.shell_completion import CompletionItem
+ 
+-        results = [
+-            CompletionItem(name, help=command.get_short_help_str())
+-            for name, command in _complete_visible_commands(ctx, incomplete)
+-        ]
++        results: list[CompletionItem] = []
++        for name in self.list_commands(ctx):
++            command = self.get_command(ctx, name)
++            if command is None or command.hidden:
++                continue
++            help_text = command.get_short_help_str()
++            if name.startswith(incomplete):
++                results.append(CompletionItem(name, help=help_text, alias_of=None))
++            for alias in command.aliases:
++                if alias.startswith(incomplete):
++                    results.append(
++                        CompletionItem(alias, help=help_text, alias_of=name)
++                    )
+         results.extend(super().shell_complete(ctx, incomplete))
+         return results
+ 
+diff --git a/src/click/formatting.py b/src/click/formatting.py
+index c4aa2de..0f4f435 100644
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -107,6 +107,13 @@ def wrap_text(
+     return "\n\n".join(rv)
+ 
+ 
++def join_command_names(name: str, aliases: cabc.Sequence[str]) -> str:
++    """Return the name followed by its aliases, e.g. ``remove (rm, del)``."""
++    if not aliases:
++        return name
++    return f"{name} ({', '.join(aliases)})"
++
++
+ class HelpFormatter:
+     """This class helps with formatting text-based help pages.  It's
+     usually just needed for very special internal cases, but it's also

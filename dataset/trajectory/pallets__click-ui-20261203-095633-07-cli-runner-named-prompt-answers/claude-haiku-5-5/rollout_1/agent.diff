@@ -1,0 +1,215 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..73efb8c 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -3531,7 +3531,7 @@ class Option(Parameter):
+             # get [Y/n] or [y/N] depending on the truthy value of the default.
+             else:
+                 default = bool(default)
+-            return confirm(self.prompt, default)
++            return confirm(self.prompt, default, name=self.name)
+ 
+         # If show_default is given, provide this to `prompt` as well,
+         # otherwise we use `prompt`'s default behavior
+@@ -3541,6 +3541,7 @@ class Option(Parameter):
+ 
+         return prompt(
+             self.prompt,
++            name=self.name,
+             # Use ``None`` to inform the prompt() function to reiterate until a valid
+             # value is provided by the user if we have no default.
+             default=self._hide_unset(default),
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..7fc0927 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -105,6 +105,20 @@ def _readline_prompt(func: t.Callable[[str], str], text: str, err: bool) -> str:
+     return func(text)
+ 
+ 
++_current_prompt: dict[str, str | None] = {"name": None}
++
++
++def _readline_named(
++    func: t.Callable[[str], str], text: str, err: bool, name: str | None
++) -> str:
++    previous = _current_prompt["name"]
++    _current_prompt["name"] = name
++    try:
++        return _readline_prompt(func, text, err)
++    finally:
++        _current_prompt["name"] = previous
++
++
+ def _build_prompt(
+     text: str,
+     suffix: str,
+@@ -147,6 +161,8 @@ def prompt(
+     show_default: bool | str = True,
+     err: bool = False,
+     show_choices: bool = True,
++    *,
++    name: str | None = None,
+ ) -> str: ...
+ 
+ 
+@@ -162,6 +178,8 @@ def prompt(
+     show_default: bool | str = True,
+     err: bool = False,
+     show_choices: bool = True,
++    *,
++    name: str | None = None,
+ ) -> V: ...
+ 
+ 
+@@ -176,6 +194,8 @@ def prompt(
+     show_default: bool | str = True,
+     err: bool = False,
+     show_choices: bool = True,
++    *,
++    name: str | None = None,
+ ) -> V:
+     """Prompts a user for input.  This is a convenience function that can
+     be used to prompt a user for input later.
+@@ -235,7 +255,7 @@ def prompt(
+     def prompt_func(text: str) -> str:
+         f = hidden_prompt_func if hide_input else visible_prompt_func
+         try:
+-            return _readline_prompt(f, text, err)
++            return _readline_named(f, text, err, name)
+         except (KeyboardInterrupt, EOFError):
+             # getpass doesn't print a newline if the user aborts input with ^C.
+             # Allegedly this behavior is inherited from getpass(3).
+@@ -293,6 +313,8 @@ def confirm(
+     prompt_suffix: str = ": ",
+     show_default: bool = True,
+     err: bool = False,
++    *,
++    name: str | None = None,
+ ) -> bool:
+     """Prompts for confirmation (yes/no question).
+ 
+@@ -327,7 +349,11 @@ def confirm(
+ 
+     while True:
+         try:
+-            value = _readline_prompt(visible_prompt_func, prompt, err).lower().strip()
++            value = (
++                _readline_named(visible_prompt_func, prompt, err, name)
++                .lower()
++                .strip()
++            )
+         except (KeyboardInterrupt, EOFError):
+             raise Abort() from None
+         if value in ("y", "yes"):
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..297fd4c 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -228,6 +228,31 @@ def make_input_stream(
+     return io.BytesIO(input)
+ 
+ 
++def _normalize_answers(answers):
++    if answers is None:
++        return {}
++    if not isinstance(answers, cabc.Mapping):
++        raise TypeError('answers must be a mapping of prompt names to answers')
++    out = {}
++    for name, value in answers.items():
++        if isinstance(value, str):
++            out[name] = [value]
++        elif isinstance(value, (list, tuple)) and all(isinstance(v, str) for v in value):
++            out[name] = list(value)
++        else:
++            raise TypeError(f'answer for {name!r} must be a str or a list of str')
++    return out
++
++
++def _take_answer(answers, name):
++    if not answers or name is None:
++        return None
++    queue = answers.get(name)
++    if not queue:
++        return None
++    return queue.pop(0)
++
++
+ class Result:
+     """Holds the captured result of an invoked CLI script.
+ 
+@@ -269,6 +294,7 @@ class Result:
+         exit_code: int,
+         exception: BaseException | None,
+         exc_info: ExceptionInfo | None = None,
++        unused_answers: dict[str, list[str]] | None = None,
+     ) -> None:
+         self.runner = runner
+         self.stdout_bytes = stdout_bytes
+@@ -278,6 +304,7 @@ class Result:
+         self.exit_code = exit_code
+         self.exception = exception
+         self.exc_info = exc_info
++        self.unused_answers = dict(unused_answers or {})
+ 
+     @property
+     def output(self) -> str:
+@@ -400,6 +427,7 @@ class CliRunner:
+         input: str | bytes | t.IO[t.Any] | None = None,
+         env: cabc.Mapping[str, str | None] | None = None,
+         color: bool = False,
++        answers: dict[str, list[str]] | None = None,
+     ) -> cabc.Generator[tuple[io.BytesIO, io.BytesIO, io.BytesIO]]:
+         """A context manager that sets up the isolation for invoking of a
+         command line tool.  This sets up `<stdin>` with the given input data
+@@ -472,6 +500,11 @@ class CliRunner:
+ 
+         @_pause_echo(echo_input)  # type: ignore
+         def visible_input(prompt: str | None = None) -> str:
++            queued = _take_answer(answers, termui._current_prompt['name'])
++            if queued is not None:
++                print((prompt or '') + queued)
++                sys.stdout.flush()
++                return queued
+             sys.stdout.write(prompt or "")
+             try:
+                 val = next(text_input).rstrip("\r\n")
+@@ -483,6 +516,11 @@ class CliRunner:
+ 
+         @_pause_echo(echo_input)  # type: ignore
+         def hidden_input(prompt: str | None = None) -> str:
++            queued = _take_answer(answers, termui._current_prompt['name'])
++            if queued is not None:
++                print(prompt or '')
++                sys.stdout.flush()
++                return queued
+             sys.stdout.write(f"{prompt or ''}\n")
+             sys.stdout.flush()
+             try:
+@@ -600,6 +638,8 @@ class CliRunner:
+         env: cabc.Mapping[str, str | None] | None = None,
+         catch_exceptions: bool | None = None,
+         color: bool = False,
++        *,
++        answers: cabc.Mapping[str, str | cabc.Sequence[str]] | None = None,
+         **extra: t.Any,
+     ) -> Result:
+         """Invokes a command in an isolated environment.  The arguments are
+@@ -662,7 +702,8 @@ class CliRunner:
+             except OSError:
+                 cap_out = cap_err = None
+ 
+-        with self.isolation(input=input, env=env, color=color) as outstreams:
++        answer_queues = _normalize_answers(answers)
++        with self.isolation(input=input, env=env, color=color, answers=answer_queues) as outstreams:
+             # Point the captured streams' fileno() at the saved (original)
+             # fd so that C-level consumers like faulthandler keep working
+             # while fd 1/2 are redirected to the capture tmpfile.
+@@ -735,6 +776,7 @@ class CliRunner:
+             exit_code=exit_code,
+             exception=exception,
+             exc_info=exc_info,  # type: ignore
++            unused_answers={k: list(v) for k, v in answer_queues.items() if v},
+         )
+ 
+     @contextlib.contextmanager

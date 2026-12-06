@@ -1,0 +1,181 @@
+{
+ "cand": "c04",
+ "cell": "commands_decorators_help",
+ "slug": "group-default-command-dispatch",
+ "title": "Group(default_command=...): a fallback subcommand that dispatches, lists, shows in usage and completes consistently",
+ "status": "valid",
+ "plan_secs": 220.1,
+ "guard_precheck": {
+  "rounds": [
+   {
+    "guards": 15,
+    "failing_on_base": [
+     "tests/test_group_default_command_dispatch_guards.py::test_guard_missing_command_without_default",
+     "tests/test_group_default_command_dispatch_guards.py::test_guard_unknown_option_before_command_raises[args0]",
+     "tests/test_group_default_command_dispatch_guards.py::test_guard_unknown_option_before_command_raises[args1]"
+    ]
+   },
+   {
+    "guards": 14,
+    "failing_on_base": []
+   }
+  ],
+  "repair": [
+   {
+    "test": "test_guard_missing_command_without_default",
+    "verdict": "fix",
+    "reason": "The bare substring 'or:' also matches 'Error: Missing command.', which the spec requires in this output, so the assertion can never pass; it now checks for the alternative usage prefix '   or:' only."
+   },
+   {
+    "test": "test_guard_unknown_option_before_command_raises[args0]",
+    "verdict": "fix",
+    "reason": "Compatibility 3 only requires a group-level NoSuchOption and no group-level message format, and this repository words the message as \"No such option '--bogus'. Did you mean '--verbose'?\" when suggestions exist, so the test now checks the exception type, the option name and the exit code."
+   },
+   {
+    "test": "test_guard_unknown_option_before_command_raises[args1]",
+    "verdict": "fix",
+    "reason": "Same parametrized test: the exact 'No such option: --bogus' wording is not stated for the group level and is not what this repository produces when a close match exists, so only the spec'd behaviour is asserted."
+   }
+  ]
+ },
+ "f2p": 63,
+ "p2p": 2448,
+ "attempts": 2,
+ "first_pass": false,
+ "gold_stats": {
+  "files": 2,
+  "hunks": 23,
+  "added": 298,
+  "removed": 24
+ },
+ "spread": {
+  "files": 2,
+  "hunks": 23,
+  "added": 298,
+  "removed": 24,
+  "file_names": [
+   "core.py",
+   "formatting.py"
+  ],
+  "rewrite": 0.081,
+  "ok": false,
+  "reason": "files=2 (need 3), rewrite=0.081 (need 0.3)"
+ },
+ "trace": [
+  {
+   "lean_words": 678,
+   "untraceable": 0,
+   "in_full": 0
+  }
+ ],
+ "guards": 14,
+ "mutation_repair": {
+  "survived": [
+   "src/click/core.py#2"
+  ],
+  "verdicts": {
+   "src/click/core.py#2": "covered"
+  },
+  "tests_added": [
+   "test_chain_sibling_completion_marks_default"
+  ],
+  "tests_dropped": [],
+  "pruned": []
+ },
+ "mutation": {
+  "ok": true,
+  "hunks_survived": 0,
+  "kill_rate": 0.8,
+  "error": null
+ },
+ "task": "pallets__click-ui-20261203-095633-04-group-default-command-dispatch",
+ "gen_secs": 1855.3,
+ "wall_seconds": 2075.4,
+ "secs": 1855.3,
+ "difficulty": {
+  "task": "pallets__click-ui-20261203-095633-04-group-default-command-dispatch",
+  "tag": "d1",
+  "dir": "tasks",
+  "model": "haiku",
+  "section": "tasks:haiku:terminus-2",
+  "harbor_rc": {
+   "oracle": 0,
+   "nop": 0,
+   "solver": 0
+  },
+  "lint_rc": 0,
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "harbor_valid": true,
+  "solver_job": "pallets__click-ui-20261203-095633-04-group-default-command-dispatch-t2-haiku-d1",
+  "solver": {
+   "agent": "terminus-2",
+   "effort": "API default",
+   "max_turns": 150,
+   "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+   "infra_retries": 2,
+   "harbor": "0.25.0",
+   "litellm": "1.111.0",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent_version": "2.0.0"
+  },
+  "k": 3,
+  "resolved_at_k": "0/3",
+  "resolve_rate": 0.0,
+  "mean_reward": 0.9206,
+  "graded": 3,
+  "fails": 3,
+  "timeouts": 0,
+  "infra_failures": 0,
+  "hard": true,
+  "opus_spec_solve": {
+   "resolved_at_k": "0/1",
+   "mean_reward": 0.9683,
+   "error": null
+  },
+  "fairness": {
+   "status": "repaired",
+   "flags": {
+    "tests": 3,
+    "gold": 0,
+    "today": 0
+   },
+   "result_stands": false,
+   "tests_changed": true,
+   "f2p_before": 63,
+   "f2p_after": 62,
+   "error": null,
+   "recheck": {
+    "harbor_valid": true,
+    "resolved_at_k": "0/3",
+    "mean_reward": 0.9516,
+    "hard": true,
+    "error": null,
+    "opus": {
+     "resolved_at_k": "1/1",
+     "mean_reward": 1.0,
+     "error": null
+    }
+   },
+   "post_audit": {
+    "flags": {
+     "tests": 0,
+     "gold": 0,
+     "today": 0
+    },
+    "error": null
+   }
+  },
+  "tags": [
+   "f2p_partial:58/63",
+   "f2p_partial:58/63",
+   "f2p_partial:58/63"
+  ]
+ }
+}

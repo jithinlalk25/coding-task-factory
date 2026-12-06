@@ -1,0 +1,471 @@
+{
+ "instance_id": "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks",
+ "title": "click.indent(): block-scoped output indentation for echo, prompts and help",
+ "idea": {
+  "slug": "click-indent-echo-blocks",
+  "title": "click.indent(): block-scoped output indentation for echo, prompts and help",
+  "summary": "Adds a public context manager `click.indent(amount=2)`, defined in utils.py and exported from `click`. While it is active, every line that click.echo and click.secho start is prefixed with the cumulative indent as spaces. Nested blocks add up, the `with` statement yields the new total, and leaving a block restores the previous total, also when the block exits through an exception. Click tracks per stream whether output currently sits at a line start, for all echo output whether or not an indent is active, so `nl=False` continuations are never prefixed and empty lines get no trailing whitespace. Prompts and confirms prefix their prompt text in the same way. Help and usage text rendered by an auto-width HelpFormatter is wrapped at its normal width minus the active indent, so the indented help still fits the same total width. CliRunner.invoke always starts at indent 0 with fresh line-start state and restores the caller's indent afterwards. The block also works as a resource via Context.with_resource, so a group callback can indent all output of its subcommands.",
+  "interactions": [
+   "echo/secho + ANSI stripping: the prefix is inserted into the message as given, after styling and before colour stripping, at the start of every line that begins a new output line. `with click.indent(2): click.secho('hi', fg='red')` gives Result.output '  hi\\n' with color=False and '  \\x1b[31mhi\\x1b[0m\\n' with invoke(color=True). For a multi-line secho the second line's prefix comes right after the '\\n', inside the styled region: '  \\x1b[31ma\\n  b\\x1b[0m\\n'.",
+   "echo nl=False / line-start tracking: tracking applies to all echo output, even at indent 0. `click.echo('a', nl=False)` outside a block followed by `click.echo('b')` inside `click.indent(2)` writes 'ab\\n' with no prefix. `with click.indent(2): click.echo('a', nl=False); click.echo('b')` writes '  ab\\n'. Lines with zero characters get no prefix, so echo('x\\n\\ny') inside indent(2) writes '  x\\n\\n  y\\n', and echo() writes '\\n'. stdout and stderr (err=True) are tracked separately, and so is each explicit file= object. A bytes message is written unchanged, without any prefix, and afterwards the stream counts as being at a line start exactly when the written bytes end in b'\\n'.",
+   "click.prompt / click.confirm: when the target stream (stderr if err=True) is at a line start, the whole prompt text, including the choices, the default preview and the suffix, is prefixed with the current indent. After the prompt returns, that stream counts as being at a line start. Under CliRunner, `with click.indent(2): click.prompt('Name')` with input 'x' gives output '  Name: x\\n'. A failed conversion prints '  Error: ...' because the retry message goes through echo. The confirmation prompt ('  Repeat for confirmation: ') and confirm ('  Proceed? [y/N]: ') are prefixed in the same way.",
+   "HelpFormatter width: a HelpFormatter created with width=None while an indent is active gets the width it would get today minus the current indent. Under CliRunner, where formatting.FORCED_WIDTH is 80, indent 4 gives width 76. An explicit HelpFormatter(width=...) or Context(terminal_width=...) is used unchanged. ctx.get_help() echoed inside indent(4) therefore equals the help rendered at width 76 with each non-empty line prefixed by 4 spaces.",
+   "Group callback + Context.with_resource + --help / usage errors: if a group callback calls `ctx.with_resource(click.indent(2))`, then 'cli sub --help' prints the subcommand's help with every non-empty line prefixed by 2 spaces, wrapped at width 78 under CliRunner, because the help is printed while the group context is still open. A usage error in the subcommand ('cli sub --bad') is printed by standalone error handling after the contexts have closed, so the 'Usage:' and 'Error:' lines have no prefix and are wrapped at the full width. The group's own '--help' is processed before its callback runs and is not indented.",
+   "CliRunner isolation: CliRunner.invoke (and CliRunner.isolation) runs the command with indent 0 and every captured stream at a line start, even when the test calls invoke inside an outer `click.indent(4)` block. After invoke returns, the outer indent is in effect again for the test's own echo calls.",
+   "Nesting/introspection: `with click.indent(2) as a:` yields 2, and a nested `with click.indent(3) as b:` yields 5. amount=0 is allowed and changes nothing. A negative amount raises ValueError. When an exception propagates out of a block, the previous total is restored. echo_via_pager and progressbar output are not indented."
+  ],
+  "touched_files": [
+   "src/click/utils.py",
+   "src/click/termui.py",
+   "src/click/formatting.py",
+   "src/click/testing.py",
+   "src/click/__init__.py"
+  ],
+  "difficulty_notes": "The obvious implementation prefixes every echo call, or every line of every message, inside utils.echo, and stops there. That gets `nl=False` continuations wrong: they must not be prefixed, and the line-start state must also be tracked while no indent is active. It also adds trailing whitespace to empty lines, and it shares one state between stdout, stderr and explicit files, which must be tracked separately. Prompts do not go through echo, because termui hands the prompt text to input()/getpass via _readline_prompt, so the prompt itself stays unindented while its 'Error:' retry lines are indented. A prompt also has to mark its stream as being at a line start afterwards. The help width reduction lives in formatting.HelpFormatter's auto-width branch, which is easy to miss because the prefixing already 'works' visually. The resulting lines are then too long, and an explicit width must not be reduced. CliRunner must reset both the indent and the line-start state for each invoke and restore the caller's indent afterwards. Without that, invoke inside a block leaks indentation into Result.output, and stale tracking can suppress the first prefix. The group with_resource case combines all of these: a subcommand's --help is indented and narrowed, while its usage error, printed after the contexts close, is not.",
+  "integration_points": [
+   "utils.py: new `indent(amount=2)` context manager plus per-thread indent total and per-stream line-start tracking (weakly keyed by stream object)",
+   "utils.py: echo — after building `out` and before strip/write, insert the indent prefix at line starts of str output and update the stream's line-start state for str and bytes output",
+   "termui.py: _readline_prompt — prefix the prompt text when the target stream is at a line start, and mark the stream as being at a line start after the prompt function returns or aborts",
+   "termui.py: prompt / confirm — the prompt text and the confirmation prompt go through the indented _readline_prompt; retry errors stay on echo",
+   "formatting.py: HelpFormatter.__init__ — in the width=None branch, subtract the current indent from the FORCED_WIDTH or terminal-derived width; an explicit width is unchanged",
+   "testing.py: CliRunner.isolation — save the indent total and tracking state, reset them to 0 / line start for the invocation, and restore them in the finally block",
+   "__init__.py: export `indent`"
+  ],
+  "breakage_risks": [
+   "With no active indent, echo output must stay byte-for-byte identical, including sequences of nl=False calls, echo(None), echo('') (which only flushes and writes nothing), bytes written through the binary writer, and ANSI stripping under CliRunner color=False.",
+   "Prompt transcripts in CliRunner ('Name: x\\n', hidden prompts writing prompt + '\\n', 'Error: invalid input', 'Error: The two entered values do not match.') must be unchanged when no indent is active.",
+   "Help pages under CliRunner must keep being wrapped at FORCED_WIDTH 80, and terminal-derived widths must keep the max(min(columns, max_width) - 2, 50) rule. Existing verbatim help and usage tests must pass.",
+   "HelpFormatter(width=N) and Context(terminal_width=N) must keep their exact width.",
+   "_readline_prompt must still strip ANSI from prompt text when the stream does not support colour, and still route err=True prompts through stderr.",
+   "CliRunner.isolation must still restore FORCED_WIDTH, the prompt functions, should_strip_ansi and os.environ after an exception."
+  ],
+  "per_file": [
+   {
+    "file": "src/click/utils.py",
+    "changes": "Add the public `indent(amount=2)` context manager. It raises ValueError for a negative amount, yields the cumulative total and restores the previous total in a finally block. Add internal per-thread state with the current total, a weak per-stream map of line-start flags, and a helper `_current_indent()`. In echo, for str output, insert ' ' * total at the start of the message when the stream is at a line start and after every '\\n' that is followed by a character other than '\\n', but never on zero-length lines. Then update the stream's line-start flag (True iff the output ends with a newline) for str and bytes alike, before colour stripping and writing."
+   },
+   {
+    "file": "src/click/termui.py",
+    "changes": "_readline_prompt looks up the line-start flag of the target stream (stderr if err else stdout, resolved the same way echo resolves default streams). If the stream is at a line start and the total is non-zero, it prefixes every line of the prompt text with the indent. After the prompt function returns or raises, it marks the stream as being at a line start. prompt (including the confirmation prompt) and confirm get this behaviour through _readline_prompt. Retry error lines keep using echo and are indented there."
+   },
+   {
+    "file": "src/click/formatting.py",
+    "changes": "HelpFormatter.__init__: when width is None, compute the width as today (FORCED_WIDTH or the terminal-derived width) and subtract the current indent from utils. An explicit width is not changed."
+   },
+   {
+    "file": "src/click/testing.py",
+    "changes": "CliRunner.isolation saves the indent state, sets the total to 0 and clears the line-start tracking for the invocation, and restores the saved total and tracking in the finally block. As a result, CliRunner.invoke never inherits a test's surrounding indent and starts each captured stream at a line start."
+   },
+   {
+    "file": "src/click/__init__.py",
+    "changes": "Export `indent` from .utils."
+   }
+  ],
+  "hazards": [
+   {
+    "category": "(d) spreading into child scopes",
+    "file": "src/click/formatting.py",
+    "behaviour": "A group callback calls ctx.with_resource(click.indent(2)). Then 'cli sub --help' prints the subcommand's help prefixed by 2 spaces and wrapped at width 78 (80 - 2) under CliRunner, so no output line exceeds 80 characters."
+   },
+   {
+    "category": "(d) spreading into child scopes",
+    "file": "src/click/testing.py",
+    "behaviour": "runner.invoke(cli) called inside `with click.indent(4):` produces Result.output with no indentation, and a click.echo('x') after invoke, still inside the block, writes '    x'."
+   },
+   {
+    "category": "(a) another entry point or input form",
+    "file": "src/click/termui.py",
+    "behaviour": "Inside click.indent(2), click.prompt('Name', type=int) with input 'a\\n3\\n' shows '  Name: a', then '  Error: ...', then '  Name: 3'. The prompt line itself is prefixed even though it does not pass through echo."
+   },
+   {
+    "category": "(a) another entry point or input form",
+    "file": "src/click/utils.py",
+    "behaviour": "Inside click.indent(2), click.echo('a', nl=False); click.echo('b', err=True); click.echo('c') gives stdout '  ac\\n' and stderr '  b\\n', because each stream has its own line-start state."
+   },
+   {
+    "category": "(c) ordering and precedence",
+    "file": "src/click/utils.py",
+    "behaviour": "click.echo('a', nl=False) before entering click.indent(2), followed by click.echo('b') inside it, writes 'ab\\n'. The line-start state is tracked even while no indent is active."
+   },
+   {
+    "category": "(e) introspection",
+    "file": "src/click/utils.py",
+    "behaviour": "`with click.indent(2) as a, click.indent(3) as b:` yields a == 2 and b == 5. After an exception escapes the inner block, a new `with click.indent(1) as c:` inside the outer block yields 3."
+   },
+   {
+    "category": "(b) rendered value vs stored value",
+    "file": "src/click/formatting.py",
+    "behaviour": "Inside click.indent(4), click.HelpFormatter().width is 76 under CliRunner, while click.HelpFormatter(width=60).width stays 60."
+   }
+  ],
+  "building_block": "terminal_io",
+  "subsystem": "output_styling_streams",
+  "shape": "composite",
+  "plan_gate": {
+   "tries": [
+    [
+     "formatting.py",
+     "termui.py",
+     "testing.py",
+     "utils.py"
+    ]
+   ],
+   "ok": true
+  },
+  "block_gate": {
+   "block": "terminal_io",
+   "used_before": 1,
+   "unused": [],
+   "ok": true,
+   "tries": [
+    "terminal_io"
+   ]
+  },
+  "novelty": {
+   "verdict": "novel",
+   "evidence": [
+    {
+     "source": "CHANGES.md (8.6.0 unreleased)",
+     "ref": "Version 8.6.0 entries",
+     "why": "No entry adds an indent context manager or indent-aware echo, prompt or help width. The closest entries cover CliRunner context_settings (#3896) and help line-breaking (#3902), which are unrelated."
+    },
+    {
+     "source": "main hits",
+     "ref": "identifier scan",
+     "why": "None of the plan's identifiers (e.g. click.indent) appears on Click main."
+    },
+    {
+     "source": "issues/PRs",
+     "ref": "#1155, #123, #3830",
+     "why": "These deal with the indentation of description, option help or epilog text inside help output. None asks for block-scoped indentation of echo or prompt output, so they do not count as a request for this feature."
+    },
+    {
+     "source": "docs",
+     "ref": "docs/testing.md, docs/quickstart.md paragraphs",
+     "why": "They show plain echo, prompt and testing usage. No paragraph is a recipe for indenting output."
+    }
+   ],
+   "disclosure": "Not found in Click main, CHANGES, docs, or related issues/PRs (only help-text indentation issues like #1155/#3830 exist); no well-known extension provides click-integrated block-scoped echo/prompt indentation.",
+   "reason": "No upstream change, docs recipe or issue covers a click.indent() context manager with per-stream line-start tracking, indented prompts and help width reduced by the active indent. The related items only concern fixed indentation inside the help formatter, which is a different mechanism. Some third-party packages offer indentation helpers, but no well-known Click extension provides this integrated behaviour.",
+   "reject": false,
+   "main_commit": "08b803c"
+  },
+  "dedupe": {
+   "duplicate": false,
+   "duplicate_of": "",
+   "reason": "The new feature adds block-scoped output indentation through a click.indent() context manager, which prefixes echo output and prompts with nested indentation. The closest earlier feature, echo(wrap=...), only adds paragraph wrapping at help width and has no indentation scoping, so no earlier feature offers this capability.",
+   "compared": 8
+  }
+ },
+ "checks": {
+  "valid": {
+   "status": "pass",
+   "lint_rc": 0,
+   "oracle": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "nop": [
+    0.0
+   ],
+   "tag": "d1"
+  },
+  "novelty": {
+   "status": "pass",
+   "verdict": "novel",
+   "disclosure": "Not found in Click main, CHANGES, docs, or related issues/PRs (only help-text indentation issues like #1155/#3830 exist); no well-known extension provides click-integrated block-scoped echo/prompt indentation."
+  },
+  "traceability": {
+   "status": "pass",
+   "rounds": [
+    {
+     "lean_words": 717,
+     "untraceable": 0,
+     "in_full": 0
+    }
+   ]
+  },
+  "mutation": {
+   "status": "pass",
+   "hunks_killed": "16/18",
+   "cosmetic": 2,
+   "survived": [],
+   "mutant_kill_rate": 0.85,
+   "solver_mutants_killed": null
+  },
+  "audit": {
+   "status": "skipped",
+   "reason": "runs only on tasks that are hard by the difficulty rule"
+  },
+  "probe_referee": {
+   "status": "skipped",
+   "reason": "runs only on tasks that are hard by the difficulty rule"
+  },
+  "today_probe": {
+   "status": "skipped",
+   "reason": "runs only on tasks that are hard by the difficulty rule"
+  },
+  "opus_spec_solve": {
+   "status": "skipped",
+   "reason": "runs only on tasks that are hard by the difficulty rule"
+  },
+  "difficulty": {
+   "status": "not_hard",
+   "resolved_at_k": "3/3",
+   "mean_reward": 1.0,
+   "rule": "k=3, fails >= 2 of 3"
+  }
+ },
+ "certification": {
+  "certified_valid": true,
+  "certified_hard": false,
+  "version": "tasks",
+  "failed": [],
+  "missing": [],
+  "source": "ui-20261203-095633/certification.json",
+  "rule": "valid = no fail among valid, novelty, traceability, audit, probe_referee, today_probe, mutation; hard = valid + Haiku k=3 fails >= 2 of 3 + Opus spec-only solve + no check missing"
+ },
+ "validation_matrix": {
+  "base": {
+   "f2p_pass": 0,
+   "f2p_total": 47,
+   "p2p_pass": 2455,
+   "p2p_total": 2455,
+   "reward": 0.0
+  },
+  "gold": {
+   "f2p_pass": 47,
+   "f2p_total": 47,
+   "p2p_pass": 2455,
+   "p2p_total": 2455,
+   "reward": 1.0
+  },
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "lint_rc": 0,
+  "harbor_check": {
+   "date": "2026-12-03T05:41:23Z",
+   "tag": "d1",
+   "version": "tasks",
+   "what": "the pipeline's Harbor check: oracle 3 times, nop once",
+   "grader_current": true
+  },
+  "selfcheck": {
+   "oracle_reward": 1.0,
+   "nop_reward": 0.0,
+   "checksum_matches_shipped": true,
+   "canary": {
+    "oracle": "FAILED",
+    "nop": "FAILED"
+   }
+  },
+  "source": "a Harbor self-check on the shipped package (one oracle and one nop run)"
+ },
+ "difficulty": [
+  {
+   "date": "2026-12-03T05:41:23Z",
+   "ts": 1796276483.4001331,
+   "section": "tasks:haiku:terminus-2",
+   "version": "tasks",
+   "tag": "d1",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent": "terminus-2",
+   "k": 3,
+   "resolved_at_k": "3/3",
+   "mean_reward": 1.0,
+   "hard": false,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": "0.25.0",
+   "max_turns": 150,
+   "job": "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks-t2-haiku-d1",
+   "carried_from": null,
+   "ran_on_version": "tasks",
+   "same_spec_and_tests_as_shipped": true,
+   "same_gold_as_shipped": true,
+   "on_shipped_bytes": true,
+   "used_for_label": true,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261203-09563__CPm5aUJ",
+     "reward": 1.0,
+     "f2p": "47/47",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.16533354499999997,
+     "secs": 696.8,
+     "episodes": 15,
+     "failed_f2p": [],
+     "task_checksum": "0f39da3b70ed80549a36431067bbd24d4c0e4dbf770925c19fd02240c871f0a6"
+    },
+    {
+     "trial": "pallets__click-ui-20261203-09563__W9wncQs",
+     "reward": 1.0,
+     "f2p": "47/47",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.028685079999999995,
+     "secs": 309.5,
+     "episodes": 14,
+     "failed_f2p": [],
+     "task_checksum": "0f39da3b70ed80549a36431067bbd24d4c0e4dbf770925c19fd02240c871f0a6"
+    },
+    {
+     "trial": "pallets__click-ui-20261203-09563__mpw7xzg",
+     "reward": 1.0,
+     "f2p": "47/47",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.03002454,
+     "secs": 359.2,
+     "episodes": 17,
+     "failed_f2p": [],
+     "task_checksum": "0f39da3b70ed80549a36431067bbd24d4c0e4dbf770925c19fd02240c871f0a6"
+    }
+   ]
+  }
+ ],
+ "difficulty_label": {
+  "current": {
+   "date": "2026-12-03T05:41:23Z",
+   "resolved_at_k": "3/3",
+   "mean_reward": 1.0,
+   "hard": false,
+   "tag": "d1",
+   "harbor": "0.25.0",
+   "max_turns": 150
+  },
+  "history": [
+   {
+    "date": "2026-12-03T05:41:23Z",
+    "version": "tasks",
+    "resolved_at_k": "3/3",
+    "hard": false,
+    "harbor": "0.25.0",
+    "carried_from": null
+   }
+  ],
+  "flipped": false,
+  "matches_certification": true,
+  "note": "Haiku k=3 labels are noisy; every label on the same spec+tests is kept here with its date"
+ },
+ "trajectories": {
+  "rollouts": [
+   {
+    "path": "trajectory/pallets__click-ui-20261203-095633-06-click-indent-echo-blocks/claude-haiku-5-5/rollout_1",
+    "job": "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks-t2-haiku-d1",
+    "trial": "pallets__click-ui-20261203-09563__mpw7xzg",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 1.0,
+    "f2p": "47/47",
+    "p2p": "2455/2455",
+    "episodes": 17,
+    "max_turns": 150,
+    "cost_usd": 0.03002454,
+    "started_at": "2026-12-03T05:29:05.121122Z",
+    "task_checksum": "0f39da3b70ed80549a36431067bbd24d4c0e4dbf770925c19fd02240c871f0a6"
+   },
+   {
+    "path": "trajectory/pallets__click-ui-20261203-095633-06-click-indent-echo-blocks/claude-haiku-5-5/rollout_2",
+    "job": "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks-t2-haiku-d1",
+    "trial": "pallets__click-ui-20261203-09563__CPm5aUJ",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 1.0,
+    "f2p": "47/47",
+    "p2p": "2455/2455",
+    "episodes": 15,
+    "max_turns": 150,
+    "cost_usd": 0.16533354499999997,
+    "started_at": "2026-12-03T05:29:05.220061Z",
+    "task_checksum": "0f39da3b70ed80549a36431067bbd24d4c0e4dbf770925c19fd02240c871f0a6"
+   },
+   {
+    "path": "trajectory/pallets__click-ui-20261203-095633-06-click-indent-echo-blocks/claude-haiku-5-5/rollout_3",
+    "job": "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks-t2-haiku-d1",
+    "trial": "pallets__click-ui-20261203-09563__W9wncQs",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 1.0,
+    "f2p": "47/47",
+    "p2p": "2455/2455",
+    "episodes": 14,
+    "max_turns": 150,
+    "cost_usd": 0.028685079999999995,
+    "started_at": "2026-12-03T05:29:05.233733Z",
+    "task_checksum": "0f39da3b70ed80549a36431067bbd24d4c0e4dbf770925c19fd02240c871f0a6"
+   }
+  ],
+  "shipped_checksum": "0f39da3b70ed80549a36431067bbd24d4c0e4dbf770925c19fd02240c871f0a6",
+  "note": "trajectory/ holds only rollouts whose Harbor task_checksum equals the shipped package; every other trial (older grader or older version) is in harbor_runs/"
+ },
+ "cost": {
+  "generation": {
+   "calls": 9,
+   "cached_calls": 0,
+   "n_input_tokens": 2952846,
+   "n_output_tokens": 122040,
+   "n_cache_tokens": 2609753,
+   "usd_api_equiv": 4.4332,
+   "usd_spent": 4.4332,
+   "llm_secs": 1086.5,
+   "models": {
+    "claude-opus-5-5": 9
+   }
+  },
+  "generation_usd": 4.4332,
+  "generation_usd_api_equiv": 4.4332,
+  "solver_usd": 0.224,
+  "solver_usd_by_model": {
+   "claude-haiku-5-5": 0.224
+  },
+  "solver_calls": 3,
+  "solver_note": "all solver checks of this task in its run (calls.jsonl kind=eval): Haiku on terminus-2 and Opus on claude-code, both billed to the API key",
+  "attribution": {
+   "cand_field": 12
+  },
+  "wall_seconds": 1378.1
+ },
+ "provenance": {
+  "run": "ui-20261203-095633",
+  "seed": 1,
+  "cell": "output_styling_streams",
+  "shape": "composite",
+  "slug": "click-indent-echo-blocks",
+  "task": "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks",
+  "version": "tasks",
+  "latest_version_on_disk": "tasks",
+  "versions_on_disk": [
+   "tasks"
+  ],
+  "source_folder": "coding-task-factory/runs/ui-20261203-095633/tasks/pallets__click-ui-20261203-095633-06-click-indent-echo-blocks",
+  "repairs": [],
+  "grader": {
+   "source": "task_factory.grader.upgrade",
+   "grade_py_sha256": "f52b8b5c206e563140a39c0965cfe0edf733eeff17ab4a6f55075cd8c8021873"
+  },
+  "gold_tries": 1,
+  "first_pass": true
+ },
+ "raw_files": [
+  "cand/gold.diff",
+  "cand/gold_attempts.json",
+  "cand/idea.json",
+  "cand/instruction.md",
+  "cand/instruction_lean.md",
+  "cand/mutation.json",
+  "cand/record.json",
+  "cand/test_click_indent_echo_blocks.py",
+  "cand/tests_after_guard_repair.py",
+  "cand/trace.json"
+ ],
+ "notes": []
+}

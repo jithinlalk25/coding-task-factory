@@ -1,0 +1,49 @@
+{
+ "task": "pallets__click-ui-20261203-095633-06-click-indent-echo-blocks",
+ "f2p": 47,
+ "hunks": {
+  "total": 18,
+  "killed": 16,
+  "cosmetic": 2,
+  "survived": [],
+  "apply_error": []
+ },
+ "mutants": {
+  "candidates": 36,
+  "run": 20,
+  "killed": 17,
+  "kill_rate": 0.85,
+  "survivors": [
+   {
+    "file": "src/click/utils.py",
+    "line": 264,
+    "op": "compare flip",
+    "orig": "_mid_line_streams.get(key) is ref",
+    "repl": "(_mid_line_streams.get(key) is not ref)",
+    "status": "survived",
+    "f2p_failing": 0
+   },
+   {
+    "file": "src/click/utils.py",
+    "line": 281,
+    "op": "return None",
+    "orig": "return entry is not file",
+    "repl": "return None",
+    "status": "survived",
+    "f2p_failing": 0
+   },
+   {
+    "file": "src/click/utils.py",
+    "line": 455,
+    "op": "constant",
+    "orig": "False",
+    "repl": "True",
+    "status": "survived",
+    "f2p_failing": 0
+   }
+  ],
+  "seed": 1
+ },
+ "secs": 275.4,
+ "ok": true
+}

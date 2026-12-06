@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Run `factory` in its own container, using the host's Docker. Takes the same arguments as `factory`:
+#   scripts/factory-docker setup
+#   scripts/factory-docker doctor
+#   scripts/factory-docker run --n 1
+#   scripts/factory-docker ui            # then open http://127.0.0.1:8321/
+# Needs only Docker and this checkout. The image is rebuilt from the checkout first (cached, a few
+# seconds), so it always runs the code you see. The key comes from .env or ANTHROPIC_API_KEY.
+#
+# Why the repo is mounted at the SAME path: the factory starts its own containers (tests, Harbor
+# trials) with bind mounts of worktrees and run folders. The host daemon resolves those paths on
+# the host, so they must mean the same thing inside and outside this container.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+image="${FACTORY_IMAGE:-task-factory:local}"
+sock="${FACTORY_DOCKER_SOCK:-/var/run/docker.sock}"
+
+docker build -q -t "$image" "$root" >/dev/null
+
+args=(--rm -i --init -v "$sock:/var/run/docker.sock" -v "$root:$root" -w "$root" -e "FACTORY_HOME=$root"
+      -e ANTHROPIC_API_KEY -e GITHUB_TOKEN -e GH_TOKEN)
+if [ -t 0 ] && [ -t 1 ]; then args+=(-t); fi
+if [ "$(uname -s)" = Linux ]; then
+  # Run as you, so files under .factory/ and runs/ stay yours, and join the socket's group.
+  args+=(--user "$(id -u):$(id -g)" --group-add "$(stat -c %g "$sock")")
+fi
+if [ "${1:-}" = ui ]; then
+  shift
+  args+=(-p "127.0.0.1:${FACTORY_UI_PORT:-8321}:8321")
+  set -- ui --host 0.0.0.0 --no-browser "$@"
+fi
+exec docker run "${args[@]}" "$image" "$@"

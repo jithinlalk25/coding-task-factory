@@ -1,0 +1,163 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..ea2321e 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -142,3 +142,6 @@ def __getattr__(name: str) -> object:
+         return _get_text_stream
+ 
+     raise AttributeError(name)
++
++from .decorators import pass_default_map_key as pass_default_map_key  # noqa: E402
++
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..e6b854a 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -360,6 +360,7 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        inherit_default_map: bool | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -501,6 +502,14 @@ class Context:
+         #: Controls if styling output is wanted or not.
+         self.color = color
+ 
++        if inherit_default_map is None:
++            inherit_default_map = (
++                parent.inherit_default_map if parent is not None else False
++            )
++
++        # Whether missing keys fall back to ancestor default_map entries.
++        self.inherit_default_map: bool = bool(inherit_default_map)
++
+         if show_default is None and parent is not None:
+             show_default = parent.show_default
+ 
+@@ -786,22 +795,40 @@ class Context:
+         self, name: str, call: t.Literal[False] = ...
+     ) -> t.Any | t.Callable[[], t.Any] | None: ...
+ 
+-    def lookup_default(self, name: str, call: bool = True) -> t.Any | None:
+-        """Get the default for a parameter from :attr:`default_map`.
++    def _find_default(self, name):
++        # Returns (found, value, origin) for a parameter name.
++        if self._default_map_has(name):
++            assert self.default_map is not None
++            return True, self.default_map[name], self
+ 
+-        :param name: Name of the parameter.
+-        :param call: If the default is a callable, call it. Disable to
+-            return the callable instead.
++        if not self.inherit_default_map:
++            return False, None, None
+ 
+-        .. versionchanged:: 8.0
+-            Added the ``call`` parameter.
+-        """
+-        if not self._default_map_has(name):
+-            return None
++        ctx = self.parent
++
++        while ctx is not None:
++            dm = ctx.default_map
+ 
+-        # Assert to make the type checker happy.
+-        assert self.default_map is not None
+-        value = self.default_map[name]
++            if (
++                dm is not None
++                and name in dm
++                and dm[name] is not UNSET
++                and not isinstance(dm[name], cabc.Mapping)
++            ):
++                return True, dm[name], ctx
++
++            ctx = ctx.parent
++
++        return False, None, None
++
++    def get_default_map_origin(self, name: str) -> Context | None:
++        return self._find_default(name)[2]
++
++    def lookup_default(self, name: str, call: bool = True) -> t.Any | None:
++        found, value, _ = self._find_default(name)
++
++        if not found:
++            return None
+ 
+         if call and callable(value):
+             return value()
+@@ -2503,8 +2530,9 @@ class Parameter(ABC):
+             Added the ``call`` parameter.
+         """
+         value = ctx.lookup_default(self.name, call=False)
++        found, _, _ = ctx._find_default(self.name)
+ 
+-        if value is None and not ctx._default_map_has(self.name):
++        if value is None and not found:
+             value = self.default
+ 
+         if call and callable(value):
+@@ -2546,7 +2574,8 @@ class Parameter(ABC):
+ 
+         if value is UNSET:
+             default_map_value = ctx.lookup_default(self.name)
+-            if default_map_value is not None or ctx._default_map_has(self.name):
++            found, _, _ = ctx._find_default(self.name)
++            if found or default_map_value is not None:
+                 value = default_map_value
+                 source = ParameterSource.DEFAULT_MAP
+ 
+diff --git a/src/click/decorators.py b/src/click/decorators.py
+index 0c7b6c4..89e0666 100644
+--- a/src/click/decorators.py
++++ b/src/click/decorators.py
+@@ -623,3 +623,17 @@ def help_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]:
+     kwargs.setdefault("callback", show_help)
+ 
+     return option(*param_decls, **kwargs)
++
++
++def pass_default_map_key(key):
++    from functools import update_wrapper
++
++    def decorator(f):
++        def new_func(*args, **kwargs):
++            ctx = get_current_context()
++            value = ctx.lookup_default(key)
++            return ctx.invoke(f, value, *args, **kwargs)
++
++        return update_wrapper(new_func, f)
++
++    return decorator
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..c7a0b93 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -363,6 +363,7 @@ class CliRunner:
+         echo_stdin: bool = False,
+         catch_exceptions: bool = True,
+         capture: CaptureMode = "sys",
++        context_settings: dict[str, t.Any] | None = None,
+     ) -> None:
+         if capture not in {"sys", "fd"}:
+             raise ValueError(
+@@ -376,6 +377,7 @@ class CliRunner:
+         self.env = env or {}
+         self.echo_stdin = echo_stdin
+         self.catch_exceptions = catch_exceptions
++        self.context_settings: dict[str, t.Any] = dict(context_settings or {})
+         self.capture = capture
+ 
+     def get_default_prog_name(self, cli: Command) -> str:
+@@ -677,6 +679,7 @@ class CliRunner:
+             if isinstance(args, str):
+                 args = shlex.split(args)
+ 
++            extra = {**self.context_settings, **extra}
+             try:
+                 prog_name = extra.pop("prog_name")
+             except KeyError:

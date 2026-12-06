@@ -1,0 +1,126 @@
+{
+ "task": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+ "solutions": [
+  {
+   "name": "sol1",
+   "trial": "pallets__click-ui-20261127-18124__TJxDvnR",
+   "reward": 0.9655,
+   "model": "haiku"
+  },
+  {
+   "name": "sol2",
+   "trial": "pallets__click-ui-20261127-18124__jBtAqQj",
+   "reward": 0.9828,
+   "model": "haiku"
+  },
+  {
+   "name": "sol3",
+   "trial": "pallets__click-ui-20261127-18124__zUz6oHQ",
+   "reward": 0.9655,
+   "model": "haiku"
+  },
+  {
+   "name": "sol4",
+   "trial": "pallets__click-ui-20261127-18124__zZyXeWy",
+   "reward": 1.0,
+   "model": "opus"
+  }
+ ],
+ "audit": [
+  {
+   "test": "test_completion_context_has_canonical_info_name_and_raw_invoked_as",
+   "verdict": "keep",
+   "reason": "The spec's 'Completion through alias' row says the completion context has the canonical info_name and the raw invoked_as, so `remove|rm`, `remove|RM` and `remove|remove` are exactly what it requires; the implementation must pass the raw token as invoked_as when `_resolve_context` builds the sub-context."
+  },
+  {
+   "test": "test_chain_sibling_completion_with_aliases",
+   "verdict": "keep",
+   "reason": "The spec skips a canonical item only when that name was given and an alias item only when that alias string was given, so after `aa` the canonical `a` must still be offered and after `a` the alias `aa` must still be offered, as the test asserts."
+  },
+  {
+   "test": "test_chain_completion_context_has_raw_invoked_as",
+   "verdict": "keep",
+   "reason": "The completion-through-alias rule (canonical info_name, raw invoked_as) is not limited to non-chain groups, and dispatch explicitly covers chain mode too, so `a|x` follows directly from the spec and can be produced in this repository."
+  }
+ ],
+ "audit_passes": [
+  [
+   {
+    "test": "test_completion_context_has_canonical_info_name_and_raw_invoked_as",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_chain_sibling_completion_with_aliases",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_chain_completion_context_has_raw_invoked_as",
+    "verdict": "keep"
+   }
+  ],
+  [
+   {
+    "test": "test_completion_context_has_canonical_info_name_and_raw_invoked_as",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_chain_completion_context_has_raw_invoked_as",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_chain_sibling_completion_with_aliases",
+    "verdict": "keep"
+   }
+  ]
+ ],
+ "scenarios": 80,
+ "differing": 3,
+ "verdict_counts": {
+  "gold": 3,
+  "other": 0,
+  "none": 0,
+  "unspecified": 0
+ },
+ "verdicts": [
+  {
+   "id": "s_complete_context",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The 'Completion through alias' rule requires the completion context to carry the canonical info_name and the raw invoked_as. That means 'rm' for the alias spelling and 'remove' for the canonical one, and only B records these instead of None."
+  },
+  {
+   "id": "s_complete_context_normalized",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Under the 'Dispatch' and 'Completion through alias' rules, invoked_as is the raw token even when normalization is used ('RM'), so B is required and A's None contradicts it."
+  },
+  {
+   "id": "s_chain_complete_after_alias",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "Chain sibling completion skips only the alias item whose exact string was already given. So after 'f1' the canonical 'first' is still offered, and after 's2' the canonical 'second' still matches the prefix 's'; this is exactly B."
+  }
+ ],
+ "today_probe": {
+  "scenarios": 49,
+  "differing": 0,
+  "verdicts": [],
+  "flags": []
+ }
+}

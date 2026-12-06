@@ -1,0 +1,150 @@
+{
+ "cand": "c04",
+ "cell": "commands_decorators_help",
+ "slug": "command-aliases-for-group-dispatch",
+ "title": "Command(aliases=...): extra command names that dispatch, list, complete and introspect consistently",
+ "status": "valid",
+ "plan_secs": 130.7,
+ "guard_precheck": {
+  "rounds": [
+   {
+    "guards": 14,
+    "failing_on_base": [
+     "tests/test_command_aliases_for_group_dispatch_guards.py::test_guard_plain_dispatch_and_usage_errors"
+    ]
+   },
+   {
+    "guards": 14,
+    "failing_on_base": []
+   }
+  ],
+  "repair": [
+   {
+    "test": "test_guard_plain_dispatch_and_usage_errors",
+    "verdict": "fix",
+    "reason": "This guard should describe unchanged Click 8.5.1 behaviour, and the observed output shows the unmodified parser's message is \"No such option '--zzz'.\", so the expected error line is corrected to that real message while the canonical usage and hint lines stay as they are."
+   }
+  ]
+ },
+ "f2p": 58,
+ "p2p": 2448,
+ "attempts": 1,
+ "first_pass": true,
+ "gold_stats": {
+  "files": 3,
+  "hunks": 26,
+  "added": 166,
+  "removed": 24
+ },
+ "spread": {
+  "files": 3,
+  "hunks": 26,
+  "added": 166,
+  "removed": 24,
+  "file_names": [
+   "core.py",
+   "formatting.py",
+   "shell_completion.py"
+  ],
+  "rewrite": 0.145,
+  "ok": false,
+  "reason": "files=3 (need 3), rewrite=0.145 (need 0.3)"
+ },
+ "trace": [
+  {
+   "lean_words": 695,
+   "untraceable": 0,
+   "in_full": 0
+  }
+ ],
+ "guards": 14,
+ "mutation_repair": {
+  "survived": [
+   "src/click/shell_completion.py#3"
+  ],
+  "verdicts": {
+   "src/click/shell_completion.py#3": "covered"
+  },
+  "tests_added": [
+   "test_chain_completion_context_has_raw_invoked_as"
+  ],
+  "tests_dropped": [],
+  "pruned": []
+ },
+ "mutation": {
+  "ok": true,
+  "hunks_survived": 0,
+  "kill_rate": 1.0,
+  "error": null
+ },
+ "task": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+ "gen_secs": 1156.4,
+ "wall_seconds": 1287.0,
+ "secs": 1156.4,
+ "difficulty": {
+  "task": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+  "tag": "d1",
+  "dir": "tasks",
+  "model": "haiku",
+  "section": "tasks:haiku:terminus-2",
+  "harbor_rc": {
+   "oracle": 0,
+   "nop": 0,
+   "solver": 0
+  },
+  "lint_rc": 0,
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "harbor_valid": true,
+  "solver_job": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-t2-haiku-d1",
+  "solver": {
+   "agent": "terminus-2",
+   "effort": "API default",
+   "max_turns": 150,
+   "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+   "infra_retries": 2,
+   "harbor": "0.25.0",
+   "litellm": "1.111.0",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent_version": "2.0.0"
+  },
+  "k": 3,
+  "resolved_at_k": "0/3",
+  "resolve_rate": 0.0,
+  "mean_reward": 0.9713,
+  "graded": 3,
+  "fails": 3,
+  "timeouts": 0,
+  "infra_failures": 0,
+  "hard": true,
+  "opus_spec_solve": {
+   "resolved_at_k": "1/1",
+   "mean_reward": 1.0,
+   "error": null
+  },
+  "fairness": {
+   "status": "fair",
+   "flags": {
+    "tests": 0,
+    "gold": 0,
+    "today": 0
+   },
+   "result_stands": null,
+   "tests_changed": null,
+   "f2p_before": null,
+   "f2p_after": null,
+   "error": null
+  },
+  "tags": [
+   "f2p_partial:56/58",
+   "f2p_partial:57/58",
+   "f2p_partial:56/58"
+  ]
+ }
+}

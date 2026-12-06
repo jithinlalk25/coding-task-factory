@@ -1,0 +1,563 @@
+{
+ "instance_id": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+ "title": "Command(aliases=...): extra command names that dispatch, list, complete and introspect consistently",
+ "idea": {
+  "slug": "command-aliases-for-group-dispatch",
+  "title": "Command(aliases=...): extra command names that dispatch, list, complete and introspect consistently",
+  "summary": "click.Command, and therefore Group, @click.command, @click.group and Group.command/Group.group, gains `aliases: Sequence[str] | None = None`, stored as the tuple `Command.aliases` (empty by default). When a Group cannot find a token among its registered command names, it looks the token up among the aliases of the commands returned by `list_commands`. An alias resolves to the command's canonical (registered) name, so `ctx.invoked_subcommand`, the sub-context `info_name`, usage lines, default_map lookup and auto envvar prefixes all use the canonical name. The exact token the user typed is recorded on the new `Context.invoked_as` attribute. Group help listings render a command row as `name (alias1, alias2)` through a new `formatting.join_command_names` function. Shell completion offers matching aliases right after their command, carrying an `alias_of` attribute.",
+  "interactions": [
+   "token_normalize_func / registered names: an alias is only tried after the exact lookup and the normalized lookup of registered names have both failed, so a registered name always wins over an equal alias of another command. An alias matches when it equals the raw token. When `ctx.token_normalize_func` is set, it also matches when `normalize(alias) == normalize(token)`. If several visible or hidden commands claim the same alias, the first one in `list_commands(ctx)` order wins.",
+   "Usage and error messages: a subcommand reached through an alias builds its usage from the canonical name. With `@cli.command(aliases=['rm']) def remove`, running `cli rm --help` prints `Usage: cli remove [OPTIONS]`, and a bad option after `cli rm` reports `Usage: cli remove [OPTIONS]` and `Try 'cli remove --help' for help.`.",
+   "default_map and auto_envvar_prefix: because the sub-context info_name is canonical, `default_map={'remove': {'force': True}}` applies when the command is invoked as `rm`. With `auto_envvar_prefix='CLI'`, the envvar for `--force` is `CLI_REMOVE_FORCE`, never `CLI_RM_FORCE`. ParameterSource reports DEFAULT_MAP or ENVIRONMENT exactly as it would for the canonical spelling.",
+   "Chain mode and result_callback: in a `chain=True` group every chained command may be given by alias. Each sub-context gets the canonical info_name and its own `invoked_as`. The parent's `invoked_subcommand` stays `'*'`, and result_callback receives the list of return values in command-line order.",
+   "Hidden commands: a `hidden=True` command's aliases are neither listed in help nor offered in completion, but `cli <alias>` still dispatches to it.",
+   "Help listing: Group.format_commands shows a row's first column as `join_command_names(name, cmd.aliases)`, e.g. `remove (rm, del)`. Commands without aliases render exactly as before, and the short-help truncation limit is computed from the widest rendered first column.",
+   "NoSuchCommand: an unknown token still raises `No such command`, and the 'Did you mean' suggestions are computed only from registered command names, exactly as today. Alias spellings are never suggested.",
+   "Shell completion: when completing a subcommand name, for each visible command in list_commands order Click yields its canonical name if it starts with the incomplete value. It then yields each alias that starts with the incomplete value, in declared order, as `CompletionItem(alias, help=<the command's short help>, alias_of=<canonical name>)`. Canonical items have `alias_of` None. The same applies to the sibling-command completion offered inside chained groups.",
+   "Context.invoke / forward / root: contexts not created through group dispatch (the root context, `ctx.invoke(other_cmd)`, `ctx.forward`, Group.to_info_dict sub-contexts) have `invoked_as` None. Group dispatch sets it to the raw command-line token, which can be the canonical name, an alias, or an un-normalized spelling such as `RM`.",
+   "Introspection: `Command.to_info_dict` adds an `'aliases'` list key only when the command has at least one alias. `Group.to_info_dict()['commands']` stays keyed by canonical names only. The deprecation warning for a deprecated command invoked through an alias still names `Command.name`."
+  ],
+  "touched_files": [
+   "src/click/core.py",
+   "src/click/formatting.py",
+   "src/click/shell_completion.py"
+  ],
+  "difficulty_notes": "The obvious implementation adds an alias branch to Group.get_command or resolve_command and returns the typed token as cmd_name. The command then runs, but info_name, usage, default_map and envvar prefix silently use the alias. The canonical name must be the one returned, while the typed token is carried separately into make_context, in three places: Group.invoke non-chain, Group.invoke chain, and shell_completion._resolve_context. The last one is easy to forget because it rebuilds contexts by itself. Alias lookup has to go through list_commands/get_command rather than self.commands, or CommandCollection sources and lazy groups break. It must also come after the normalized lookup of registered names. The help listing width limit and the chain-mode sibling completion both reuse _complete_visible_commands or name lengths, so a change in one spot leaves the other surface inconsistent. Finally, to_info_dict and existing help pages are frozen, so alias rendering and keys must vanish entirely for commands without aliases.",
+  "integration_points": [
+   "core.py: Command.__init__ — accept and store `aliases` as a tuple (default empty).",
+   "core.py: Command.to_info_dict — add the 'aliases' key only when non-empty.",
+   "core.py: Context.__init__ — new keyword `invoked_as: str | None = None` stored as `Context.invoked_as` and not inherited from the parent; Context.to_info_dict unchanged.",
+   "core.py: Group.resolve_command — after the exact and normalized lookups of registered names fail, search aliases of commands from list_commands/get_command and return the canonical name. The resilient None path and the option re-parse/NoSuchCommand path stay unchanged.",
+   "core.py: Group.invoke — capture the raw token before resolve_command and pass `invoked_as` to cmd.make_context in both the non-chain and the chain branch.",
+   "core.py: _complete_visible_commands / Group.shell_complete / Command.shell_complete — yield alias completion items with `alias_of` after the canonical name, including chain-sibling completion.",
+   "core.py: Group.format_commands — render the first column through formatting.join_command_names and compute the limit from the rendered widths.",
+   "formatting.py: new public join_command_names(name, aliases) -> str returning `name` or `name (a, b)`.",
+   "shell_completion.py: _resolve_context — pass the raw token as `invoked_as` when building sub-contexts in both the non-chain and chain loops, so custom completion functions see it."
+  ],
+  "breakage_risks": [
+   "Group.resolve_command must still return (None, None, args[1:]) in resilient_parsing mode for unknown names, and still re-parse args (so `cli --help` after a group arg works) before raising NoSuchCommand for option-looking tokens.",
+   "NoSuchCommand 'Did you mean' suggestions must keep using only registered names (possibilities=self.commands).",
+   "Help pages of groups whose commands have no aliases must be byte-identical, including the short-help truncation limit `formatter.width - 6 - max(len(name))`.",
+   "tests/test_info_dict.py whole-dict comparisons: no new key may appear for commands without aliases, and Context.to_info_dict must stay unchanged.",
+   "context_settings values are forwarded as Context constructor kwargs through make_context, so adding `invoked_as` must not disturb existing keys or the default_map/auto_envvar_prefix derivation from info_name.",
+   "CommandCollection must still look up commands on itself first, then on sources in order, and still raise the nested-chain RuntimeError for groups found in sources of a chained collection.",
+   "Hidden commands must stay out of help listings and completion, and token_normalize_func-based lookup of registered names must keep working.",
+   "Chain-mode sibling completion must still skip names present in ctx._protected_args."
+  ],
+  "per_file": [
+   {
+    "file": "src/click/core.py",
+    "changes": "Command gains the `aliases` init arg and attribute, and to_info_dict emits 'aliases' only when non-empty. Context gains the `invoked_as` init kwarg and attribute, which is not inherited. Group.resolve_command adds alias resolution after the exact and normalized lookups, using list_commands/get_command and returning the canonical name. Group.invoke passes the raw token as invoked_as in the chain and non-chain branches. _complete_visible_commands, Group.shell_complete and Command.shell_complete (chain siblings) yield alias CompletionItems with alias_of. Group.format_commands renders rows via join_command_names and sizes the limit from rendered widths."
+   },
+   {
+    "file": "src/click/formatting.py",
+    "changes": "New public function join_command_names(name: str, aliases: Sequence[str]) -> str that returns `name` when aliases is empty and otherwise `name (alias1, alias2)` with aliases in declared order, separated by ', '."
+   },
+   {
+    "file": "src/click/shell_completion.py",
+    "changes": "_resolve_context records the raw token before calling command.resolve_command and passes it as `invoked_as=` to cmd.make_context, in both the non-chain branch and the chained loop. Completion contexts therefore carry the canonical info_name and the typed alias, just like real dispatch."
+   }
+  ],
+  "hazards": [
+   {
+    "category": "(d) spreading into child scopes",
+    "file": "src/click/core.py",
+    "behaviour": "In a chain=True group, `cli up rm` (aliases of 'upload' and 'remove') runs both commands. Each sub-context has the canonical info_name and invoked_as set to the alias, and result_callback gets both results in order. The chain branch of Group.invoke must be updated, not only the non-chain branch."
+   },
+   {
+    "category": "(d) spreading into child scopes",
+    "file": "src/click/core.py",
+    "behaviour": "A subcommand invoked through an alias reads default_map['remove'] and the envvar CLI_REMOVE_FORCE (auto_envvar_prefix='CLI'), with ParameterSource DEFAULT_MAP / ENVIRONMENT, because Context.__init__ derives both from the canonical info_name."
+   },
+   {
+    "category": "(e) introspection",
+    "file": "src/click/shell_completion.py",
+    "behaviour": "While completing an option value of a subcommand typed as its alias (`cli rm --target <TAB>`), a custom shell_complete function sees ctx.info_name == 'remove' and ctx.invoked_as == 'rm', because _resolve_context passes invoked_as."
+   },
+   {
+    "category": "(e) introspection",
+    "file": "src/click/core.py",
+    "behaviour": "After `cli rm`, the parent ctx.invoked_subcommand == 'remove' and the child ctx.invoked_as == 'rm'. ctx.invoke(remove) gives invoked_as None. Command.to_info_dict has an 'aliases' key only when aliases exist."
+   },
+   {
+    "category": "(a) another entry point or input form",
+    "file": "src/click/core.py",
+    "behaviour": "A CommandCollection resolves an alias declared on a command that lives only in one of its sources, because alias lookup iterates list_commands/get_command rather than self.commands."
+   },
+   {
+    "category": "(a) another entry point or input form",
+    "file": "src/click/core.py",
+    "behaviour": "With token_normalize_func=str.lower, `cli RM` dispatches to 'remove' and records invoked_as == 'RM'. A registered command literally named 'rm' would win over the alias."
+   },
+   {
+    "category": "(b) rendered value vs stored value",
+    "file": "src/click/core.py",
+    "behaviour": "The group help lists `remove (rm, del)` while dispatch stores 'remove'. Shell completion yields 'remove' then 'rm' with alias_of='remove', also in chain-sibling completion via Command.shell_complete."
+   }
+  ],
+  "building_block": "command_group",
+  "subsystem": "commands_decorators_help",
+  "shape": "composite",
+  "plan_gate": {
+   "tries": [
+    [
+     "core.py",
+     "formatting.py",
+     "shell_completion.py"
+    ]
+   ],
+   "ok": true
+  },
+  "block_gate": {
+   "block": "command_group",
+   "used_before": 0,
+   "unused": [
+    "command_group",
+    "runner_result",
+    "terminal_io",
+    "help_rendering"
+   ],
+   "ok": true,
+   "tries": [
+    "command_group"
+   ]
+  },
+  "novelty": {
+   "verdict": "requested",
+   "evidence": [
+    {
+     "source": "issue",
+     "ref": "#28 [issue closed] Command aliases",
+     "why": "An early request for command aliases in Click, closed without adding built-in alias support."
+    },
+    {
+     "source": "issue",
+     "ref": "#1346 [issue closed] Command aliases (again)",
+     "why": "A repeat request for built-in command aliases, also closed. No `aliases=` parameter exists in 8.5.1 or on main."
+    },
+    {
+     "source": "issue",
+     "ref": "#1042 [issue closed] User-customizable aliases",
+     "why": "A related request for alias support."
+    },
+    {
+     "source": "docs",
+     "ref": "examples/aliases/aliases.py (paragraph 11)",
+     "why": "Shows a Group subclass that resolves aliases from a config file in get_command. This is a different mechanism: config-driven lookup with no Command.aliases attribute, no help-listing rendering, no completion items and no invoked_as. It is not the same recipe."
+    },
+    {
+     "source": "CHANGES",
+     "ref": "Version 8.6.0 (unreleased)",
+     "why": "No entry adds command aliases. The single `canonical` hit at src/click/core.py:2355 does not by itself show alias support, and nothing in the changelog points to it."
+    },
+    {
+     "source": "third-party",
+     "ref": "click-aliases (PyPI)",
+     "why": "ClickAliasedGroup provides @group.command(aliases=[...]) with help rows shown as `name (alias)`. It is a lower-priority overlap than the requests."
+    }
+   ],
+   "disclosure": "Command aliases were requested in issues #28 and #1346 (both closed, not implemented); Click only ships a config-file alias example, and the third-party click-aliases package offers a similar decorator.",
+   "reason": "Neither 8.5.1 nor main has a built-in `aliases=` parameter on Command. The 8.6.0 changelog and the new identifiers (invoked_as, alias_of, join_command_names) show no alias work. The aliases example uses a different mechanism, a config-file lookup in a get_command override. It does not cover listing, completion or introspection, so it is not a docs-recipe. The feature has been explicitly requested in closed issues, so `requested` takes priority over third-party (click-aliases).",
+   "reject": false,
+   "main_commit": "08b803c"
+  }
+ },
+ "checks": {
+  "valid": {
+   "status": "pass",
+   "lint_rc": 0,
+   "oracle": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "nop": [
+    0.0
+   ],
+   "tag": "d1"
+  },
+  "novelty": {
+   "status": "pass",
+   "verdict": "requested",
+   "disclosure": "Command aliases were requested in issues #28 and #1346 (both closed, not implemented); Click only ships a config-file alias example, and the third-party click-aliases package offers a similar decorator."
+  },
+  "traceability": {
+   "status": "pass",
+   "rounds": [
+    {
+     "lean_words": 695,
+     "untraceable": 0,
+     "in_full": 0
+    }
+   ]
+  },
+  "mutation": {
+   "status": "pass",
+   "hunks_killed": "20/26",
+   "cosmetic": 6,
+   "survived": [],
+   "mutant_kill_rate": 1.0,
+   "solver_mutants_killed": null
+  },
+  "audit": {
+   "status": "pass",
+   "decisions": {
+    "keep": 3
+   }
+  },
+  "probe_referee": {
+   "status": "pass",
+   "scenarios": 80,
+   "differing": 3,
+   "verdicts": {
+    "gold": 3,
+    "other": 0,
+    "none": 0,
+    "unspecified": 0
+   },
+   "referee": "blind"
+  },
+  "today_probe": {
+   "status": "pass",
+   "scenarios": 49,
+   "differing": 0,
+   "flags": []
+  },
+  "opus_spec_solve": {
+   "status": "pass",
+   "claude-code": {
+    "resolved_at_k": "1/1",
+    "mean_reward": 1.0,
+    "tag": "d1-opus"
+   }
+  },
+  "difficulty": {
+   "status": "pass",
+   "resolved_at_k": "0/3",
+   "mean_reward": 0.9713,
+   "rule": "k=3, fails >= 2 of 3"
+  }
+ },
+ "certification": {
+  "certified_valid": true,
+  "certified_hard": true,
+  "version": "tasks",
+  "failed": [],
+  "missing": [],
+  "source": "ui-20261127-181242/certification.json",
+  "rule": "valid = no fail among valid, novelty, traceability, audit, probe_referee, today_probe, mutation; hard = valid + Haiku k=3 fails >= 2 of 3 + Opus spec-only solve + no check missing"
+ },
+ "validation_matrix": {
+  "base": {
+   "f2p_pass": 0,
+   "f2p_total": 58,
+   "p2p_pass": 2448,
+   "p2p_total": 2448,
+   "reward": 0.0
+  },
+  "gold": {
+   "f2p_pass": 58,
+   "f2p_total": 58,
+   "p2p_pass": 2448,
+   "p2p_total": 2448,
+   "reward": 1.0
+  },
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "lint_rc": 0,
+  "harbor_check": {
+   "date": "2026-11-27T13:43:12Z",
+   "tag": "d1-opus",
+   "version": "tasks",
+   "what": "the pipeline's Harbor check: oracle 3 times, nop once",
+   "grader_current": true
+  },
+  "selfcheck": {
+   "oracle_reward": 1.0,
+   "nop_reward": 0.0,
+   "checksum_matches_shipped": true,
+   "canary": {
+    "oracle": "FAILED",
+    "nop": "FAILED"
+   }
+  },
+  "source": "a Harbor self-check on the shipped package (one oracle and one nop run)"
+ },
+ "difficulty": [
+  {
+   "date": "2026-11-27T13:39:13Z",
+   "ts": 1795786753.974978,
+   "section": "tasks:haiku:terminus-2",
+   "version": "tasks",
+   "tag": "d1",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent": "terminus-2",
+   "k": 3,
+   "resolved_at_k": "0/3",
+   "mean_reward": 0.9713,
+   "hard": true,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": "0.25.0",
+   "max_turns": 150,
+   "job": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-t2-haiku-d1",
+   "carried_from": null,
+   "ran_on_version": "tasks",
+   "same_spec_and_tests_as_shipped": true,
+   "same_gold_as_shipped": true,
+   "on_shipped_bytes": true,
+   "used_for_label": true,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261127-18124__TJxDvnR",
+     "reward": 0.9655,
+     "f2p": "56/58",
+     "p2p_ok": true,
+     "tag": "f2p_partial:56/58",
+     "cost_usd": 0.029404074999999995,
+     "secs": 405.1,
+     "episodes": 26,
+     "failed_f2p": [
+      "tests/test_command_aliases_for_group_dispatch.py::test_chain_completion_context_has_raw_invoked_as",
+      "tests/test_command_aliases_for_group_dispatch.py::test_completion_context_has_canonical_info_name_and_raw_invoked_as"
+     ],
+     "task_checksum": "6bfd0e9a00e0da7ae8a7e10e436f2c8fe55fda4cebc4472e94e9b3633219f4d2"
+    },
+    {
+     "trial": "pallets__click-ui-20261127-18124__jBtAqQj",
+     "reward": 0.9828,
+     "f2p": "57/58",
+     "p2p_ok": true,
+     "tag": "f2p_partial:57/58",
+     "cost_usd": 0.045573575,
+     "secs": 522.8,
+     "episodes": 32,
+     "failed_f2p": [
+      "tests/test_command_aliases_for_group_dispatch.py::test_chain_sibling_completion_with_aliases"
+     ],
+     "task_checksum": "6bfd0e9a00e0da7ae8a7e10e436f2c8fe55fda4cebc4472e94e9b3633219f4d2"
+    },
+    {
+     "trial": "pallets__click-ui-20261127-18124__zUz6oHQ",
+     "reward": 0.9655,
+     "f2p": "56/58",
+     "p2p_ok": true,
+     "tag": "f2p_partial:56/58",
+     "cost_usd": 0.0407508,
+     "secs": 768.6,
+     "episodes": 33,
+     "failed_f2p": [
+      "tests/test_command_aliases_for_group_dispatch.py::test_chain_completion_context_has_raw_invoked_as",
+      "tests/test_command_aliases_for_group_dispatch.py::test_completion_context_has_canonical_info_name_and_raw_invoked_as"
+     ],
+     "task_checksum": "6bfd0e9a00e0da7ae8a7e10e436f2c8fe55fda4cebc4472e94e9b3633219f4d2"
+    }
+   ]
+  },
+  {
+   "date": "2026-11-27T13:43:12Z",
+   "ts": 1795786992.217816,
+   "section": "tasks:opus:claude-code",
+   "version": "tasks",
+   "tag": "d1-opus",
+   "model": "anthropic/claude-opus-5-5",
+   "agent": "claude-code",
+   "k": 1,
+   "resolved_at_k": "1/1",
+   "mean_reward": 1.0,
+   "hard": false,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": null,
+   "max_turns": null,
+   "job": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-cc-opus-d1-opus",
+   "carried_from": null,
+   "ran_on_version": "tasks",
+   "same_spec_and_tests_as_shipped": true,
+   "same_gold_as_shipped": true,
+   "on_shipped_bytes": false,
+   "used_for_label": false,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261127-18124__zZyXeWy",
+     "reward": 1.0,
+     "f2p": "58/58",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.8148183999999999,
+     "secs": 167.3,
+     "episodes": null,
+     "failed_f2p": [],
+     "task_checksum": "b45d4e160e006b34526e8f33b7cfd881f0856d0606482b6549c2f7c6ad979b91"
+    }
+   ]
+  }
+ ],
+ "difficulty_label": {
+  "current": {
+   "date": "2026-11-27T13:39:13Z",
+   "resolved_at_k": "0/3",
+   "mean_reward": 0.9713,
+   "hard": true,
+   "tag": "d1",
+   "harbor": "0.25.0",
+   "max_turns": 150
+  },
+  "history": [
+   {
+    "date": "2026-11-27T13:39:13Z",
+    "version": "tasks",
+    "resolved_at_k": "0/3",
+    "hard": true,
+    "harbor": "0.25.0",
+    "carried_from": null
+   }
+  ],
+  "flipped": false,
+  "matches_certification": true,
+  "note": "Haiku k=3 labels are noisy; every label on the same spec+tests is kept here with its date"
+ },
+ "trajectories": {
+  "rollouts": [
+   {
+    "path": "trajectory/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch/claude-haiku-5-5/rollout_1",
+    "job": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-t2-haiku-d1",
+    "trial": "pallets__click-ui-20261127-18124__zUz6oHQ",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 0.9655,
+    "f2p": "56/58",
+    "p2p": "2448/2448",
+    "episodes": 33,
+    "max_turns": 150,
+    "cost_usd": 0.0407508,
+    "started_at": "2026-11-27T13:26:00.693841Z",
+    "task_checksum": "6bfd0e9a00e0da7ae8a7e10e436f2c8fe55fda4cebc4472e94e9b3633219f4d2"
+   },
+   {
+    "path": "trajectory/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch/claude-haiku-5-5/rollout_2",
+    "job": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-t2-haiku-d1",
+    "trial": "pallets__click-ui-20261127-18124__TJxDvnR",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 0.9655,
+    "f2p": "56/58",
+    "p2p": "2448/2448",
+    "episodes": 26,
+    "max_turns": 150,
+    "cost_usd": 0.029404074999999995,
+    "started_at": "2026-11-27T13:26:00.832710Z",
+    "task_checksum": "6bfd0e9a00e0da7ae8a7e10e436f2c8fe55fda4cebc4472e94e9b3633219f4d2"
+   },
+   {
+    "path": "trajectory/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch/claude-haiku-5-5/rollout_3",
+    "job": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch-t2-haiku-d1",
+    "trial": "pallets__click-ui-20261127-18124__jBtAqQj",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 0.9828,
+    "f2p": "57/58",
+    "p2p": "2448/2448",
+    "episodes": 32,
+    "max_turns": 150,
+    "cost_usd": 0.045573575,
+    "started_at": "2026-11-27T13:26:00.847815Z",
+    "task_checksum": "6bfd0e9a00e0da7ae8a7e10e436f2c8fe55fda4cebc4472e94e9b3633219f4d2"
+   }
+  ],
+  "shipped_checksum": "6bfd0e9a00e0da7ae8a7e10e436f2c8fe55fda4cebc4472e94e9b3633219f4d2",
+  "note": "trajectory/ holds only rollouts whose Harbor task_checksum equals the shipped package; every other trial (older grader or older version) is in harbor_runs/"
+ },
+ "cost": {
+  "generation": {
+   "calls": 16,
+   "cached_calls": 0,
+   "n_input_tokens": 2451447,
+   "n_output_tokens": 220798,
+   "n_cache_tokens": 1420124,
+   "usd_api_equiv": 8.894,
+   "usd_spent": 8.894,
+   "llm_secs": 1730.7,
+   "models": {
+    "claude-opus-5-5": 16
+   }
+  },
+  "generation_usd": 8.894,
+  "generation_usd_api_equiv": 8.894,
+  "solver_usd": 0.9305,
+  "solver_usd_by_model": {
+   "claude-haiku-5-5": 0.1157,
+   "claude-opus-5-5": 0.8148
+  },
+  "solver_calls": 4,
+  "solver_note": "all solver checks of this task in its run (calls.jsonl kind=eval): Haiku on terminus-2 and Opus on claude-code, both billed to the API key",
+  "attribution": {
+   "cand_field": 20
+  },
+  "wall_seconds": 1287.0
+ },
+ "provenance": {
+  "run": "ui-20261127-181242",
+  "seed": 1,
+  "cell": "commands_decorators_help",
+  "shape": "composite",
+  "slug": "command-aliases-for-group-dispatch",
+  "task": "pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+  "version": "tasks",
+  "latest_version_on_disk": "tasks",
+  "versions_on_disk": [
+   "tasks"
+  ],
+  "source_folder": "coding-task-factory/runs/ui-20261127-181242/tasks/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch",
+  "repairs": [
+   {
+    "kind": "fair_repair",
+    "status": "fair",
+    "flags": {
+     "tests": 0,
+     "gold": 0,
+     "today": 0
+    },
+    "tests_changed": null,
+    "spec_changed": null,
+    "result_stands": null,
+    "f2p_before": null,
+    "f2p_after": null,
+    "report": "harden/repair_pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch.json"
+   }
+  ],
+  "grader": {
+   "source": "task_factory.grader.upgrade",
+   "grade_py_sha256": "f52b8b5c206e563140a39c0965cfe0edf733eeff17ab4a6f55075cd8c8021873"
+  },
+  "gold_tries": 1,
+  "first_pass": true
+ },
+ "raw_files": [
+  "cand/gold.diff.gz",
+  "cand/gold_attempts.json",
+  "cand/idea.json",
+  "cand/instruction.md",
+  "cand/instruction_lean.md",
+  "cand/mutation.json",
+  "cand/mutation_repair.json",
+  "cand/record.json",
+  "cand/test_command_aliases_for_group_dispatch.py",
+  "cand/tests_after_guard_repair.py",
+  "cand/tests_after_repair_1.py",
+  "cand/trace.json",
+  "harden/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch/audit_report.json",
+  "harden/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch/probe.py",
+  "harden/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch/probe_outputs.json",
+  "harden/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch/probe_today.py",
+  "harden/pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch/probe_today_outputs.json",
+  "harden/repair_pallets__click-ui-20261127-181242-04-command-aliases-for-group-dispatch.json"
+ ],
+ "notes": []
+}

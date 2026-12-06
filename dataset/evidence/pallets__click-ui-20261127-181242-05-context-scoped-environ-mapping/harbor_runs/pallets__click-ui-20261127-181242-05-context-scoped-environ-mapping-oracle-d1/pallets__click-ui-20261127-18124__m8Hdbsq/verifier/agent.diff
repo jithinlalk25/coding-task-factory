@@ -1,0 +1,280 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..332517a 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -40,6 +40,7 @@ from .exceptions import UsageError as UsageError
+ from .formatting import HelpFormatter as HelpFormatter
+ from .formatting import wrap_text as wrap_text
+ from .globals import get_current_context as get_current_context
++from .globals import get_current_environ as get_current_environ
+ from .termui import clear as clear
+ from .termui import confirm as confirm
+ from .termui import echo_via_pager as echo_via_pager
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..a504b14 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -280,6 +280,15 @@ class Context:
+         value is not set, it defaults to the value from the parent
+         context. ``Command.show_default`` overrides this default for the
+         specific command.
++    :param environ: A mapping used instead of :data:`os.environ` to look
++        up parameter environment variables, including the names derived
++        from ``auto_envvar_prefix``. The mapping is stored as-is, not
++        copied. If not set, it defaults to the value from the parent
++        context. If no context defines it, :data:`os.environ` is read at
++        lookup time.
++
++    .. versionadded:: 8.6
++        Added the ``environ`` parameter.
+ 
+     .. versionchanged:: 8.2
+         The ``protected_args`` attribute is deprecated and will be removed in
+@@ -336,6 +345,7 @@ class Context:
+     auto_envvar_prefix: str | None
+     color: bool | None
+     show_default: bool | None
++    environ: cabc.Mapping[str, str] | None
+     _close_callbacks: list[t.Callable[[], t.Any]]
+     _depth: int
+     _parameter_source: dict[str, ParameterSource]
+@@ -360,6 +370,7 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        environ: cabc.Mapping[str, str] | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -507,6 +518,15 @@ class Context:
+         #: Show option default values when formatting help text.
+         self.show_default = show_default
+ 
++        if environ is None and parent is not None:
++            environ = parent.environ
++
++        #: The mapping used to look up parameter environment variables.
++        #: ``None`` means :data:`os.environ` is read at lookup time.
++        #:
++        #: .. versionadded:: 8.6
++        self.environ = environ
++
+         self._close_callbacks = []
+         self._depth = 0
+         self._parameter_source = {}
+@@ -762,6 +782,18 @@ class Context:
+             self.obj = rv = object_type()
+         return rv
+ 
++    def _get_environ(self) -> cabc.Mapping[str, str]:
++        """Return the mapping used to look up parameter environment
++        variables: :attr:`environ` if set, otherwise :data:`os.environ`
++        as it is at call time.
++
++        :meta private:
++        """
++        if self.environ is not None:
++            return self.environ
++
++        return os.environ
++
+     def _default_map_has(self, name: str | None) -> bool:
+         """Check if :attr:`default_map` contains a real value for ``name``.
+ 
+@@ -2716,6 +2748,9 @@ class Parameter(ABC):
+         If :attr:`envvar` is setup with multiple environment variables,
+         then only the first non-empty value is returned.
+ 
++        Variables are looked up in :attr:`Context.environ` if it is set,
++        otherwise in :data:`os.environ`.
++
+         .. caution::
+ 
+             The raw value extracted from the environment is not normalized and is
+@@ -2727,14 +2762,16 @@ class Parameter(ABC):
+         if not self.envvar:
+             return None
+ 
++        environ = ctx._get_environ()
++
+         if isinstance(self.envvar, str):
+-            rv = os.environ.get(self.envvar)
++            rv = environ.get(self.envvar)
+ 
+             if rv:
+                 return rv
+         else:
+             for envvar in self.envvar:
+-                rv = os.environ.get(envvar)
++                rv = environ.get(envvar)
+ 
+                 # Return the first non-empty value of the list of environment variables.
+                 if rv:
+@@ -3569,7 +3606,7 @@ class Option(Parameter):
+ 
+         if self.allow_from_autoenv and ctx.auto_envvar_prefix is not None and self.name:
+             envvar = f"{ctx.auto_envvar_prefix}_{self.name.upper()}"
+-            rv = os.environ.get(envvar)
++            rv = ctx._get_environ().get(envvar)
+ 
+             if rv:
+                 return rv
+diff --git a/src/click/globals.py b/src/click/globals.py
+index a2f9172..37f626e 100644
+--- a/src/click/globals.py
++++ b/src/click/globals.py
+@@ -1,5 +1,7 @@
+ from __future__ import annotations
+ 
++import collections.abc as cabc
++import os
+ import typing as t
+ from threading import local
+ 
+@@ -51,6 +53,22 @@ def pop_context() -> None:
+     _local.stack.pop()
+ 
+ 
++def get_current_environ() -> cabc.Mapping[str, str]:
++    """Return the environment mapping used to resolve parameter
++    environment variables. This is the :attr:`Context.environ` of the
++    current context if one is active and has a mapping set, otherwise
++    :data:`os.environ` itself.
++
++    .. versionadded:: 8.6
++    """
++    ctx = get_current_context(silent=True)
++
++    if ctx is not None and ctx.environ is not None:
++        return ctx.environ
++
++    return os.environ
++
++
+ def resolve_color_default(color: bool | None = None) -> bool | None:
+     """Internal helper to get the default value of the color flag.  If a
+     value is passed it's returned unchanged, otherwise it's looked up from
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..c1793b6 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -336,6 +336,16 @@ class CliRunner:
+         ``1`` and ``2`` via :func:`os.dup2` to a temporary file, also catching
+         output from stale stream references, C extensions, and subprocesses.
+         ``fd`` is not supported on Windows.
++    :param env_mode: Selects how environment overrides are applied. ``os``
++        (default) patches :data:`os.environ` for the duration of the
++        invocation. ``context`` leaves :data:`os.environ` untouched and
++        instead passes a new mapping as ``environ`` to
++        :meth:`~click.Command.main`, which is used by
++        :attr:`~click.Context.environ` for parameter environment variable
++        lookups.
++
++    .. versionadded:: 8.6
++        Added the ``env_mode`` parameter.
+ 
+     .. versionchanged:: 8.4.0
+         Added the ``capture`` parameter. The default ``sys`` mode no longer exposes the
+@@ -355,6 +365,7 @@ class CliRunner:
+     echo_stdin: bool
+     catch_exceptions: bool
+     capture: CaptureMode
++    env_mode: t.Literal["os", "context"]
+ 
+     def __init__(
+         self,
+@@ -363,7 +374,12 @@ class CliRunner:
+         echo_stdin: bool = False,
+         catch_exceptions: bool = True,
+         capture: CaptureMode = "sys",
++        env_mode: t.Literal["os", "context"] = "os",
+     ) -> None:
++        if env_mode not in {"os", "context"}:
++            raise ValueError(
++                f"env_mode={env_mode!r} is not valid. Choose from 'os' or 'context'."
++            )
+         if capture not in {"sys", "fd"}:
+             raise ValueError(
+                 f"capture={capture!r} is not valid. Choose from 'sys' or 'fd'."
+@@ -377,6 +393,7 @@ class CliRunner:
+         self.echo_stdin = echo_stdin
+         self.catch_exceptions = catch_exceptions
+         self.capture = capture
++        self.env_mode = env_mode
+ 
+     def get_default_prog_name(self, cli: Command) -> str:
+         """Given a command object it will return the default program name
+@@ -394,6 +411,27 @@ class CliRunner:
+             rv.update(overrides)
+         return rv
+ 
++    def _make_context_environ(
++        self,
++        base: cabc.Mapping[str, str] | None = None,
++        overrides: cabc.Mapping[str, str | None] | None = None,
++    ) -> dict[str, str]:
++        """Build a new environment mapping for ``env_mode="context"``.
++
++        Starts from ``base`` (or a copy of :data:`os.environ` if it is
++        ``None``), applies :attr:`env` and then ``overrides``, and
++        removes every key whose value is ``None``. Neither ``base`` nor
++        :data:`os.environ` is modified.
++        """
++        rv: dict[str, str | None] = dict(os.environ if base is None else base)
++        rv.update(self.make_env(overrides))
++
++        for key, value in list(rv.items()):
++            if value is None:
++                del rv[key]
++
++        return t.cast("dict[str, str]", rv)
++
+     @contextlib.contextmanager
+     def isolation(
+         self,
+@@ -409,6 +447,8 @@ class CliRunner:
+ 
+         This is automatically done in the :meth:`invoke` method.
+ 
++        If :attr:`env_mode` is ``"context"``, `os.environ` is not modified.
++
+         :param input: the input stream to put into `sys.stdin`.
+         :param env: the environment overrides as dictionary.
+         :param color: whether the output should contain color codes. The
+@@ -561,6 +601,13 @@ class CliRunner:
+         pdb.Pdb.__init__ = _patched_pdb_init  # type: ignore[assignment]
+ 
+         old_env = {}
++
++        # In context mode, the overrides are passed to the command through
++        # ``Context.environ`` by :meth:`invoke`, so ``os.environ`` is left
++        # untouched.
++        if self.env_mode == "context":
++            env = {}
++
+         try:
+             for key, value in env.items():
+                 old_env[key] = os.environ.get(key)
+@@ -623,6 +670,12 @@ class CliRunner:
+         :param color: whether the output should contain color codes. The
+                       application can still override this explicitly.
+ 
++        .. versionchanged:: 8.6
++            If :attr:`env_mode` is ``"context"``, a new ``environ``
++            mapping is built from the ``environ`` keyword (or
++            ``os.environ``), :attr:`env` and ``env``, and passed to
++            :meth:`main` instead of patching ``os.environ``.
++
+         .. versionadded:: 8.2
+             The result object has the ``output_bytes`` attribute with
+             the mix of ``stdout_bytes`` and ``stderr_bytes``, as the user would
+@@ -649,6 +702,9 @@ class CliRunner:
+         if catch_exceptions is None:
+             catch_exceptions = self.catch_exceptions
+ 
++        if self.env_mode == "context":
++            extra["environ"] = self._make_context_environ(extra.get("environ"), env)
++
+         # Set up fd capture before isolation replaces sys.stdout and sys.stderr.
+         cap_out: _FDCapture | None = None
+         cap_err: _FDCapture | None = None

@@ -1,0 +1,665 @@
+{
+ "instance_id": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+ "title": "click.prompt(menu=True) and Option(prompt_menu=True): numbered selection menus for Choice prompts",
+ "idea": {
+  "slug": "numbered-choice-menu-prompts",
+  "title": "click.prompt(menu=True) and Option(prompt_menu=True): numbered selection menus for Choice prompts",
+  "summary": "click.prompt gains a `menu` keyword and Option gains a matching `prompt_menu` flag. When enabled for a Choice type, the prompt first writes a numbered menu, one line per choice, before the prompt line. The menu labels are the normalized choices, exactly as they are accepted on the command line. At the prompt the user may type either a choice name or its 1-based number, and the parameter receives the original choice object. The menu is rendered by a new public `HelpFormatter.write_menu`, at the width of the current context's formatter. Number resolution and its error live in a new public `Choice.resolve_menu_input`, and numbers stay invalid on every non-interactive source (command line, envvar, default_map).",
+  "interactions": [
+   "show_choices: with menu enabled, the prompt line never gets the existing ' (red, green, blue)' choices suffix, even when show_choices=True (the default). Without menu the suffix is unchanged.",
+   "Context.token_normalize_func and Choice(case_sensitive=False): menu labels are `Choice.normalize_choice(choice, ctx)` for the current context (so they are casefolded or normalized). Typed names are matched with the normal Choice rules. A normalize function set on a parent group's context_settings applies to a subcommand's menu.",
+   "default and default_map: if the effective prompt default converts to one of the choices, the prompt shows its 1-based menu number in brackets ('Color [2]: ') instead of the raw default. Pressing Enter selects that choice. A default_map entry for the parameter is shown and selected the same way. A default that matches no choice is shown as today (str of the default).",
+   "prompt_required=False: a bare '--color' with no value triggers the menu prompt. '--color red' or '--color=red' does not prompt and prints no menu.",
+   "Non-interactive sources: a number given on the command line ('--color 2'), through an envvar or through default_map is NOT resolved as a menu index. It fails with the existing Choice message ('Invalid value for '--color': '2' is not one of 'red', 'green', 'blue'.'), exit code 2.",
+   "Context terminal_width / max_content_width: the menu wraps long labels at the width of `ctx.make_formatter()`, the same width as the help page. A max_content_width set on a parent group applies to subcommand menu prompts.",
+   "Parameter callback and ParameterSource: after a numeric selection the callback receives the original choice (an enum member for enum choices), ctx.params holds it, and ctx.get_parameter_source(name) is ParameterSource.PROMPT."
+  ],
+  "touched_files": [
+   "src/click/types.py",
+   "src/click/formatting.py",
+   "src/click/core.py",
+   "src/click/termui.py"
+  ],
+  "difficulty_notes": "The number-to-choice translation must happen before value_proc. Option prompts pass value_proc=process_value, which runs Choice.convert, and that would reject '2'. A quick implementation either puts index handling inside Choice.convert, which wrongly makes '--color 2' and envvars accept numbers, or forgets that the default must be shown as a number while Enter still feeds the real default to value_proc. Name-over-index precedence matters for numeric-string choices: Choice(['10','20']) with input '1' selects '10', but Choice(['1','2','3']) with input '3' matches the name '3'. Labels and the wrap width must come from the current context, which is inherited from parent groups, not from a fresh HelpFormatter or unnormalized choices. The menu must be printed once, not again after each invalid entry. The menu output must not include the old ' (a, b)' suffix. to_info_dict must not gain a key.",
+  "integration_points": [
+   "termui.py: prompt: new `menu` keyword. It validates that the converted type is a Choice, writes the menu once through the current context's formatter (or a default HelpFormatter when there is no context), suppresses the choices suffix, maps the default to its menu number, and passes each typed value through Choice.resolve_menu_input before value_proc.",
+   "termui.py: _build_prompt: skip the Choice suffix and render the default as a number when the menu is enabled.",
+   "types.py: Choice.get_menu_labels (new): returns the normalized labels in declaration order for a ctx.",
+   "types.py: Choice.resolve_menu_input (new): exact normalized-name match first, then 1-based index for all-digit input, else returns the value unchanged. An out-of-range number fails with a BadParameter.",
+   "formatting.py: HelpFormatter.write_menu (new): writes numbered, right-aligned, wrapped menu lines at the formatter width and current indent.",
+   "core.py: Option.__init__ / Option._validate: new `prompt_menu` argument. It raises TypeError unless prompt is set, the type is a Choice, nargs == 1 and multiple is False.",
+   "core.py: Option.prompt_for_value: forwards menu=self.prompt_menu to prompt, so the menu, the default number and the input resolution apply to option prompts, including the prompt_required=False flag form.",
+   "core.py: Option.to_info_dict: must stay unchanged (no prompt_menu key)."
+  ],
+  "breakage_risks": [
+   "A Choice prompt without menu must still show ' (red, green, blue)' after the prompt text and the raw default in brackets, e.g. 'Color (red, green, blue) [green]: '.",
+   "Choice.convert must keep rejecting numeric indices from the command line, envvars and default_map with the existing \"'2' is not one of ...\" message and exit code 2.",
+   "Option.to_info_dict / Context.to_info_dict output must be unchanged (tests/test_info_dict.py compares whole dicts), so prompt_menu must not be added as a key.",
+   "Choice.get_metavar, get_missing_message ('Choose from:\\n\\t...') and help pages of existing commands must not change.",
+   "HelpFormatter.write_dl and write_usage output must stay byte-identical, so existing help pages are unaffected.",
+   "Prompts for non-Choice types and bool-flag confirm prompts must behave exactly as before, including the 'Error: {message}' re-prompt loop.",
+   "hide_input prompts must keep printing 'Error: The value you entered was invalid.' instead of the message."
+  ],
+  "per_file": [
+   {
+    "file": "src/click/types.py",
+    "changes": "Add two methods to Choice. `get_menu_labels(ctx)` returns [normalize_choice(c, ctx) for c in choices] in declaration order. `resolve_menu_input(value, param, ctx)` works in three steps. (1) If normalize_choice(value, ctx) equals a choice's normalized value, it returns value unchanged so normal conversion handles it. (2) Otherwise, if value is a non-empty string of ASCII digits, it takes n = int(value). If 1 <= n <= len(choices) it returns choices[n-1]. Otherwise it calls self.fail(\"{value!r} is not a valid selection. Choose a number from 1 to {count}.\", param, ctx). (3) Otherwise it returns value unchanged. Choice.convert, the metavar, the messages and to_info_dict are untouched."
+   },
+   {
+    "file": "src/click/formatting.py",
+    "changes": "Add `HelpFormatter.write_menu(labels)`. For item n (1-based) of N labels, with w = len(str(N)), it writes current_indent spaces, then 2 spaces, then str(n) right-aligned to width w, then ') ', then the label. A label longer than the remaining width (self.width minus the prefix length, at least 10) is wrapped with wrap_text, and continuation lines are indented to the label's start column. Each line ends with a newline. Empty labels list writes nothing."
+   },
+   {
+    "file": "src/click/core.py",
+    "changes": "Option.__init__ accepts `prompt_menu: bool = False` and stores it. Option._validate raises TypeError if prompt_menu is set without prompt, with a non-Choice type, with multiple=True, or with nargs != 1. Option.prompt_for_value passes menu=self.prompt_menu to prompt() for non-bool-flag options. to_info_dict is unchanged."
+   },
+   {
+    "file": "src/click/termui.py",
+    "changes": "prompt() gains `menu: bool = False`. If menu and the type, after convert_type, is not a Choice, it raises TypeError. With menu, it takes ctx = get_current_context(silent=True) and formatter = ctx.make_formatter() if ctx else HelpFormatter(), calls formatter.write_menu(type.get_menu_labels(ctx)), and echoes the result once to the prompt stream (err respected) before the first prompt. _build_prompt omits the choices suffix and shows the default as its menu number when it converts to a choice. Typed (non-empty) input is passed through type.resolve_menu_input(value, None, ctx) before value_proc. A BadParameter from it uses the existing 'Error: {message}' re-prompt path, without reprinting the menu."
+   }
+  ],
+  "hazards": [
+   {
+    "category": "(d) spreading into child scopes",
+    "file": "src/click/core.py",
+    "behaviour": "A group with context_settings={'token_normalize_func': str.lower} and a subcommand option Choice(['Red','Green'], ...) with prompt_menu=True prints '  1) red' / '  2) green' and accepts 'GREEN' or '2'. The normalize function is inherited from the parent context, not ignored."
+   },
+   {
+    "category": "(d) spreading into child scopes",
+    "file": "src/click/formatting.py",
+    "behaviour": "A max_content_width set on the parent group's context_settings controls where the menu wraps long labels inside a subcommand's prompt, the same width that subcommand's --help page uses."
+   },
+   {
+    "category": "(e) introspection",
+    "file": "src/click/core.py",
+    "behaviour": "After the user types '2' for an enum Choice, ctx.params['color'] is the enum member Color.GREEN (not the string '2'), the callback receives Color.GREEN, and ctx.get_parameter_source('color') is ParameterSource.PROMPT."
+   },
+   {
+    "category": "(a) another entry point or input form",
+    "file": "src/click/core.py",
+    "behaviour": "With prompt_required=False, invoking with a bare '--color' prints the menu and prompts. '--color 2' and COLOR=2 via envvar fail with \"Invalid value for '--color': '2' is not one of 'red', 'green', 'blue'.\" and exit code 2, because numbers only resolve at the interactive prompt."
+   },
+   {
+    "category": "(b) rendered value vs stored value",
+    "file": "src/click/termui.py",
+    "behaviour": "With default='green' (or default_map {'color': 'green'}) the prompt line reads 'Color [2]: '. Pressing Enter stores 'green', not 2 or '2'."
+   },
+   {
+    "category": "(c) ordering and precedence",
+    "file": "src/click/types.py",
+    "behaviour": "An exact normalized-name match wins over index lookup: Choice(['10','20']) with input '1' selects '10', while Choice(['3','2','1']) with input '1' selects '1' (the name), not the first item '3'."
+   }
+  ],
+  "building_block": "terminal_io",
+  "subsystem": "types_errors_help",
+  "shape": "composite",
+  "plan_gate": {
+   "tries": [
+    [
+     "core.py",
+     "formatting.py",
+     "termui.py",
+     "types.py"
+    ]
+   ],
+   "ok": true
+  },
+  "block_gate": {
+   "block": "terminal_io",
+   "used_before": 0,
+   "unused": [
+    "terminal_io"
+   ],
+   "ok": true,
+   "tries": [
+    "terminal_io"
+   ]
+  },
+  "novelty": {
+   "verdict": "requested",
+   "evidence": [
+    {
+     "source": "issue",
+     "ref": "#2795 [issue closed] Add Navigable Choice Menu within click.prompt()",
+     "why": "A closed issue asks for an interactive selection menu for Choice values inside click.prompt. This is close to a numbered Choice menu, though the mechanism differs (navigable rather than numbered)."
+    },
+    {
+     "source": "docs",
+     "ref": "docs/contrib.md (paragraph 11)",
+     "why": "The docs say Click has no selection menus and point users to third-party libraries. So there is no docs recipe, and the feature is not in Click."
+    },
+    {
+     "source": "CHANGES",
+     "ref": "CHANGES.md Version 8.6.0 (unreleased)",
+     "why": "No unreleased entry adds prompt menus. The new names prompt_menu, resolve_menu_input and write_menu do not occur on main."
+    },
+    {
+     "source": "pr",
+     "ref": "#496 [PR merged] Added list of choices to termui prompt",
+     "why": "This PR only added the existing ' (a, b, c)' choices suffix (show_choices). It is overlap on a side detail, not numbered menu selection."
+    }
+   ],
+   "disclosure": "A related interactive choice-menu prompt was requested in issue #2795 (closed, not merged); numbered Choice menus are not in Click.",
+   "reason": "Neither Click main nor its unreleased changes contain menu prompting, and none of the new identifiers appears on main. The docs explicitly send users to third-party libraries for selection menus, so there is no docs recipe. Closed issue #2795 asks for a Choice selection menu in click.prompt, which is close to this feature. Third-party packages such as questionary and InquirerPy also offer selection menus, but 'requested' takes priority over 'third-party'.",
+   "reject": false,
+   "main_commit": "08b803c"
+  },
+  "dedupe": {
+   "duplicate": false,
+   "duplicate_of": "",
+   "reason": "The new feature adds interactive numbered selection menus for Choice prompts, where the user can answer with a choice's number. The closest earlier feature, choice-value-help-detail-rows, adds per-value descriptions in help, errors and completion, which is a different capability and offers no numbered prompt selection.",
+   "compared": 8
+  }
+ },
+ "checks": {
+  "valid": {
+   "status": "pass",
+   "lint_rc": 0,
+   "oracle": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "nop": [
+    0.0
+   ],
+   "tag": "d1-rep"
+  },
+  "novelty": {
+   "status": "pass",
+   "verdict": "requested",
+   "disclosure": "A related interactive choice-menu prompt was requested in issue #2795 (closed, not merged); numbered Choice menus are not in Click."
+  },
+  "traceability": {
+   "status": "pass",
+   "untraceable": 0,
+   "note": "re-traced after repair"
+  },
+  "mutation": {
+   "status": "pass",
+   "hunks_killed": "11/17",
+   "cosmetic": 6,
+   "survived": [],
+   "mutant_kill_rate": 0.9,
+   "solver_mutants_killed": null
+  },
+  "audit": {
+   "status": "pass",
+   "decisions": {
+    "keep": 1
+   }
+  },
+  "probe_referee": {
+   "status": "pass",
+   "scenarios": 101,
+   "differing": 2,
+   "verdicts": {
+    "gold": 2,
+    "other": 0,
+    "none": 0,
+    "unspecified": 0
+   },
+   "referee": "blind"
+  },
+  "today_probe": {
+   "status": "pass",
+   "scenarios": 49,
+   "differing": 0,
+   "flags": []
+  },
+  "opus_spec_solve": {
+   "status": "pass",
+   "claude-code": {
+    "resolved_at_k": "1/1",
+    "mean_reward": 1.0,
+    "tag": "d1-rep-opus"
+   }
+  },
+  "difficulty": {
+   "status": "pass",
+   "resolved_at_k": "1/3",
+   "mean_reward": 0.9903,
+   "rule": "k=3, fails >= 2 of 3"
+  }
+ },
+ "certification": {
+  "certified_valid": true,
+  "certified_hard": true,
+  "version": "repaired",
+  "failed": [],
+  "missing": [],
+  "source": "ui-20261203-095633/certification.json",
+  "rule": "valid = no fail among valid, novelty, traceability, audit, probe_referee, today_probe, mutation; hard = valid + Haiku k=3 fails >= 2 of 3 + Opus spec-only solve + no check missing"
+ },
+ "validation_matrix": {
+  "base": {
+   "f2p_pass": 0,
+   "f2p_total": 69,
+   "p2p_pass": 2448,
+   "p2p_total": 2448,
+   "reward": 0.0
+  },
+  "gold": {
+   "f2p_pass": 69,
+   "f2p_total": 69,
+   "p2p_pass": 2448,
+   "p2p_total": 2448,
+   "reward": 1.0
+  },
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "lint_rc": 0,
+  "harbor_check": {
+   "date": "2026-12-03T05:32:17Z",
+   "tag": "d1-rep-opus",
+   "version": "repaired",
+   "what": "the pipeline's Harbor check: oracle 3 times, nop once",
+   "grader_current": true
+  },
+  "selfcheck": {
+   "oracle_reward": 1.0,
+   "nop_reward": 0.0,
+   "checksum_matches_shipped": true,
+   "canary": {
+    "oracle": "FAILED",
+    "nop": "FAILED"
+   }
+  },
+  "source": "a Harbor self-check on the shipped package (one oracle and one nop run)"
+ },
+ "difficulty": [
+  {
+   "date": "2026-12-03T05:05:37Z",
+   "ts": 1796274337.224571,
+   "section": "tasks:haiku:terminus-2",
+   "version": "tasks",
+   "tag": "d1",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent": "terminus-2",
+   "k": 3,
+   "resolved_at_k": "0/3",
+   "mean_reward": 0.9758,
+   "hard": true,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": "0.25.0",
+   "max_turns": 150,
+   "job": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts-t2-haiku-d1",
+   "carried_from": null,
+   "ran_on_version": "tasks",
+   "same_spec_and_tests_as_shipped": false,
+   "same_gold_as_shipped": true,
+   "on_shipped_bytes": false,
+   "used_for_label": false,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261203-09563__egJCtpH",
+     "reward": 0.971,
+     "f2p": "67/69",
+     "p2p_ok": true,
+     "tag": "f2p_partial:67/69",
+     "cost_usd": 0.036802225,
+     "secs": 343.6,
+     "episodes": 22,
+     "failed_f2p": [
+      "tests/test_numbered_choice_menu_prompts.py::test_prompt_menu_token_normalize_func",
+      "tests/test_numbered_choice_menu_prompts.py::test_prompt_menu_unmatched_default[choices1-3-1) a\\n2) b\\n3) c\\n-Error: '3' is not one of 'a', 'b', 'c'.]"
+     ],
+     "task_checksum": "4219b1e35a8a001a20f9b4c8dec9cfcc37d12361f01ba8c192f7d2805d8dbd7f"
+    },
+    {
+     "trial": "pallets__click-ui-20261203-09563__kKua6oJ",
+     "reward": 0.9855,
+     "f2p": "68/69",
+     "p2p_ok": true,
+     "tag": "f2p_partial:68/69",
+     "cost_usd": 0.25679185,
+     "secs": 865.4,
+     "episodes": 15,
+     "failed_f2p": [
+      "tests/test_numbered_choice_menu_prompts.py::test_prompt_menu_token_normalize_func"
+     ],
+     "task_checksum": "4219b1e35a8a001a20f9b4c8dec9cfcc37d12361f01ba8c192f7d2805d8dbd7f"
+    },
+    {
+     "trial": "pallets__click-ui-20261203-09563__rCZBwpb",
+     "reward": 0.971,
+     "f2p": "67/69",
+     "p2p_ok": true,
+     "tag": "f2p_partial:67/69",
+     "cost_usd": 0.036161095000000004,
+     "secs": 446.0,
+     "episodes": 34,
+     "failed_f2p": [
+      "tests/test_numbered_choice_menu_prompts.py::test_prompt_menu_token_normalize_func",
+      "tests/test_numbered_choice_menu_prompts.py::test_prompt_menu_unmatched_default[choices1-3-1) a\\n2) b\\n3) c\\n-Error: '3' is not one of 'a', 'b', 'c'.]"
+     ],
+     "task_checksum": "4219b1e35a8a001a20f9b4c8dec9cfcc37d12361f01ba8c192f7d2805d8dbd7f"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-03T05:09:19Z",
+   "ts": 1796274559.422623,
+   "section": "tasks:opus:claude-code",
+   "version": "tasks",
+   "tag": "d1-opus",
+   "model": "anthropic/claude-opus-5-5",
+   "agent": "claude-code",
+   "k": 1,
+   "resolved_at_k": "0/1",
+   "mean_reward": 0.9855,
+   "hard": false,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": null,
+   "max_turns": null,
+   "job": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts-cc-opus-d1-opus",
+   "carried_from": null,
+   "ran_on_version": "tasks",
+   "same_spec_and_tests_as_shipped": false,
+   "same_gold_as_shipped": true,
+   "on_shipped_bytes": false,
+   "used_for_label": false,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261203-09563__gFhugha",
+     "reward": 0.9855,
+     "f2p": "68/69",
+     "p2p_ok": true,
+     "tag": "f2p_partial:68/69",
+     "cost_usd": 0.5642106,
+     "secs": 138.6,
+     "episodes": null,
+     "failed_f2p": [
+      "tests/test_numbered_choice_menu_prompts.py::test_prompt_menu_token_normalize_func"
+     ],
+     "task_checksum": "236fdf3174c241d41ecfb6a0ca40c4fa9fdad4ecac461b559a2d7929b03d01d4"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-03T05:28:42Z",
+   "ts": 1796275722.540927,
+   "section": "repaired:haiku:terminus-2",
+   "version": "repaired",
+   "tag": "d1-rep",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent": "terminus-2",
+   "k": 3,
+   "resolved_at_k": "1/3",
+   "mean_reward": 0.9903,
+   "hard": true,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": "0.25.0",
+   "max_turns": 150,
+   "job": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts-t2-haiku-d1-rep",
+   "carried_from": null,
+   "ran_on_version": "repaired",
+   "same_spec_and_tests_as_shipped": true,
+   "same_gold_as_shipped": true,
+   "on_shipped_bytes": true,
+   "used_for_label": true,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261203-09563__32pmhuE",
+     "reward": 1.0,
+     "f2p": "69/69",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.051742060000000006,
+     "secs": 545.8,
+     "episodes": 22,
+     "failed_f2p": [],
+     "task_checksum": "46504003846a63e39ada78655acc633989b31a20f07c8c8cda87ac250ac4f5d5"
+    },
+    {
+     "trial": "pallets__click-ui-20261203-09563__6iWRmxj",
+     "reward": 0.9855,
+     "f2p": "68/69",
+     "p2p_ok": true,
+     "tag": "f2p_partial:68/69",
+     "cost_usd": 0.02601159,
+     "secs": 347.3,
+     "episodes": 12,
+     "failed_f2p": [
+      "tests/test_numbered_choice_menu_prompts.py::test_prompt_menu_unmatched_default[choices1-3-1) a\\n2) b\\n3) c\\n-Error: '3' is not one of 'a', 'b', 'c'.]"
+     ],
+     "task_checksum": "46504003846a63e39ada78655acc633989b31a20f07c8c8cda87ac250ac4f5d5"
+    },
+    {
+     "trial": "pallets__click-ui-20261203-09563__dZwendP",
+     "reward": 0.9855,
+     "f2p": "68/69",
+     "p2p_ok": true,
+     "tag": "f2p_partial:68/69",
+     "cost_usd": 0.042659545,
+     "secs": 515.2,
+     "episodes": 20,
+     "failed_f2p": [
+      "tests/test_numbered_choice_menu_prompts.py::test_prompt_menu_unmatched_default[choices1-3-1) a\\n2) b\\n3) c\\n-Error: '3' is not one of 'a', 'b', 'c'.]"
+     ],
+     "task_checksum": "46504003846a63e39ada78655acc633989b31a20f07c8c8cda87ac250ac4f5d5"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-03T05:32:17Z",
+   "ts": 1796275937.9506822,
+   "section": "repaired:opus:claude-code",
+   "version": "repaired",
+   "tag": "d1-rep-opus",
+   "model": "anthropic/claude-opus-5-5",
+   "agent": "claude-code",
+   "k": 1,
+   "resolved_at_k": "1/1",
+   "mean_reward": 1.0,
+   "hard": false,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": null,
+   "max_turns": null,
+   "job": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts-cc-opus-d1-rep-opus",
+   "carried_from": null,
+   "ran_on_version": "repaired",
+   "same_spec_and_tests_as_shipped": true,
+   "same_gold_as_shipped": true,
+   "on_shipped_bytes": false,
+   "used_for_label": false,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261203-09563__3YnUy3T",
+     "reward": 1.0,
+     "f2p": "69/69",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.577297,
+     "secs": 135.4,
+     "episodes": null,
+     "failed_f2p": null,
+     "task_checksum": "86f6156bf44ffd3a40fe92121d623d27378d807a04f62165bb142521abe44c15"
+    }
+   ]
+  }
+ ],
+ "difficulty_label": {
+  "current": {
+   "date": "2026-12-03T05:28:42Z",
+   "resolved_at_k": "1/3",
+   "mean_reward": 0.9903,
+   "hard": true,
+   "tag": "d1-rep",
+   "harbor": "0.25.0",
+   "max_turns": 150
+  },
+  "history": [
+   {
+    "date": "2026-12-03T05:28:42Z",
+    "version": "repaired",
+    "resolved_at_k": "1/3",
+    "hard": true,
+    "harbor": "0.25.0",
+    "carried_from": null
+   }
+  ],
+  "flipped": false,
+  "matches_certification": true,
+  "note": "Haiku k=3 labels are noisy; every label on the same spec+tests is kept here with its date"
+ },
+ "trajectories": {
+  "rollouts": [
+   {
+    "path": "trajectory/pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts/claude-haiku-5-5/rollout_1",
+    "job": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts-t2-haiku-d1-rep",
+    "trial": "pallets__click-ui-20261203-09563__dZwendP",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 0.9855,
+    "f2p": "68/69",
+    "p2p": "2448/2448",
+    "episodes": 20,
+    "max_turns": 150,
+    "cost_usd": 0.042659545,
+    "started_at": "2026-12-03T05:19:02.101709Z",
+    "task_checksum": "46504003846a63e39ada78655acc633989b31a20f07c8c8cda87ac250ac4f5d5"
+   },
+   {
+    "path": "trajectory/pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts/claude-haiku-5-5/rollout_2",
+    "job": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts-t2-haiku-d1-rep",
+    "trial": "pallets__click-ui-20261203-09563__6iWRmxj",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 0.9855,
+    "f2p": "68/69",
+    "p2p": "2448/2448",
+    "episodes": 12,
+    "max_turns": 150,
+    "cost_usd": 0.02601159,
+    "started_at": "2026-12-03T05:19:02.309707Z",
+    "task_checksum": "46504003846a63e39ada78655acc633989b31a20f07c8c8cda87ac250ac4f5d5"
+   },
+   {
+    "path": "trajectory/pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts/claude-haiku-5-5/rollout_3",
+    "job": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts-t2-haiku-d1-rep",
+    "trial": "pallets__click-ui-20261203-09563__32pmhuE",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 1.0,
+    "f2p": "69/69",
+    "p2p": "2448/2448",
+    "episodes": 22,
+    "max_turns": 150,
+    "cost_usd": 0.051742060000000006,
+    "started_at": "2026-12-03T05:19:02.330443Z",
+    "task_checksum": "46504003846a63e39ada78655acc633989b31a20f07c8c8cda87ac250ac4f5d5"
+   }
+  ],
+  "shipped_checksum": "46504003846a63e39ada78655acc633989b31a20f07c8c8cda87ac250ac4f5d5",
+  "note": "trajectory/ holds only rollouts whose Harbor task_checksum equals the shipped package; every other trial (older grader or older version) is in harbor_runs/"
+ },
+ "cost": {
+  "generation": {
+   "calls": 18,
+   "cached_calls": 4,
+   "n_input_tokens": 2444882,
+   "n_output_tokens": 247702,
+   "n_cache_tokens": 1169965,
+   "usd_api_equiv": 12.389,
+   "usd_spent": 10.3576,
+   "llm_secs": 2059.7,
+   "models": {
+    "claude-opus-5-5": 18
+   }
+  },
+  "generation_usd": 10.3576,
+  "generation_usd_api_equiv": 12.389,
+  "solver_usd": 1.5917,
+  "solver_usd_by_model": {
+   "claude-haiku-5-5": 0.4502,
+   "claude-opus-5-5": 1.1415
+  },
+  "solver_calls": 8,
+  "solver_note": "all solver checks of this task in its run (calls.jsonl kind=eval): Haiku on terminus-2 and Opus on claude-code, both billed to the API key",
+  "attribution": {
+   "cand_field": 30
+  },
+  "wall_seconds": 1367.5
+ },
+ "provenance": {
+  "run": "ui-20261203-095633",
+  "seed": 1,
+  "cell": "types_errors_help",
+  "shape": "composite",
+  "slug": "numbered-choice-menu-prompts",
+  "task": "pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+  "version": "repaired",
+  "latest_version_on_disk": "repaired",
+  "versions_on_disk": [
+   "tasks",
+   "repaired"
+  ],
+  "source_folder": "coding-task-factory/runs/ui-20261203-095633/repaired/pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts",
+  "repairs": [
+   {
+    "kind": "fair_repair",
+    "status": "repaired",
+    "flags": {
+     "tests": 1,
+     "gold": 0,
+     "today": 0
+    },
+    "tests_changed": true,
+    "spec_changed": false,
+    "result_stands": false,
+    "f2p_before": 69,
+    "f2p_after": 69,
+    "report": "harden/repair_pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts.json"
+   },
+   {
+    "kind": "diff_vs_packaged",
+    "spec_same": true,
+    "tests_same": false,
+    "gold_same": true
+   }
+  ],
+  "grader": {
+   "source": "task_factory.grader.upgrade",
+   "grade_py_sha256": "f52b8b5c206e563140a39c0965cfe0edf733eeff17ab4a6f55075cd8c8021873"
+  },
+  "gold_tries": 1,
+  "first_pass": true
+ },
+ "raw_files": [
+  "cand/gold.diff",
+  "cand/gold_attempts.json",
+  "cand/idea.json",
+  "cand/instruction.md",
+  "cand/instruction_lean.md",
+  "cand/mutation.json",
+  "cand/mutation_repair.json",
+  "cand/record.json",
+  "cand/test_numbered_choice_menu_prompts.py",
+  "cand/trace.json",
+  "harden/pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts/audit_report.json",
+  "harden/pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts/probe.py",
+  "harden/pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts/probe_outputs.json",
+  "harden/pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts/probe_today.py",
+  "harden/pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts/probe_today_outputs.json",
+  "harden/pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts/tests_audited.py",
+  "harden/pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts@repaired/audit_report.json",
+  "harden/pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts@repaired/probe.py",
+  "harden/pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts@repaired/probe_outputs.json",
+  "harden/pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts@repaired/probe_today.py",
+  "harden/pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts@repaired/probe_today_outputs.json",
+  "harden/repair_pallets__click-ui-20261203-095633-01-numbered-choice-menu-prompts.json",
+  "mutation/mutation_repaired.json"
+ ],
+ "notes": []
+}

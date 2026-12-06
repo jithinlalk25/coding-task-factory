@@ -1,0 +1,95 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..82117b8 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1047,6 +1047,7 @@ class Command:
+         no_args_is_help: bool = False,
+         hidden: bool = False,
+         deprecated: bool | str = False,
++        complete_defaults: bool = False,
+     ) -> None:
+         #: the name the command thinks it has.  Upon registering a command
+         #: on a :class:`Group` the group will default the command name
+@@ -1076,6 +1077,7 @@ class Command:
+         self.no_args_is_help = no_args_is_help
+         self.hidden = hidden
+         self.deprecated = deprecated
++        self.complete_defaults = complete_defaults
+ 
+     def to_info_dict(self, ctx: Context) -> dict[str, t.Any]:
+         return {
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..76ad21b 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -221,6 +221,14 @@ class ParamType(t.Generic[_ValueT_co, _InputT_contra], abc.ABC):
+         """Helper method to fail with an invalid value message."""
+         raise BadParameter(message, ctx=ctx, param=param)
+ 
++    def format_value(
++        self, value: t.Any, param: Parameter, ctx: Context
++    ) -> str | None:
++        """Format a converted value as a string for completion labels."""
++        if value is None:
++            return None
++        return str(value)
++
+     def shell_complete(
+         self, ctx: Context, param: Parameter, incomplete: str
+     ) -> list[CompletionItem]:
+@@ -492,6 +500,19 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+     def __repr__(self) -> str:
+         return _("Choice({choices})").format(choices=list(self.choices))
+ 
++    def format_value(
++        self, value: t.Any, param: Parameter, ctx: Context | None
++    ) -> str | None:
++        if value is None:
++            return None
++        target = self.normalize_choice(value, ctx)
++        cmp = (lambda x: x) if self.case_sensitive else str.lower
++        for choice in self.choices:
++            normed = self.normalize_choice(choice, ctx)
++            if cmp(normed) == cmp(target):
++                return normed
++        return target
++
+     def shell_complete(
+         self, ctx: Context, param: Parameter, incomplete: str
+     ) -> list[CompletionItem]:
+@@ -885,6 +906,22 @@ class BoolParamType(ParamType[bool]):
+         return "BOOL"
+ 
+ 
++    def format_value(
++        self, value: t.Any, param: Parameter, ctx: Context | None
++    ) -> str | None:
++        if value is None:
++            return None
++        if isinstance(value, bool):
++            return "true" if value else "false"
++        if isinstance(value, str):
++            text = value.strip().lower()
++            if text in ("1", "true", "t", "yes", "y", "on"):
++                return "true"
++            if text in ("0", "false", "f", "no", "n", "off"):
++                return "false"
++        return None
++
++
+ class UUIDParameterType(ParamType[uuid.UUID]):
+     name = "uuid"
+ 
+@@ -1047,6 +1084,12 @@ def _is_file_like(value: t.Any) -> te.TypeIs[t.IO[t.Any]]:
+     return hasattr(value, "read") or hasattr(value, "write")
+ 
+ 
++    def format_value(
++        self, value: t.Any, param: Parameter, ctx: Context | None
++    ) -> str | None:
++        return None
++
++
+ class PathInfoDict(ParamTypeInfoDict):
+     exists: bool
+     file_okay: bool

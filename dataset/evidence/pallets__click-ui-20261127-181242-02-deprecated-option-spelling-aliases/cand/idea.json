@@ -1,0 +1,166 @@
+{
+ "slug": "deprecated-option-spelling-aliases",
+ "title": "Option(deprecated_opts=...): deprecated alias spellings that parse, warn, stay hidden and show up in error hints",
+ "summary": "click.Option and @click.option gain `deprecated_opts`, a sequence of extra option spellings (for example `['--out', '-O']`) that the parser accepts exactly like the option's own spellings and that store into the same parameter. Each distinct deprecated spelling used on the command line prints `DeprecationWarning: The option '--out' is deprecated, use '--output' instead.` to stderr once, while parsing. The replacement shown is the longest primary spelling, or the longest secondary spelling for the `/` false side of a boolean flag. Deprecated spellings never appear in help, usage, to_info_dict, shell completion names or 'Did you mean' suggestions. When the last spelling used for the parameter was a deprecated one and its value fails conversion or validation, the BadParameter hint becomes `'--out' (deprecated alias of '--output')`, so the message reads `Invalid value for '--out' (deprecated alias of '--output'): 'x' is not a valid integer.`.",
+ "interactions": [
+  "Input forms: a deprecated spelling works in every form a primary spelling supports: `--out v`, `--out=v`, `-O v`, `-Ov`, and inside a short cluster such as `-vO v`. The value is stored under the parameter name, and ctx.get_parameter_source(name) is COMMANDLINE.",
+  "Precedence with primary spellings: for a store option the last occurrence wins across primary and deprecated spellings (`--out 1 --output 2` gives 2 and `--output 2 --out 1` gives 1). multiple=True appends values in command-line order across spellings. count=True counts uses of every spelling.",
+  "Warning ordering: a warning is printed once per distinct deprecated spelling, in order of first appearance on the command line, while the parameter is processed during parsing. It therefore appears before any callback output. For a parameter that is itself `deprecated=True` and is given via a deprecated spelling, the spelling warning comes first, followed by the existing parameter-level warning.",
+  "Sources: values from envvar, auto_envvar_prefix, default_map or the default never print the spelling warning and never use the alias error hint, even if a deprecated spelling exists.",
+  "Error hint: if the parameter's source is COMMANDLINE and the last spelling used for it was deprecated, any BadParameter for that parameter uses the hint `'<alias>' (deprecated alias of '<replacement>')` in place of the normal hint, including the env var suffix from show_envvar. This covers type conversion errors and BadParameter raised from the user callback without param_hint. An explicit param_hint still wins. If the last spelling was a primary one (`--out x --output y` with y invalid), the normal hint `'-o' / '--output'` is used. MissingParameter messages are unchanged.",
+  "Boolean flags: for an option declared `--color/--no-color`, an entry `--colour/--no-colour` in deprecated_opts maps `--colour` to True (replacement `--color`) and `--no-colour` to False (replacement `--no-color`). A `/` entry on an option that is not a boolean flag with secondary opts raises TypeError at construction.",
+  "Help, usage and introspection: get_help_record, get_help_spec, the usage line, error-message usage lines, get_error_hint and to_info_dict (`opts` and `secondary_opts`, with no new key) are identical to the same option without deprecated_opts.",
+  "Shell completion: Command.shell_complete never proposes deprecated spellings. Using a deprecated spelling marks the option as given on the command line, so its primary names are no longer proposed unless multiple=True.",
+  "Unknown-option suggestions: NoSuchOption 'Did you mean' possibilities never include deprecated spellings (`--outpt` suggests only '--output', never '--out').",
+  "Help option: a name in Context.help_option_names that is claimed by a deprecated spelling (for example `-h`) is dropped from the automatic help option, exactly as when a primary opt claims it. `-h` then parses as the alias, and the 'Try ... for help.' hint uses the remaining names.",
+  "Groups and chain mode: a deprecated spelling only exists in the command that declares it. Given at group level before the subcommand, it warns once with the group's option. A subcommand's deprecated spelling given at group level is 'No such option'. In chain mode all subcommands are parsed before any callback runs, so all spelling warnings appear, in parse order, before any chained callback output.",
+  "Prefixes and normalization: a deprecated spelling with a new prefix character (for example `+O`) registers that prefix with the parser, like a primary opt does. With token_normalize_func the typed token is matched after normalization, and the warning and error hint name the spelling as declared in deprecated_opts."
+ ],
+ "touched_files": [
+  "src/click/parser.py",
+  "src/click/core.py",
+  "src/click/exceptions.py"
+ ],
+ "difficulty_notes": "The parser today forgets which spelling matched: _Option.process receives only the value. The record has to travel from parser.py (every match path: long with and without '=', short, short cluster, after normalization) through core.py (Command.parse_args into private per-context state, handle_parse_result for warnings, augment_usage_errors for error attribution) into exceptions.py (BadParameter formatting). A quick implementation typically does one of the following: registers aliases as plain extra opts, so they leak into help, to_info_dict, completion and 'Did you mean'; records only long-option matches, so clustered short aliases are missed; warns once per occurrence or at callback time instead of once per spelling at parse time, which breaks chain-mode ordering; attaches the alias hint whenever any alias appeared instead of when the last spelling was an alias; forgets that aliases must also remove help option names and register new prefixes; or uses the normalized token instead of the declared spelling. Feature-switch options sharing one name mean the record must be keyed by the Option object, not by dest.",
+ "integration_points": [
+  "parser.py: _Option.__init__ / _Option.process: mark deprecated spellings, keep the normalized-to-declared mapping, and record the matched spelling per Option object on _ParsingState",
+  "parser.py: _OptionParser.add_option: accept a keyword marking the opts as deprecated spellings while keeping the old signature valid, and still register their prefixes",
+  "parser.py: _OptionParser._match_long_opt / _match_short_opt / _process_opts: pass the matched spelling into process for `--x=v`, `--x v`, `-Xv` and clustered forms, and exclude deprecated spellings from NoSuchOption possibilities",
+  "parser.py: _OptionParser.parse_args: expose the spelling record without changing the (opts, largs, order) return triple",
+  "core.py: Option.__init__ / Option._validate: new `deprecated_opts` argument, `/` splitting for boolean flags, TypeError otherwise",
+  "core.py: Option.add_to_parser: register deprecated spellings (true side and false side) against the same dest, action and const",
+  "core.py: Command.parse_args: copy the parser's spelling record into private per-context state before processing params",
+  "core.py: Parameter.handle_parse_result: print one spelling warning per distinct deprecated spelling, in first-use order, before the parameter-level deprecation warning, only for COMMANDLINE source",
+  "core.py: augment_usage_errors: attach the last used spelling to BadParameter when the source is COMMANDLINE",
+  "core.py: Command.get_help_option_names: also drop names claimed by deprecated spellings",
+  "core.py: Option method returning the replacement spelling for a deprecated one (longest primary, or longest secondary for the false side)",
+  "exceptions.py: BadParameter: new `option_name` attribute and format_message branch building the `'<alias>' (deprecated alias of '<replacement>')` hint, while param_hint keeps priority and MissingParameter.format_message stays unchanged"
+ ],
+ "breakage_risks": [
+  "tests/test_info_dict.py compares whole to_info_dict dicts: deprecated spellings must not be added to `opts`/`secondary_opts` and no new key may appear.",
+  "_OptionParser.parse_args must still return the (opts, largs, order) triple, and add_option must keep working with its current positional and keyword arguments.",
+  "The order list must still contain the Option object for alias uses, so iter_params_for_processing keeps invocation-order callbacks and is_eager handling.",
+  "The BadParameter hint for options used via primary spellings stays `'-o' / '--output'`, including the ` (env var: 'X')` suffix with show_envvar.",
+  "Feature-switch arbitration in handle_parse_result (several Options sharing a name) must keep working when one of them is reached via an alias.",
+  "The parameter-level message 'DeprecationWarning: The option '--x' is deprecated.' and its trigger (value not from default or default_map) must remain unchanged.",
+  "get_help_option_names must keep its declaration order and current dropping behaviour for options without aliases.",
+  "NoSuchOption suggestions for ordinary misspellings must still include secondary opts such as '--no-color'.",
+  "Parser errors 'Option {name!r} requires an argument.' and 'Option {name!r} does not take a value.' keep their exact text and name the typed spelling.",
+  "ignore_unknown_options short-cluster recombination must keep working for unknown characters next to an alias short opt.",
+  "Count options keep their default of 0 and the unchanged help range suppression."
+ ],
+ "per_file": [
+  {
+   "file": "src/click/parser.py",
+   "changes": "_Option learns which of its spellings are deprecated and maps normalized spellings back to declared ones. process() takes the matched spelling and appends (option obj, declared spelling, is_deprecated) to a new _ParsingState record. _match_long_opt, _match_short_opt and _process_opts pass the spelling through every form, including clustered shorts. add_option gets an optional keyword for deprecated spellings and still updates _opt_prefixes. NoSuchOption possibilities are built only from non-deprecated long opts. parse_args keeps its triple return and stores the record on the parser for core to read."
+  },
+  {
+   "file": "src/click/core.py",
+   "changes": "Option gains `deprecated_opts`: it is stored separately from opts and secondary_opts, `/` entries are split for boolean flags, and other cases raise TypeError. add_to_parser registers the aliases. A helper returns the replacement spelling. Command.parse_args copies the parser record into private per-context state. handle_parse_result prints the spelling warnings, once per distinct spelling in first-use order, before the existing parameter-level warning, and only for COMMANDLINE source. augment_usage_errors attaches the last-used spelling to BadParameter. get_help_option_names drops names taken by aliases. Help, usage, completion and to_info_dict keep using only opts and secondary_opts."
+  },
+  {
+   "file": "src/click/exceptions.py",
+   "changes": "BadParameter gains a public `option_name` attribute (the spelling typed, default None). format_message uses the hint `'<alias>' (deprecated alias of '<replacement>')` when no explicit param_hint is set, the param is an Option and option_name is one of its deprecated spellings, keeping the 'Invalid value for {param_hint}: {message}' template. MissingParameter.format_message ignores the new attribute."
+  }
+ ],
+ "hazards": [
+  {
+   "category": "(b) rendered value vs stored value",
+   "file": "src/click/core.py",
+   "behaviour": "`--out 5` stores 5 into `output`, yet `--help`, the usage line and to_info_dict()['opts'] list only '-o, --output', exactly as without deprecated_opts."
+  },
+  {
+   "category": "(b) rendered value vs stored value",
+   "file": "src/click/parser.py",
+   "behaviour": "Typing `--outpt` fails with 'No such option' and suggests only '--output'. The accepted alias '--out' never appears in the 'Did you mean' text."
+  },
+  {
+   "category": "(c) ordering and precedence",
+   "file": "src/click/core.py",
+   "behaviour": "`--output 1 --out x` (type=int) fails with `Invalid value for '--out' (deprecated alias of '--output'): 'x' is not a valid integer.`, while `--out x --output y` fails with the normal `'-o' / '--output'` hint, because the last spelling used decides."
+  },
+  {
+   "category": "(c) ordering and precedence",
+   "file": "src/click/core.py",
+   "behaviour": "`--out a --out b -O c` with multiple=True prints exactly two warnings, first for '--out' then for '-O'. For a parameter that is also deprecated=True, the spelling warning precedes the parameter-level warning."
+  },
+  {
+   "category": "(d) spreading into child scopes",
+   "file": "src/click/core.py",
+   "behaviour": "In a chain group, `cli a --old 1 b --old 2` prints both subcommands' spelling warnings before either callback's output. A subcommand's alias given before the subcommand name is rejected as 'No such option' by the group."
+  },
+  {
+   "category": "(a) another entry point or input form",
+   "file": "src/click/parser.py",
+   "behaviour": "The short alias `-O` inside a cluster `-vO 3` stores 3 and warns. `--out=3` also warns. Both pass through paths that are separate from `--out 3`."
+  },
+  {
+   "category": "(e) introspection",
+   "file": "src/click/core.py",
+   "behaviour": "After `--out x`, ctx.get_parameter_source('output') is COMMANDLINE, and shell completion of `--o` no longer proposes '--output' for a non-multiple option. Values from envvar or default_map print no spelling warning."
+  }
+ ],
+ "building_block": "parameter_option",
+ "subsystem": "parser_usage_errors",
+ "shape": "composite",
+ "plan_gate": {
+  "tries": [
+   [
+    "core.py",
+    "exceptions.py",
+    "parser.py"
+   ]
+  ],
+  "ok": true
+ },
+ "block_gate": {
+  "block": "parameter_option",
+  "used_before": 0,
+  "unused": [
+   "parameter_option",
+   "command_group",
+   "runner_result",
+   "terminal_io",
+   "help_rendering",
+   "completion"
+  ],
+  "ok": true,
+  "tries": [
+   "parameter_option"
+  ]
+ },
+ "novelty": {
+  "verdict": "novel",
+  "evidence": [
+   {
+    "source": "CHANGES.md (8.6.0 unreleased)",
+    "ref": "PR #3877",
+    "why": "This changes how deprecation warnings and error messages name an option (by its spec). It adds no deprecated alias spellings, no hidden extra opts and no alias error hint."
+   },
+   {
+    "source": "identifier scan",
+    "ref": "deprecated_opts absent from Click main",
+    "why": "The plan's new API name does not appear anywhere on Click main."
+   },
+   {
+    "source": "docs",
+    "ref": "docs/commands-and-groups.md paragraph 18; docs/extending-click.md paragraph 21; examples/aliases/aliases.py",
+    "why": "These cover command-level deprecated=True and command-name aliases, a different mechanism from deprecated option spellings. No docs recipe shows per-spelling deprecation of an option."
+   },
+   {
+    "source": "issues",
+    "ref": "#725 [issue closed] Option name alias / custom option name mapping",
+    "why": "This concerns mapping option names to parameter names. It does not ask for deprecated, hidden alias spellings that warn, so it is not close enough to count as requested."
+   },
+   {
+    "source": "issues",
+    "ref": "#2696 / #2695 show env var in error hint",
+    "why": "These only touch error-hint formatting, a side detail, not the feature."
+   }
+  ],
+  "disclosure": "Not found in Click main, its CHANGES, docs, examples or the listed issues/PRs; the closest is issue #725 (closed), which asks for option name mapping rather than deprecated alias spellings.",
+  "reason": "Click 8.x supports deprecated=True for a whole parameter and accepts multiple spellings per option. Nothing upstream, in the docs, or in the listed issues/PRs provides per-spelling deprecated aliases that parse into the same parameter, warn once per spelling, are hidden from help, completion and suggestions, and change the BadParameter hint. Issue #725 concerns name mapping, not deprecating spellings. I know of no well-known extension package (e.g. cloup, click-option-group) that provides this.",
+  "reject": false,
+  "main_commit": "08b803c"
+ }
+}

@@ -1,0 +1,255 @@
+diff --git a/src/click/formatting.py b/src/click/formatting.py
+index c4aa2de..b58dfaf 100644
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -28,6 +28,35 @@ def iter_rows(
+         yield row + ("",) * (col_count - len(row))
+ 
+ 
++def get_text_width(width: int | None = None, max_width: int | None = None) -> int:
++    """Return the width used to wrap text, such as help pages and
++    :func:`click.echo` output with ``wrap=True``.
++
++    If ``width`` is given, it is returned unchanged. Otherwise
++    :data:`FORCED_WIDTH` is used if it is set. Otherwise the terminal
++    width is clamped to ``max_width`` (80 by default), minus 2, with a
++    minimum of 50.
++
++    :param width: An explicit width to use.
++    :param max_width: The maximum width when using the terminal size.
++        Defaults to 80.
++
++    .. versionadded:: 8.6
++    """
++    if width is not None:
++        return width
++
++    if FORCED_WIDTH is not None:
++        return FORCED_WIDTH
++
++    import shutil
++
++    if max_width is None:
++        max_width = 80
++
++    return max(min(shutil.get_terminal_size().columns, max_width) - 2, 50)
++
++
+ def wrap_text(
+     text: str,
+     width: int = 78,
+@@ -131,15 +160,7 @@ class HelpFormatter:
+         max_width: int | None = None,
+     ) -> None:
+         self.indent_increment = indent_increment
+-        if max_width is None:
+-            max_width = 80
+-        if width is None:
+-            import shutil
+-
+-            width = FORCED_WIDTH
+-            if width is None:
+-                width = max(min(shutil.get_terminal_size().columns, max_width) - 2, 50)
+-        self.width = width
++        self.width = get_text_width(width, max_width)
+         self.current_indent = 0
+         self.buffer = []
+ 
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..852bc3d 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -783,6 +783,7 @@ def secho(
+     nl: bool = True,
+     err: bool = False,
+     color: bool | None = None,
++    wrap: bool | int = False,
+     **styles: t.Any,
+ ) -> None:
+     """This function combines :func:`echo` and :func:`style` into one
+@@ -799,6 +800,12 @@ def secho(
+     style. If you want to style bytes that represent text, call
+     :meth:`bytes.decode` first.
+ 
++    ``wrap`` is passed to :func:`echo`. Style is applied first, then the
++    text is wrapped by its visible width. Bytes are never wrapped.
++
++    .. versionadded:: 8.6
++        Added the ``wrap`` parameter.
++
+     .. versionchanged:: 8.0
+         A non-string ``message`` is converted to a string. Bytes are
+         passed through without style applied.
+@@ -808,7 +815,7 @@ def secho(
+     if message is not None and not isinstance(message, (bytes, bytearray)):
+         message = style(message, **styles)
+ 
+-    return echo(message, file=file, nl=nl, err=err, color=color)
++    return echo(message, file=file, nl=nl, err=err, color=color, wrap=wrap)
+ 
+ 
+ @t.overload
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..078cc55 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -336,6 +336,13 @@ class CliRunner:
+         ``1`` and ``2`` via :func:`os.dup2` to a temporary file, also catching
+         output from stale stream references, C extensions, and subprocesses.
+         ``fd`` is not supported on Windows.
++    :param terminal_width: The width used for help pages and
++        ``click.echo(wrap=True)`` while a command runs, by setting
++        :data:`click.formatting.FORCED_WIDTH` during :meth:`isolation`.
++        ``None`` leaves the width untouched, so the terminal size applies.
++
++    .. versionadded:: 8.6
++        Added the ``terminal_width`` parameter.
+ 
+     .. versionchanged:: 8.4.0
+         Added the ``capture`` parameter. The default ``sys`` mode no longer exposes the
+@@ -355,6 +362,7 @@ class CliRunner:
+     echo_stdin: bool
+     catch_exceptions: bool
+     capture: CaptureMode
++    terminal_width: int | None
+ 
+     def __init__(
+         self,
+@@ -363,6 +371,7 @@ class CliRunner:
+         echo_stdin: bool = False,
+         catch_exceptions: bool = True,
+         capture: CaptureMode = "sys",
++        terminal_width: int | None = 80,
+     ) -> None:
+         if capture not in {"sys", "fd"}:
+             raise ValueError(
+@@ -372,11 +381,21 @@ class CliRunner:
+             raise ValueError(
+                 f"capture={capture!r} is not supported on Windows. Use 'sys'."
+             )
++        if terminal_width is not None and (
++            isinstance(terminal_width, bool)
++            or not isinstance(terminal_width, int)
++            or terminal_width < 1
++        ):
++            raise ValueError(
++                f"terminal_width={terminal_width!r} is not valid."
++                " Use a positive integer or None."
++            )
+         self.charset = charset
+         self.env = env or {}
+         self.echo_stdin = echo_stdin
+         self.catch_exceptions = catch_exceptions
+         self.capture = capture
++        self.terminal_width = terminal_width
+ 
+     def get_default_prog_name(self, cli: Command) -> str:
+         """Given a command object it will return the default program name
+@@ -435,7 +454,9 @@ class CliRunner:
+         old_stdout = sys.stdout
+         old_stderr = sys.stderr
+         old_forced_width = formatting.FORCED_WIDTH
+-        formatting.FORCED_WIDTH = 80
++
++        if self.terminal_width is not None:
++            formatting.FORCED_WIDTH = self.terminal_width
+ 
+         env = self.make_env(env)
+ 
+diff --git a/src/click/utils.py b/src/click/utils.py
+index 617ff5e..da6313f 100644
+--- a/src/click/utils.py
++++ b/src/click/utils.py
+@@ -237,12 +237,52 @@ class _KeepOpenFile:
+         return iter(self._file)
+ 
+ 
++def _validate_echo_wrap(wrap: object) -> None:
++    """Validate the ``wrap`` argument of :func:`echo`.
++
++    :meta private:
++    """
++    if isinstance(wrap, bool):
++        return
++
++    if isinstance(wrap, int):
++        if wrap < 1:
++            raise ValueError(
++                f"wrap must be True, False, or a positive integer, got {wrap!r}."
++            )
++        return
++
++    raise TypeError(f"wrap must be a bool or an int, got {type(wrap).__name__}.")
++
++
++def _get_echo_wrap_width(wrap: bool | int) -> int:
++    """Resolve the width to wrap :func:`echo` output at. ``True`` uses the
++    help page width of the current context, or the default text width if
++    there is no context. An integer is used as-is.
++
++    :meta private:
++    """
++    from .formatting import get_text_width
++    from .globals import get_current_context
++
++    if not isinstance(wrap, bool):
++        return wrap
++
++    ctx = get_current_context(silent=True)
++
++    if ctx is not None:
++        return get_text_width(ctx.terminal_width, ctx.max_content_width)
++
++    return get_text_width()
++
++
+ def echo(
+     message: object = None,
+     file: t.IO[t.Any] | None = None,
+     nl: bool = True,
+     err: bool = False,
+     color: bool | None = None,
++    wrap: bool | int = False,
+ ) -> None:
+     """Print a message and newline to stdout or a file. This should be
+     used instead of :func:`print` because it provides better support
+@@ -266,6 +306,15 @@ def echo(
+     :param color: Force showing or hiding colors and other styles. By
+         default Click will remove color if the output does not look like
+         an interactive terminal.
++    :param wrap: Wrap text messages with the same paragraph-aware rules
++        as help pages, see :func:`~click.formatting.wrap_text`. ``True``
++        uses the help page width of the current context, or the default
++        text width if there is no context. A positive integer wraps at
++        exactly that many visible columns. ``False`` (the default)
++        disables wrapping. Bytes are never wrapped.
++
++    .. versionadded:: 8.6
++        Added the ``wrap`` parameter.
+ 
+     .. versionchanged:: 8.5.0
+         Colorama is no longer used for color on Windows.
+@@ -284,6 +333,8 @@ def echo(
+     .. versionchanged:: 2.0
+         Support colors on Windows if colorama is installed.
+     """
++    _validate_echo_wrap(wrap)
++
+     if file is None:
+         if err:
+             file = _default_text_stderr()
+@@ -303,6 +354,14 @@ def echo(
+         case _:
+             out = str(message)
+ 
++    # Wrap the full string, including style codes, before deciding whether
++    # to strip them, so line breaks do not depend on color. Bytes are never
++    # wrapped.
++    if wrap is not False and isinstance(out, str):
++        from .formatting import wrap_text
++
++        out = wrap_text(out, _get_echo_wrap_width(wrap), preserve_paragraphs=True)
++
+     if nl:
+         if isinstance(out, str):
+             out += "\n"

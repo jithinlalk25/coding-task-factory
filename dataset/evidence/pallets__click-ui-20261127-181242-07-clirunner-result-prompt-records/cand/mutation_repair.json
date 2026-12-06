@@ -1,0 +1,17 @@
+{
+ "survived": [
+  "src/click/core.py#8",
+  "src/click/core.py#9",
+  "src/click/termui.py#2"
+ ],
+ "verdicts": {
+  "src/click/core.py#8": "unspecified",
+  "src/click/core.py#9": "unspecified",
+  "src/click/termui.py#2": "unspecified"
+ },
+ "pruned": [
+  "src/click/core.py#8: # Callbacks run while prompting can inspect the source.",
+  "src/click/core.py#9: # Callbacks run while prompting can inspect the source.",
+  "src/click/termui.py#2: stream = sys.stderr if err else sys.stdout"
+ ]
+}

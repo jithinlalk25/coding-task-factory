@@ -1,0 +1,173 @@
+{
+ "task": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+ "solutions": [
+  {
+   "name": "sol1",
+   "trial": "pallets__click-ui-20261127-18124__9ZLR7FY",
+   "reward": 0.9296,
+   "model": "haiku"
+  },
+  {
+   "name": "sol2",
+   "trial": "pallets__click-ui-20261127-18124__DeC2LBt",
+   "reward": 0.9296,
+   "model": "haiku"
+  },
+  {
+   "name": "sol3",
+   "trial": "pallets__click-ui-20261127-18124__P6Xciqe",
+   "reward": 0.9437,
+   "model": "haiku"
+  },
+  {
+   "name": "sol4",
+   "trial": "pallets__click-ui-20261127-18124__ADLP7nH",
+   "reward": 1.0,
+   "model": "opus"
+  }
+ ],
+ "audit": [
+  {
+   "test": "test_direct_param_shell_complete_unchanged",
+   "verdict": "keep",
+   "reason": "The spec's Unchanged row explicitly lists direct `param.shell_complete` / `Choice.shell_complete`, so calling it directly must not prepend the default item; the implementation must change."
+  },
+  {
+   "test": "test_env_var_label[envvar2-env2-None-expect2]",
+   "verdict": "fix",
+   "reason": "The spec's 'for a list, the first non-empty one' can mean the first non-empty name or the first variable with a non-empty value, so expecting CDT_SECOND when CDT_FIRST is set to '' is not unambiguously stated; this case is removed."
+  },
+  {
+   "test": "test_env_var_label[envvar3-env3-None-expect3]",
+   "verdict": "fix",
+   "reason": "Labelling by the variable that supplied the value (CDT_SECOND) rather than the first non-empty name in the list (CDT_FIRST) depends on the same ambiguous wording; this case is removed."
+  },
+  {
+   "test": "test_env_var_label[CDT_PORT-env5-CLI-expect5]",
+   "verdict": "fix",
+   "reason": "The spec says to use 'the explicit envvar if non-empty', and the name CDT_PORT is non-empty, so expecting the auto name CLI_PORT relies on a value-based reading the spec does not clearly state; this case is removed."
+  },
+  {
+   "test": "test_env_var_label[envvar6-env6-CLI-expect6]",
+   "verdict": "fix",
+   "reason": "The explicit list has a non-empty first name, so the spec text does not clearly require falling back to the auto name CLI_PORT; this case is removed."
+  },
+  {
+   "test": "test_skipped_parameters_return_todays_results",
+   "verdict": "keep",
+   "reason": "The spec states that a `None` value and `multiple`/`nargs`/`expose_value=False` parameters get no default item, and an option without a default must never render the internal UNSET sentinel."
+  }
+ ],
+ "audit_passes": [
+  [
+   {
+    "test": "test_direct_param_shell_complete_unchanged",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_env_var_label[envvar2-env2-None-expect2]",
+    "verdict": "fix"
+   },
+   {
+    "test": "test_env_var_label[envvar3-env3-None-expect3]",
+    "verdict": "fix"
+   },
+   {
+    "test": "test_env_var_label[CDT_PORT-env5-CLI-expect5]",
+    "verdict": "fix"
+   },
+   {
+    "test": "test_env_var_label[envvar6-env6-CLI-expect6]",
+    "verdict": "fix"
+   },
+   {
+    "test": "test_skipped_parameters_return_todays_results",
+    "verdict": "keep"
+   }
+  ],
+  [
+   {
+    "test": "tests/test_complete_effective_default_values.py::test_env_var_label[envvar2-env2-None-expect2]",
+    "verdict": "fix"
+   },
+   {
+    "test": "tests/test_complete_effective_default_values.py::test_env_var_label[envvar3-env3-None-expect3]",
+    "verdict": "fix"
+   },
+   {
+    "test": "tests/test_complete_effective_default_values.py::test_env_var_label[CDT_PORT-env5-CLI-expect5]",
+    "verdict": "fix"
+   },
+   {
+    "test": "tests/test_complete_effective_default_values.py::test_env_var_label[envvar6-env6-CLI-expect6]",
+    "verdict": "fix"
+   },
+   {
+    "test": "tests/test_complete_effective_default_values.py::test_direct_param_shell_complete_unchanged",
+    "verdict": "keep"
+   },
+   {
+    "test": "tests/test_complete_effective_default_values.py::test_skipped_parameters_return_todays_results",
+    "verdict": "keep"
+   }
+  ]
+ ],
+ "audit_flags": [
+  {
+   "test": "test_env_var_label[envvar2-env2-None-expect2]",
+   "verdict": "fix",
+   "reason": "The spec's 'for a list, the first non-empty one' can mean the first non-empty name or the first variable with a non-empty value, so expecting CDT_SECOND when CDT_FIRST is set to '' is not unambiguously stated; this case is removed."
+  },
+  {
+   "test": "test_env_var_label[envvar3-env3-None-expect3]",
+   "verdict": "fix",
+   "reason": "Labelling by the variable that supplied the value (CDT_SECOND) rather than the first non-empty name in the list (CDT_FIRST) depends on the same ambiguous wording; this case is removed."
+  },
+  {
+   "test": "test_env_var_label[CDT_PORT-env5-CLI-expect5]",
+   "verdict": "fix",
+   "reason": "The spec says to use 'the explicit envvar if non-empty', and the name CDT_PORT is non-empty, so expecting the auto name CLI_PORT relies on a value-based reading the spec does not clearly state; this case is removed."
+  },
+  {
+   "test": "test_env_var_label[envvar6-env6-CLI-expect6]",
+   "verdict": "fix",
+   "reason": "The explicit list has a non-empty first name, so the spec text does not clearly require falling back to the auto name CLI_PORT; this case is removed."
+  }
+ ],
+ "scenarios": 86,
+ "differing": 2,
+ "verdict_counts": {
+  "gold": 1,
+  "other": 0,
+  "none": 0,
+  "unspecified": 1
+ },
+ "verdicts": [
+  {
+   "id": "s_env_list_second_set",
+   "verdict": "unspecified",
+   "required": "unspecified",
+   "impls": [],
+   "reason": "The Label rule says 'for a list, the first non-empty one', which can mean the first non-empty name (PROBE_QA) or, echoing Click's envvar docs, the first variable with a non-empty value (PROBE_QB), so both outcomes are defensible."
+  },
+  {
+   "id": "s_direct_shell_complete",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "The Unchanged row lists direct `param.shell_complete` and `Choice.shell_complete`, so calling them directly must return today's results without any default item, as in A."
+  }
+ ],
+ "today_probe": {
+  "scenarios": 42,
+  "differing": 0,
+  "verdicts": [],
+  "flags": []
+ },
+ "error": "audit: 4 hidden test(s) need fix/drop as packaged"
+}

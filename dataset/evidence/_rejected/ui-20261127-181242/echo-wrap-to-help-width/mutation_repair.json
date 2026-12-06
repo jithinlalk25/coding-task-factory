@@ -1,0 +1,13 @@
+{
+ "survived": [
+  "src/click/formatting.py#1"
+ ],
+ "verdicts": {
+  "src/click/formatting.py#1": "covered"
+ },
+ "tests_added": [],
+ "tests_dropped": [
+  "test_help_formatter_width_uses_get_text_width_for_zero_max_width"
+ ],
+ "pruned": []
+}

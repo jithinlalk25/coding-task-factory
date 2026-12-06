@@ -1,0 +1,49 @@
+{
+ "task": "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values",
+ "f2p": 91,
+ "hunks": {
+  "total": 17,
+  "killed": 13,
+  "cosmetic": 4,
+  "survived": [],
+  "apply_error": []
+ },
+ "mutants": {
+  "candidates": 37,
+  "run": 20,
+  "killed": 17,
+  "kill_rate": 0.85,
+  "survivors": [
+   {
+    "file": "src/click/shell_completion.py",
+    "line": 771,
+    "op": "constant",
+    "orig": "True",
+    "repl": "False",
+    "status": "survived",
+    "f2p_failing": 0
+   },
+   {
+    "file": "src/click/parser.py",
+    "line": 475,
+    "op": "and/or swap",
+    "orig": "option.obj.metavar or option.obj.type.name.upper()",
+    "repl": "(option.obj.metavar and option.obj.type.name.upper())",
+    "status": "survived",
+    "f2p_failing": 0
+   },
+   {
+    "file": "src/click/shell_completion.py",
+    "line": 792,
+    "op": "constant",
+    "orig": "False",
+    "repl": "True",
+    "status": "survived",
+    "f2p_failing": 0
+   }
+  ],
+  "seed": 1
+ },
+ "secs": 50.4,
+ "ok": true
+}

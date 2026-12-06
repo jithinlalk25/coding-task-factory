@@ -1,0 +1,106 @@
+{
+ "cand": "c01",
+ "cell": "types_errors_help",
+ "slug": "named-tuple-type-fields",
+ "title": "Named fields for click.Tuple: field metavars, labelled field errors and named-tuple values",
+ "status": "valid",
+ "plan_secs": 158.8,
+ "guard_precheck": {
+  "rounds": [
+   {
+    "guards": 18,
+    "failing_on_base": []
+   }
+  ]
+ },
+ "f2p": 70,
+ "p2p": 2454,
+ "attempts": 2,
+ "first_pass": false,
+ "gold_stats": {
+  "files": 3,
+  "hunks": 11,
+  "added": 167,
+  "removed": 7
+ },
+ "spread": {
+  "files": 3,
+  "hunks": 11,
+  "added": 167,
+  "removed": 7,
+  "file_names": [
+   "core.py",
+   "exceptions.py",
+   "types.py"
+  ],
+  "rewrite": 0.042,
+  "ok": false,
+  "reason": "files=3 (need 3), rewrite=0.042 (need 0.3)"
+ },
+ "trace": [
+  {
+   "lean_words": 704,
+   "untraceable": 0,
+   "in_full": 0
+  }
+ ],
+ "guards": 18,
+ "mutation": {
+  "ok": true,
+  "hunks_survived": 0,
+  "kill_rate": 0.85,
+  "error": null
+ },
+ "task": "pallets__click-ui-20261127-181242-01-named-tuple-type-fields",
+ "gen_secs": 646.8,
+ "wall_seconds": 805.6,
+ "secs": 646.8,
+ "difficulty": {
+  "task": "pallets__click-ui-20261127-181242-01-named-tuple-type-fields",
+  "tag": "d1",
+  "dir": "tasks",
+  "model": "haiku",
+  "section": "tasks:haiku:terminus-2",
+  "harbor_rc": {
+   "oracle": 0,
+   "nop": 0,
+   "solver": 0
+  },
+  "lint_rc": 0,
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "harbor_valid": true,
+  "solver_job": "pallets__click-ui-20261127-181242-01-named-tuple-type-fields-t2-haiku-d1",
+  "solver": {
+   "agent": "terminus-2",
+   "effort": "API default",
+   "max_turns": 150,
+   "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+   "infra_retries": 2,
+   "harbor": "0.25.0",
+   "litellm": "1.111.0",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent_version": "2.0.0"
+  },
+  "k": 3,
+  "resolved_at_k": "3/3",
+  "resolve_rate": 1.0,
+  "mean_reward": 1.0,
+  "graded": 3,
+  "fails": 0,
+  "timeouts": 0,
+  "infra_failures": 0,
+  "hard": false,
+  "tags": [
+   "solved",
+   "solved",
+   "solved"
+  ]
+ }
+}

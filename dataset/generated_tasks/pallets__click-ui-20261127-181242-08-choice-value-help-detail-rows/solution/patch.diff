@@ -1,0 +1,456 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..ff81cf8 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -125,6 +125,16 @@ def batch(iterable: cabc.Iterable[V], batch_size: int) -> list[tuple[V, ...]]:
+     return list(zip(*repeat(iter(iterable), batch_size), strict=False))
+ 
+ 
++def _get_value_help_rows(param: Parameter, ctx: Context) -> list[tuple[str, str]]:
++    """Get the value help rows to show below a parameter on the help page.
++    An option with ``show_choices=False`` shows none.
++    """
++    if not getattr(param, "show_choices", True):
++        return []
++
++    return param.type.get_value_help(param, ctx)
++
++
+ @contextmanager
+ def augment_usage_errors(
+     ctx: Context, param: Parameter | None = None
+@@ -1294,16 +1304,29 @@ class Command:
+                 formatter.write_text(text)
+ 
+     def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
+-        """Writes all the options into the formatter if they exist."""
++        """Writes all the options into the formatter if they exist.
++
++        .. versionchanged:: 8.6
++            Each option is followed by the rows from its type's
++            :meth:`~click.ParamType.get_value_help`, unless the option
++            sets ``show_choices=False``.
++        """
+         opts = []
++        details = []
+         for param in self.get_params(ctx):
+             rv = param.get_help_record(ctx)
+             if rv is not None and not isinstance(param, Argument):
+                 opts.append(rv)
++                details.append(_get_value_help_rows(param, ctx))
+ 
+         if opts:
+             with formatter.section(_("Options")):
+-                formatter.write_dl(opts)
++                # Only pass details when there are some, so formatters that
++                # override write_dl without the parameter keep working.
++                if any(details):
++                    formatter.write_dl(opts, details=details)
++                else:
++                    formatter.write_dl(opts)
+ 
+     def format_arguments(self, ctx: Context, formatter: HelpFormatter) -> None:
+         """Writes all arguments into the formatter, if at least one is documented.
+@@ -1311,12 +1334,23 @@ class Command:
+         An argument with no help gets an empty description, the same way an option
+         with no help does. That keeps the section an exhaustive list of the
+         positional arguments, matching the usage line.
++
++        .. versionchanged:: 8.6
++            Each argument is followed by the rows from its type's
++            :meth:`~click.ParamType.get_value_help`. An argument with such
++            rows counts as documented.
+         """
+         args = [param for param in self.get_params(ctx) if isinstance(param, Argument)]
++        details = [_get_value_help_rows(arg, ctx) for arg in args]
+ 
+-        if any(arg.help is not None for arg in args):
++        if any(arg.help is not None for arg in args) or any(details):
+             with formatter.section(_("Positional arguments")):
+-                formatter.write_dl([arg.get_help_record(ctx) for arg in args])
++                rows = [arg.get_help_record(ctx) for arg in args]
++
++                if any(details):
++                    formatter.write_dl(rows, details=details)
++                else:
++                    formatter.write_dl(rows)
+ 
+     def format_epilog(self, ctx: Context, formatter: HelpFormatter) -> None:
+         """Writes the epilog into the formatter if it exists."""
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..2819544 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -127,10 +127,16 @@ class BadParameter(UsageError):
+                        where custom validation should happen.  If it is
+                        a string it's used as such, if it's a list then
+                        each item is quoted and separated.
++    :param details: ``(label, description)`` rows describing the accepted
++                    values. If given, they are shown below the message.
++
++    .. versionchanged:: 8.6
++        Added the ``details`` parameter.
+     """
+ 
+     param: Parameter | None
+     param_hint: cabc.Sequence[str] | str | None
++    details: list[tuple[str, str]]
+ 
+     def __init__(
+         self,
+@@ -138,22 +144,34 @@ class BadParameter(UsageError):
+         ctx: Context | None = None,
+         param: Parameter | None = None,
+         param_hint: cabc.Sequence[str] | str | None = None,
++        details: cabc.Iterable[tuple[str, str]] | None = None,
+     ) -> None:
+         super().__init__(message, ctx)
+         self.param = param
+         self.param_hint = param_hint
++        self.details = list(details) if details is not None else []
+ 
+     def format_message(self) -> str:
++        param_hint: cabc.Sequence[str] | str | None = None
++
+         if self.param_hint is not None:
+             param_hint = self.param_hint
+         elif self.param is not None:
+             param_hint = self.param.get_error_hint(self.ctx)
++
++        if self.param_hint is not None or self.param is not None:
++            rv = _("Invalid value for {param_hint}: {message}").format(
++                param_hint=_join_param_hints(param_hint), message=self.message
++            )
+         else:
+-            return _("Invalid value: {message}").format(message=self.message)
++            rv = _("Invalid value: {message}").format(message=self.message)
+ 
+-        return _("Invalid value for {param_hint}: {message}").format(
+-            param_hint=_join_param_hints(param_hint), message=self.message
+-        )
++        if self.details:
++            from .formatting import format_details
++
++            rv = f"{rv}\n{format_details(self.details)}"
++
++        return rv
+ 
+ 
+ class MissingParameter(BadParameter):
+diff --git a/src/click/formatting.py b/src/click/formatting.py
+index c4aa2de..223e1ca 100644
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -107,6 +107,47 @@ def wrap_text(
+     return "\n\n".join(rv)
+ 
+ 
++def format_details(
++    rows: cabc.Iterable[tuple[str, str]], indent: int = 2, col_spacing: int = 2
++) -> str:
++    """Format ``(label, description)`` rows as an aligned, indented block
++    of lines. This is used to describe the individual values a parameter
++    accepts, for example on help pages and in error messages.
++
++    Each line starts with ``indent`` spaces followed by the label. If the
++    description is not empty, it is aligned after the longest label plus
++    ``col_spacing`` spaces. Descriptions are never wrapped. Widths are
++    measured in visible characters.
++
++    The lines are joined with ``"\\n"``, without a trailing newline. An
++    empty ``rows`` gives an empty string.
++
++    :param rows: The ``(label, description)`` pairs to format.
++    :param indent: The number of spaces before each label.
++    :param col_spacing: The minimum number of spaces between the label
++        column and the description column.
++
++    .. versionadded:: 8.6
++    """
++    rows = list(rows)
++
++    if not rows:
++        return ""
++
++    label_width = max(term_len(row[0]) for row in rows)
++    prefix = " " * indent
++    lines = []
++
++    for label, description in rows:
++        if description:
++            padding = " " * (label_width - term_len(label) + col_spacing)
++            lines.append(f"{prefix}{label}{padding}{description}")
++        else:
++            lines.append(f"{prefix}{label}")
++
++    return "\n".join(lines)
++
++
+ class HelpFormatter:
+     """This class helps with formatting text-based help pages.  It's
+     usually just needed for very special internal cases, but it's also
+@@ -231,6 +272,7 @@ class HelpFormatter:
+         rows: cabc.Iterable[tuple[str, str]],
+         col_max: int = 30,
+         col_spacing: int = 2,
++        details: cabc.Sequence[cabc.Sequence[tuple[str, str]]] | None = None,
+     ) -> None:
+         """Writes a definition list into the buffer.  This is how options
+         and commands are usually formatted.
+@@ -239,6 +281,14 @@ class HelpFormatter:
+         :param col_max: the maximum width of the first column.
+         :param col_spacing: the number of spaces between the first and
+                             second column.
++        :param details: Optional ``(label, description)`` rows for each
++            row, matched by position. Non-empty details are written
++            after the row with :func:`format_details`, indented past the
++            first column. Missing entries mean no details, extra entries
++            are ignored.
++
++        .. versionchanged:: 8.6
++            Added the ``details`` parameter.
+         """
+         rows = list(rows)
+         widths = measure_table(rows)
+@@ -246,28 +296,42 @@ class HelpFormatter:
+             raise TypeError("Expected two columns for definition list")
+ 
+         first_col = min(widths[0], col_max) + col_spacing
++        details = list(details) if details is not None else []
+ 
+-        for first, second in iter_rows(rows, len(widths)):
++        for idx, (first, second) in enumerate(iter_rows(rows, len(widths))):
+             self.write(f"{'':>{self.current_indent}}{first}")
++
+             if not second:
+                 self.write("\n")
+-                continue
+-            if term_len(first) <= first_col - col_spacing:
+-                self.write(" " * (first_col - term_len(first)))
+-            else:
+-                self.write("\n")
+-                self.write(" " * (first_col + self.current_indent))
+-
+-            text_width = max(self.width - first_col - 2, 10)
+-            wrapped_text = wrap_text(second, text_width, preserve_paragraphs=True)
+-            lines = wrapped_text.splitlines()
+-
+-            if lines:
+-                self.write(f"{lines[0]}\n")
+-
+-                for line in lines[1:]:
+-                    self.write(f"{'':>{first_col + self.current_indent}}{line}\n")
+             else:
++                if term_len(first) <= first_col - col_spacing:
++                    self.write(" " * (first_col - term_len(first)))
++                else:
++                    self.write("\n")
++                    self.write(" " * (first_col + self.current_indent))
++
++                text_width = max(self.width - first_col - 2, 10)
++                wrapped_text = wrap_text(second, text_width, preserve_paragraphs=True)
++                lines = wrapped_text.splitlines()
++
++                if lines:
++                    self.write(f"{lines[0]}\n")
++
++                    for line in lines[1:]:
++                        self.write(f"{'':>{first_col + self.current_indent}}{line}\n")
++                else:
++                    self.write("\n")
++
++            row_details = details[idx] if idx < len(details) else None
++
++            if row_details:
++                self.write(
++                    format_details(
++                        row_details,
++                        indent=self.current_indent + first_col + 2,
++                        col_spacing=2,
++                    )
++                )
+                 self.write("\n")
+ 
+     @contextmanager
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..4b893c8 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -176,6 +176,23 @@ class ParamType(t.Generic[_ValueT_co, _InputT_contra], abc.ABC):
+         .. versionadded:: 2.0
+         """
+ 
++    def get_value_help(
++        self, param: Parameter | None, ctx: Context | None
++    ) -> list[tuple[str, str]]:
++        """Return ``(label, description)`` rows describing the values this
++        type accepts. Click shows these rows below the parameter on help
++        pages and below invalid-value errors raised by :meth:`fail`.
++
++        The default returns an empty list, meaning there is nothing to
++        describe.
++
++        :param param: The parameter using this type. May be ``None``.
++        :param ctx: The current context. May be ``None``.
++
++        .. versionadded:: 8.6
++        """
++        return []
++
+     def convert(
+         self, value: _InputT_contra, param: Parameter | None, ctx: Context | None
+     ) -> _ValueT_co:
+@@ -218,8 +235,15 @@ class ParamType(t.Generic[_ValueT_co, _InputT_contra], abc.ABC):
+         param: Parameter | None = None,
+         ctx: Context | None = None,
+     ) -> t.NoReturn:
+-        """Helper method to fail with an invalid value message."""
+-        raise BadParameter(message, ctx=ctx, param=param)
++        """Helper method to fail with an invalid value message.
++
++        .. versionchanged:: 8.6
++            The raised error carries the rows from :meth:`get_value_help`
++            as its ``details``.
++        """
++        raise BadParameter(
++            message, ctx=ctx, param=param, details=self.get_value_help(param, ctx)
++        )
+ 
+     def shell_complete(
+         self, ctx: Context, param: Parameter, incomplete: str
+@@ -332,11 +356,13 @@ if t.TYPE_CHECKING:
+     class ChoiceInfoDict(ParamTypeInfoDict, t.Generic[_ValueT_co]):
+         choices: tuple[_ValueT_co, ...]
+         case_sensitive: bool
++        help: te.NotRequired[dict[_ValueT_co, str]]
+ else:
+ 
+     class ChoiceInfoDict(ParamTypeInfoDict):
+         choices: tuple[t.Any, ...]
+         case_sensitive: bool
++        help: dict[t.Any, str]
+ 
+ 
+ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+@@ -352,6 +378,13 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+ 
+     :param case_sensitive: Set to false to make choices case
+         insensitive. Defaults to true.
++    :param help: An optional mapping from the original choice values to
++        a description of each. The descriptions are shown on help pages,
++        in invalid-value and missing-value errors, and in shell
++        completion. For an enum, the keys are the members themselves.
++
++    .. versionchanged:: 8.6
++        Added the ``help`` parameter.
+ 
+     .. versionchanged:: 8.4.0
+         Now generic in the choice value type. Parameterize with the type of
+@@ -371,20 +404,54 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+ 
+     choices: tuple[_ValueT_co, ...]
+     case_sensitive: bool
++    #: The description of each choice, keyed by the original choice
++    #: values, or ``None`` if no descriptions were given.
++    #:
++    #: .. versionadded:: 8.6
++    help: dict[_ValueT_co, str] | None
+ 
+     def __init__(
+-        self, choices: cabc.Iterable[_ValueT_co], case_sensitive: bool = True
++        self,
++        choices: cabc.Iterable[_ValueT_co],
++        case_sensitive: bool = True,
++        help: cabc.Mapping[_ValueT_co, str] | None = None,
+     ) -> None:
+         self.choices = tuple(choices)
+         self.case_sensitive = case_sensitive
++        self.help = dict(help) if help else None
+ 
+     def to_info_dict(self) -> ChoiceInfoDict[_ValueT_co]:
+-        return {
++        info: ChoiceInfoDict[_ValueT_co] = {
+             "choices": self.choices,
+             "case_sensitive": self.case_sensitive,
+             **super().to_info_dict(),
+         }
+ 
++        if self.help is not None:
++            info["help"] = dict(self.help)
++
++        return info
++
++    def get_value_help(
++        self, param: Parameter | None, ctx: Context | None
++    ) -> list[tuple[str, str]]:
++        """Return one ``(label, description)`` row per choice, in the
++        order of :attr:`choices`, if :attr:`help` was given. The label is
++        the normalized choice, see :meth:`normalize_choice`. Choices
++        without a description get an empty one.
++
++        Returns an empty list if no help was given.
++
++        .. versionadded:: 8.6
++        """
++        if self.help is None:
++            return []
++
++        return [
++            (self.normalize_choice(choice, ctx), self.help.get(choice, ""))
++            for choice in self.choices
++        ]
++
+     def _normalized_mapping(
+         self, ctx: Context | None = None
+     ) -> cabc.Mapping[_ValueT_co, str]:
+@@ -445,8 +512,19 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+         """
+         Message shown when no choice is passed.
+ 
++        .. versionchanged:: 8.6
++            If :attr:`help` was given, the choices are listed with their
++            descriptions.
++
+         .. versionchanged:: 8.2.0 Added ``ctx`` argument.
+         """
++        if self.help is not None:
++            from .formatting import format_details
++
++            return _("Choose from:\n{choices}").format(
++                choices=format_details(self.get_value_help(param, ctx))
++            )
++
+         return _("Choose from:\n\t{choices}").format(
+             choices=",\n\t".join(self._normalized_mapping(ctx=ctx).values())
+         )
+@@ -501,18 +579,26 @@ class Choice(ParamType[_ValueT_co], t.Generic[_ValueT_co]):
+         :param param: The parameter that is requesting completion.
+         :param incomplete: Value being completed. May be empty.
+ 
++        .. versionchanged:: 8.6
++            Each item carries the choice's description from :attr:`help`.
++
+         .. versionadded:: 8.0
+         """
+         from click.shell_completion import CompletionItem
+ 
+-        str_choices = [self.normalize_choice(choice, ctx) for choice in self.choices]
++        labeled = [
++            (self.normalize_choice(choice, ctx), choice) for choice in self.choices
++        ]
+         if self.case_sensitive:
+-            matched = (c for c in str_choices if c.startswith(incomplete))
++            matched = ((c, o) for c, o in labeled if c.startswith(incomplete))
+         else:
+             incomplete = incomplete.lower()
+-            matched = (c for c in str_choices if c.lower().startswith(incomplete))
++            matched = ((c, o) for c, o in labeled if c.lower().startswith(incomplete))
+ 
+-        return [CompletionItem(c) for c in matched]
++        return [
++            CompletionItem(c, help=self.help.get(o) if self.help is not None else None)
++            for c, o in matched
++        ]
+ 
+ 
+ class DateTimeInfoDict(ParamTypeInfoDict):

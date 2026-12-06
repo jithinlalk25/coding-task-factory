@@ -1,0 +1,323 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..c2f445f 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -3411,6 +3411,9 @@ class Option(Parameter):
+             extra_items.append(_("default: {default}").format(default=extra["default"]))
+         if "range" in extra:
+             extra_items.append(extra["range"])
++        if "suffixes" in extra:
++            suffixes = ", ".join(extra["suffixes"])
++            extra_items.append(_("suffixes: {suffixes}").format(suffixes=suffixes))
+         if "required" in extra:
+             extra_items.append(_(extra["required"]))
+ 
+@@ -3498,6 +3501,9 @@ class Option(Parameter):
+             if range_str:
+                 extra["range"] = range_str
+ 
++        if isinstance(self.type, types.Path) and self.type.suffixes:
++            extra["suffixes"] = self.type.suffixes
++
+         if self.required:
+             extra["required"] = "required"
+ 
+@@ -3786,11 +3792,22 @@ class Argument(Parameter):
+         argument cannot be hidden, so an undocumented one still gets a row, with
+         an empty description.
+ 
++        .. versionchanged:: 8.6
++            If the type is a :class:`~click.Path` with ``suffixes``, they are
++            appended to the description as ``[suffixes: ...]``.
++
+         .. versionchanged:: 8.5.1
+             Always returns a tuple. It used to return ``None`` when ``help`` was
+             not set.
+         """
+-        return self.make_metavar(ctx), self.help or ""
++        help = self.help or ""
++
++        if isinstance(self.type, types.Path) and self.type.suffixes:
++            suffixes = ", ".join(self.type.suffixes)
++            extra_str = _("suffixes: {suffixes}").format(suffixes=suffixes)
++            help = f"{help}  [{extra_str}]" if help else f"[{extra_str}]"
++
++        return self.make_metavar(ctx), help
+ 
+     def get_error_hint(self, ctx: Context | None) -> str:
+         if ctx is not None:
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 9cf2314..eff1687 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -101,6 +101,21 @@ class CompletionItem(t.Generic[_ValueT_co]):
+         return self._info.get(name)
+ 
+ 
++def _format_suffixes(item: CompletionItem[t.Any]) -> str | None:
++    """Return the item's ``suffixes`` metadata joined by single spaces,
++    or ``None`` if the item has no suffix restriction.
++    """
++    suffixes = getattr(item, "suffixes", None)
++
++    if not suffixes:
++        return None
++
++    if isinstance(suffixes, str):
++        return suffixes
++
++    return " ".join(suffixes)
++
++
+ # Only Bash >= 4.4 has the nosort option.
+ _SOURCE_BASH = """\
+ %(complete_func)s() {
+@@ -441,6 +456,16 @@ class BashComplete(ShellComplete):
+         return args, incomplete
+ 
+     def format_completion(self, item: CompletionItem[t.Any]) -> str:
++        """
++        .. versionchanged:: 8.6
++            Items with ``suffixes`` metadata are formatted as
++            ``type,value,suffixes``.
++        """
++        suffixes = _format_suffixes(item)
++
++        if suffixes is not None:
++            return f"{item.type},{item.value},{suffixes}"
++
+         return f"{item.type},{item.value}"
+ 
+ 
+@@ -463,6 +488,16 @@ class ZshComplete(ShellComplete):
+         return args, incomplete
+ 
+     def format_completion(self, item: CompletionItem[str]) -> str:
++        """
++        .. versionchanged:: 8.6
++            Items with ``suffixes`` metadata use the suffixes as the third
++            line instead of the help, and the value is not escaped.
++        """
++        suffixes = _format_suffixes(item)
++
++        if suffixes is not None:
++            return f"{item.type}\n{item.value}\n{suffixes}"
++
+         help_ = item.help or "_"
+         # The zsh completion script uses `_describe` on items with help texts (which
+         # splits the item help from the item value at the first unescaped colon) and
+@@ -498,19 +533,29 @@ class FishComplete(ShellComplete):
+ 
+     def format_completion(self, item: CompletionItem[str]) -> str:
+         """
++        .. versionchanged:: 8.6
++            Items with ``suffixes`` metadata are formatted as
++            ``type,value,suffixes``.
++
+         .. versionchanged:: 8.4.2
+             Escape newlines and replace tabs with spaces in the help text to
+             fix completion errors with multi-line help strings.
+         """
++        suffixes = _format_suffixes(item)
++        rv = f"{item.type},{item.value}"
++
++        if suffixes is not None:
++            rv = f"{rv},{suffixes}"
++
+         # According to https://fishshell.com/docs/current/cmds/complete.html
+         # Command substitutions found in ARGUMENTS should return a newline-
+         # separated list of arguments, and each argument may optionally have a tab
+         # character followed by the argument description.
+         if item.help:
+             help_ = item.help.replace("\n", "\\n").replace("\t", " ")
+-            return f"{item.type},{item.value}\t{help_}"
++            return f"{rv}\t{help_}"
+ 
+-        return f"{item.type},{item.value}"
++        return rv
+ 
+ 
+ class PowerShellComplete(ShellComplete):
+@@ -535,6 +580,16 @@ class PowerShellComplete(ShellComplete):
+         return args, incomplete
+ 
+     def format_completion(self, item: CompletionItem[str]) -> str:
++        """
++        .. versionchanged:: 8.6
++            Items with ``suffixes`` metadata use the suffixes as the third
++            line instead of the help.
++        """
++        suffixes = _format_suffixes(item)
++
++        if suffixes is not None:
++            return f"{item.type}\n{item.value}\n{suffixes}"
++
+         # PowerShell parses the response by splitting on newlines and
+         # consuming three lines per completion (type, value, help).
+         # Multi-line help text would break that framing, so collapse
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..fdd018f 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1054,6 +1054,7 @@ class PathInfoDict(ParamTypeInfoDict):
+     writable: bool
+     readable: bool
+     allow_dash: bool
++    suffixes: te.NotRequired[tuple[str, ...]]
+ 
+ 
+ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+@@ -1078,6 +1079,16 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+     :param path_type: Convert the incoming path value to this type. If
+         ``None``, keep Python's default, which is ``str``. Useful to
+         convert to :class:`pathlib.Path`.
++    :param suffixes: Restrict file values to names ending with one of
++        these suffixes. A ``.`` is prepended to entries that don't start
++        with one. The check is case-sensitive, is applied to the value as
++        given (before ``resolve_path``), and runs before the existence
++        and permission checks. Existing directories and an allowed dash
++        are not checked. ``None`` or an empty sequence means no
++        restriction. Requires ``file_okay=True``.
++
++    .. versionadded:: 8.6
++        Added the ``suffixes`` parameter.
+ 
+     .. versionchanged:: 8.5.1
+         Reveal the actual type of the value as converted from raw input.
+@@ -1115,7 +1126,13 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         allow_dash: bool = False,
+         path_type: type[_PathT_co] | None = None,
+         executable: bool = False,
++        suffixes: cabc.Sequence[str] | None = None,
+     ) -> None:
++        self.suffixes = self._normalize_suffixes(suffixes)
++
++        if self.suffixes and not file_okay:
++            raise ValueError("'suffixes' requires 'file_okay=True'.")
++
+         self.exists = exists
+         self.file_okay = file_okay
+         self.dir_okay = dir_okay
+@@ -1133,8 +1150,41 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         else:
+             self.name = _("path")
+ 
++    @staticmethod
++    def _normalize_suffixes(
++        suffixes: cabc.Sequence[str] | None,
++    ) -> tuple[str, ...]:
++        """Validate and normalize the ``suffixes`` argument: prepend a
++        ``.`` where missing and remove duplicates, keeping the order of
++        first occurrence.
++        """
++        if suffixes is None:
++            return ()
++
++        if isinstance(suffixes, (str, bytes)):
++            raise TypeError(
++                "'suffixes' must be a sequence of strings, not a single string."
++            )
++
++        rv: list[str] = []
++
++        for suffix in suffixes:
++            if not isinstance(suffix, str):
++                raise TypeError("Suffixes must be non-empty strings.")
++
++            if not suffix:
++                raise ValueError("Suffixes must be non-empty strings.")
++
++            if not suffix.startswith("."):
++                suffix = f".{suffix}"
++
++            if suffix not in rv:
++                rv.append(suffix)
++
++        return tuple(rv)
++
+     def to_info_dict(self) -> PathInfoDict:
+-        return {
++        info: PathInfoDict = {
+             "exists": self.exists,
+             "file_okay": self.file_okay,
+             "dir_okay": self.dir_okay,
+@@ -1144,6 +1194,11 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+             **super().to_info_dict(),
+         }
+ 
++        if self.suffixes:
++            info["suffixes"] = self.suffixes
++
++        return info
++
+     def coerce_path_result(self, value: str | os.PathLike[str]) -> _PathT_co:
+         path_type: type[t.Any] | None = self.type
+         rv: t.Any = value
+@@ -1170,6 +1225,9 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         is_dash = self.file_okay and self.allow_dash and rv == dash
+ 
+         if not is_dash:
++            if self.suffixes:
++                self._check_suffixes(value, param, ctx)
++
+             if self.resolve_path:
+                 rv = os.path.realpath(rv)
+ 
+@@ -1232,6 +1290,37 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+ 
+         return self.coerce_path_result(rv)
+ 
++    def _check_suffixes(
++        self,
++        value: str | os.PathLike[str],
++        param: Parameter | None,
++        ctx: Context | None,
++    ) -> None:
++        """Fail if the final component of the given value does not end
++        with one of :attr:`suffixes`. A value naming an existing
++        directory is not checked.
++        """
++        try:
++            st = os.stat(value)
++        except (OSError, ValueError):
++            pass
++        else:
++            if stat.S_ISDIR(st.st_mode):
++                return
++
++        basename = os.path.basename(os.fsdecode(value))
++
++        if any(basename.endswith(suffix) for suffix in self.suffixes):
++            return
++
++        self.fail(
++            _("File {filename!r} must end with one of: {suffixes}.").format(
++                filename=format_filename(value), suffixes=", ".join(self.suffixes)
++            ),
++            param,
++            ctx,
++        )
++
+     def shell_complete(
+         self, ctx: Context, param: Parameter, incomplete: str
+     ) -> list[CompletionItem]:
+@@ -1243,11 +1332,19 @@ class Path(ParamType[_PathT_co, str | os.PathLike[str]], t.Generic[_PathT_co]):
+         :param param: The parameter that is requesting completion.
+         :param incomplete: Value being completed. May be empty.
+ 
++        .. versionchanged:: 8.6
++            If :attr:`suffixes` is set, it is passed to the completion
++            item as ``suffixes`` metadata.
++
+         .. versionadded:: 8.0
+         """
+         from click.shell_completion import CompletionItem
+ 
+         type = "dir" if self.dir_okay and not self.file_okay else "file"
++
++        if self.suffixes:
++            return [CompletionItem(incomplete, type=type, suffixes=self.suffixes)]
++
+         return [CompletionItem(incomplete, type=type)]
+ 
+ 

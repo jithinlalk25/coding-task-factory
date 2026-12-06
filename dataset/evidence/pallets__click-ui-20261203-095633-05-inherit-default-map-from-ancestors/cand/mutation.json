@@ -1,0 +1,49 @@
+{
+ "task": "pallets__click-ui-20261203-095633-05-inherit-default-map-from-ancestors",
+ "f2p": 62,
+ "hunks": {
+  "total": 16,
+  "killed": 11,
+  "cosmetic": 5,
+  "survived": [],
+  "apply_error": []
+ },
+ "mutants": {
+  "candidates": 25,
+  "run": 20,
+  "killed": 17,
+  "kill_rate": 0.85,
+  "survivors": [
+   {
+    "file": "src/click/core.py",
+    "line": 818,
+    "op": "and/or swap",
+    "orig": "node.default_map is not None and name is not None",
+    "repl": "(node.default_map is not None or name is not None)",
+    "status": "survived",
+    "f2p_failing": 0
+   },
+   {
+    "file": "src/click/core.py",
+    "line": 826,
+    "op": "return None",
+    "orig": "return None",
+    "repl": "return None",
+    "status": "survived",
+    "f2p_failing": 0
+   },
+   {
+    "file": "src/click/core.py",
+    "line": 811,
+    "op": "return None",
+    "orig": "return None",
+    "repl": "return None",
+    "status": "survived",
+    "f2p_failing": 0
+   }
+  ],
+  "seed": 1
+ },
+ "secs": 33.2,
+ "ok": true
+}

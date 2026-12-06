@@ -1,0 +1,9 @@
+{
+ "reward": 1.0,
+ "f2p_passed": 91,
+ "f2p_total": 91,
+ "p2p_passed": 2447,
+ "p2p_total": 2447,
+ "resolved": true,
+ "canary": "FAILED"
+}

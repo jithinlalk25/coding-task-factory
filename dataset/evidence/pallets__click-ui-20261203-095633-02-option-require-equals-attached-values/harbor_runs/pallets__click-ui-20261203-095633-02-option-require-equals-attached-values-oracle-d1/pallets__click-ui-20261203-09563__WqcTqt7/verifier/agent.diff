@@ -1,0 +1,294 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..c5e4ab6 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -28,6 +28,7 @@ from .decorators import pass_obj as pass_obj
+ from .decorators import password_option as password_option
+ from .decorators import version_option as version_option
+ from .exceptions import Abort as Abort
++from .exceptions import AttachedValueRequired as AttachedValueRequired
+ from .exceptions import BadArgumentUsage as BadArgumentUsage
+ from .exceptions import BadOptionUsage as BadOptionUsage
+ from .exceptions import BadParameter as BadParameter
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..21abc3f 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2932,8 +2932,18 @@ class Option(Parameter):
+                                context.
+     :param help: the help string.
+     :param hidden: hide this option from help outputs.
++    :param require_equals: if this is ``True``, the value can only be
++        given attached to the option's own token, like ``--color=auto``,
++        ``-cauto`` or ``-c=auto``. A following token is never consumed as
++        the value. A bare ``--color`` uses the ``flag_value`` (or prompts if
++        ``prompt`` is set with ``prompt_required=False``), otherwise it is
++        an error. Not valid with ``is_flag``, ``count``, secondary option
++        names or ``nargs`` other than 1.
+     :param attrs: Other command arguments described in :class:`Parameter`.
+ 
++    .. versionadded:: 8.6
++        The ``require_equals`` parameter.
++
+     .. versionchanged:: 8.4.0
+         Non-basic ``flag_value`` types (not ``str``, ``int``, ``float``, or
+         ``bool``) are passed through unchanged instead of being stringified.
+@@ -2979,6 +2989,7 @@ class Option(Parameter):
+     show_default: bool | str | None
+     show_choices: bool
+     show_envvar: bool
++    require_equals: bool
+ 
+     def __init__(
+         self,
+@@ -2999,6 +3010,7 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        require_equals: bool = False,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3010,6 +3022,23 @@ class Option(Parameter):
+             **attrs,
+         )
+ 
++        # Phase 0: ``require_equals`` restrictions. Checked before anything else so
++        # the most specific error is reported first.
++        self.require_equals = require_equals
++        if require_equals:
++            if is_flag:
++                raise TypeError("'require_equals' is not valid with 'is_flag'.")
++            if count:
++                raise TypeError("'require_equals' is not valid with 'count'.")
++            if self.secondary_opts:
++                raise TypeError(
++                    "'require_equals' is not valid with secondary option names."
++                )
++            if self.nargs != 1:
++                raise TypeError(
++                    "'require_equals' is not valid with 'nargs' other than 1."
++                )
++
+         # Phase 1: prompt-related attributes. ``_infer_flag_kind`` reads ``self.prompt``
+         # and ``self.prompt_required`` so this must run first.
+         if prompt is True:
+@@ -3093,6 +3122,11 @@ class Option(Parameter):
+         """
+         needs_value = self.prompt is not None and not self.prompt_required
+ 
++        if self.require_equals:
++            # Never a flag: ``flag_value`` is the value of a bare spelling, which
++            # may only be omitted if a ``flag_value`` or an optional prompt exists.
++            return False, needs_value or flag_value is not UNSET
++
+         if is_flag is None:
+             # Implicitly a flag because flag_value was set.
+             if flag_value is not UNSET:
+@@ -3371,6 +3405,11 @@ class Option(Parameter):
+         Unlike :meth:`get_help_record`, the spec is produced even when the
+         option is :attr:`hidden`.
+ 
++        .. versionchanged:: 8.6
++            With :attr:`require_equals`, the metavar is joined with ``=``,
++            like ``--color=WHEN``, or ``--color[=WHEN]`` if the value may be
++            omitted.
++
+         .. versionadded:: 8.5.1
+         """
+         any_prefix_is_slash = False
+@@ -3384,7 +3423,14 @@ class Option(Parameter):
+                 any_prefix_is_slash = True
+ 
+             if not self.is_flag and not self.count:
+-                rv += f" {self.make_metavar(ctx=ctx)}"
++                metavar = self.make_metavar(ctx=ctx)
++
++                if not self.require_equals:
++                    rv += f" {metavar}"
++                elif self._flag_needs_value:
++                    rv += f"[={metavar}]"
++                else:
++                    rv += f"={metavar}"
+ 
+             return rv
+ 
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 6272c38..40325f4 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -320,6 +320,35 @@ class BadOptionUsage(UsageError):
+         self.option_name = option_name
+ 
+ 
++class AttachedValueRequired(BadOptionUsage):
++    """Raised if an option declared with ``require_equals=True`` is given
++    without an attached value (like ``--color`` instead of
++    ``--color=auto``) and its value may not be omitted.
++
++    :param option_name: the spelling of the option as it was used.
++    :param message: the error message to display.
++    :param ctx: optionally the context that caused this error.
++    :param param: optionally the option that caused this error.
++
++    .. versionadded:: 8.6
++    """
++
++    param: Parameter | None
++
++    def __init__(
++        self,
++        option_name: str,
++        message: str,
++        ctx: Context | None = None,
++        param: Parameter | None = None,
++    ) -> None:
++        super().__init__(option_name, message, ctx)
++        self.param = param
++
++    def format_message(self) -> str:
++        return self.message
++
++
+ class BadArgumentUsage(UsageError):
+     """Raised if an argument is generally supplied but the use of the argument
+     was incorrect.  This is for instance raised if the number of values
+diff --git a/src/click/parser.py b/src/click/parser.py
+index 4fcbf7c..e2765e1 100644
+--- a/src/click/parser.py
++++ b/src/click/parser.py
+@@ -32,6 +32,7 @@ from gettext import ngettext
+ 
+ from ._utils import FLAG_NEEDS_VALUE
+ from ._utils import UNSET
++from .exceptions import AttachedValueRequired
+ from .exceptions import BadArgumentUsage
+ from .exceptions import BadOptionUsage
+ from .exceptions import NoSuchOption
+@@ -166,6 +167,11 @@ class _Option:
+     def takes_value(self) -> bool:
+         return self.action in ("store", "append")
+ 
++    @property
++    def require_equals(self) -> bool:
++        """Whether the value can only be attached to the option's own token."""
++        return bool(getattr(self.obj, "require_equals", False))
++
+     def process(self, value: t.Any, state: _ParsingState) -> None:
+         if self.action == "store":
+             state.opts[self.dest] = value  # type: ignore
+@@ -367,7 +373,16 @@ class _OptionParser:
+             raise NoSuchOption(opt, possibilities=self._long_opt, ctx=self.ctx)
+ 
+         option = self._long_opt[opt]
+-        if option.takes_value:
++        value: str | cabc.Sequence[str] | T_UNSET | T_FLAG_NEEDS_VALUE
++
++        if option.takes_value and option.require_equals:
++            # The value must be attached with "=", the next token is never used.
++            if explicit_value is not None:
++                value = explicit_value
++            else:
++                value = self._get_omitted_value(opt, option)
++
++        elif option.takes_value:
+             # At this point it's safe to modify rargs by injecting the
+             # explicit value, because no exception is raised in this
+             # branch.  This means that the inserted value will be fully
+@@ -392,6 +407,7 @@ class _OptionParser:
+         i = 1
+         prefix = arg[0]
+         unknown_options = []
++        value: str | cabc.Sequence[str] | T_UNSET | T_FLAG_NEEDS_VALUE
+ 
+         for ch in arg[1:]:
+             opt = _normalize_opt(f"{prefix}{ch}", self.ctx)
+@@ -403,7 +419,18 @@ class _OptionParser:
+                     unknown_options.append(ch)
+                     continue
+                 raise NoSuchOption(opt, ctx=self.ctx)
+-            if option.takes_value:
++            if option.takes_value and option.require_equals:
++                # The value can only come from the rest of this token, with a
++                # single leading "=" stripped. The next token is never used.
++                if i < len(arg):
++                    value = arg[i:]
++                    if value[:1] == "=":
++                        value = value[1:]
++                    stop = True
++                else:
++                    value = self._get_omitted_value(opt, option)
++
++            elif option.takes_value:
+                 # Any characters left in arg?  Pretend they're the
+                 # next arg, and stop consuming characters of arg.
+                 if i < len(arg):
+@@ -427,6 +454,36 @@ class _OptionParser:
+         if self.ignore_unknown_options and unknown_options:
+             state.largs.append(f"{prefix}{''.join(unknown_options)}")
+ 
++    def _get_omitted_value(
++        self, option_name: str, option: _Option
++    ) -> T_FLAG_NEEDS_VALUE:
++        """Handle a bare spelling of an option that requires its value to be
++        attached with ``=``. Returns the sentinel telling the option to use its
++        flag value or to prompt, or raises :exc:`AttachedValueRequired` if the
++        value may not be omitted.
++        """
++        # Never fail during resilient parsing, the option is treated as given
++        # without a value.
++        if option.obj._flag_needs_value or (
++            self.ctx is not None and self.ctx.resilient_parsing
++        ):
++            return FLAG_NEEDS_VALUE
++
++        if self.ctx is not None:
++            metavar = option.obj.make_metavar(self.ctx)
++        else:
++            metavar = option.obj.metavar or option.obj.type.name.upper()
++
++        raise AttachedValueRequired(
++            option_name,
++            _(
++                "Option {name!r} requires its value attached with '=',"
++                " for example '{name}={metavar}'."
++            ).format(name=option_name, metavar=metavar),
++            ctx=self.ctx,
++            param=option.obj,
++        )
++
+     def _get_value_from_state(
+         self, option_name: str, option: _Option, state: _ParsingState
+     ) -> str | cabc.Sequence[str] | T_UNSET | T_FLAG_NEEDS_VALUE:
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 9cf2314..96b7865 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -764,11 +764,15 @@ def _resolve_incomplete(
+     # value differently. Might keep the value joined, return the "="
+     # as a separate item, or return the split name and value. Always
+     # split and discard the "=" to make completion easier.
++    attached = False
++
+     if incomplete == "=":
+         incomplete = ""
++        attached = True
+     elif "=" in incomplete and _start_of_option(ctx, incomplete):
+         name, _, incomplete = incomplete.partition("=")
+         args.append(name)
++        attached = True
+ 
+     # The "--" marker tells Click to stop treating values as options
+     # even if they start with the option character. If it hasn't been
+@@ -783,6 +787,11 @@ def _resolve_incomplete(
+     # value, the option will provide value completions.
+     for param in params:
+         if _is_incomplete_option(ctx, args, param):
++            # An option that requires its value attached with "=" never takes
++            # the following word as its value, only an attached one.
++            if getattr(param, "require_equals", False) and not attached:
++                continue
++
+             return param, incomplete
+ 
+     # It's not an option name or value. The first argument without a

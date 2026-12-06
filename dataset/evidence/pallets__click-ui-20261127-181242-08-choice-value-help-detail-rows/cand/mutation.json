@@ -1,0 +1,40 @@
+{
+ "task": "pallets__click-ui-20261127-181242-08-choice-value-help-detail-rows",
+ "f2p": 54,
+ "hunks": {
+  "total": 16,
+  "killed": 12,
+  "cosmetic": 4,
+  "survived": [],
+  "apply_error": []
+ },
+ "mutants": {
+  "candidates": 48,
+  "run": 20,
+  "killed": 18,
+  "kill_rate": 0.9,
+  "survivors": [
+   {
+    "file": "src/click/formatting.py",
+    "line": 313,
+    "op": "constant",
+    "orig": "10",
+    "repl": "11",
+    "status": "survived",
+    "f2p_failing": 0
+   },
+   {
+    "file": "src/click/formatting.py",
+    "line": 307,
+    "op": "+/- swap",
+    "orig": "first_col - col_spacing",
+    "repl": "(first_col + col_spacing)",
+    "status": "survived",
+    "f2p_failing": 0
+   }
+  ],
+  "seed": 1
+ },
+ "secs": 37.1,
+ "ok": true
+}

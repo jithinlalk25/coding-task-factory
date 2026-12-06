@@ -1,0 +1,175 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..332517a 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -40,6 +40,7 @@ from .exceptions import UsageError as UsageError
+ from .formatting import HelpFormatter as HelpFormatter
+ from .formatting import wrap_text as wrap_text
+ from .globals import get_current_context as get_current_context
++from .globals import get_current_environ as get_current_environ
+ from .termui import clear as clear
+ from .termui import confirm as confirm
+ from .termui import echo_via_pager as echo_via_pager
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..82226e9 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -112,6 +112,13 @@ def _format_deprecated_label(deprecated: bool | str) -> str:
+     return f"({label})"
+ 
+ 
++def _resolve_environ(ctx: Context) -> cabc.Mapping[str, str]:
++    # Mapping used for envvar lookups for this context.
++    if ctx.environ is not None:
++        return ctx.environ
++    return os.environ
++
++
+ def _format_deprecated_suffix(deprecated: bool | str) -> str:
+     """Return the trailing reason for a ``DeprecationWarning`` message,
+     prefixed with a space, or an empty string when no reason was given.
+@@ -336,6 +343,7 @@ class Context:
+     auto_envvar_prefix: str | None
+     color: bool | None
+     show_default: bool | None
++    environ: cabc.Mapping[str, str] | None
+     _close_callbacks: list[t.Callable[[], t.Any]]
+     _depth: int
+     _parameter_source: dict[str, ParameterSource]
+@@ -360,6 +368,7 @@ class Context:
+         token_normalize_func: t.Callable[[str], str] | None = None,
+         color: bool | None = None,
+         show_default: bool | None = None,
++        environ: cabc.Mapping[str, str] | None = None,
+     ) -> None:
+         #: the parent context or `None` if none exists.
+         self.parent = parent
+@@ -507,6 +516,12 @@ class Context:
+         #: Show option default values when formatting help text.
+         self.show_default = show_default
+ 
++        if environ is None and parent is not None:
++            environ = parent.environ
++
++        # Mapping for envvar lookups, or None to read os.environ live.
++        self.environ = environ
++
+         self._close_callbacks = []
+         self._depth = 0
+         self._parameter_source = {}
+@@ -2727,14 +2742,16 @@ class Parameter(ABC):
+         if not self.envvar:
+             return None
+ 
++        environ = _resolve_environ(ctx)
++
+         if isinstance(self.envvar, str):
+-            rv = os.environ.get(self.envvar)
++            rv = environ.get(self.envvar)
+ 
+             if rv:
+                 return rv
+         else:
+             for envvar in self.envvar:
+-                rv = os.environ.get(envvar)
++                rv = environ.get(envvar)
+ 
+                 # Return the first non-empty value of the list of environment variables.
+                 if rv:
+@@ -3569,7 +3586,7 @@ class Option(Parameter):
+ 
+         if self.allow_from_autoenv and ctx.auto_envvar_prefix is not None and self.name:
+             envvar = f"{ctx.auto_envvar_prefix}_{self.name.upper()}"
+-            rv = os.environ.get(envvar)
++            rv = _resolve_environ(ctx).get(envvar)
+ 
+             if rv:
+                 return rv
+diff --git a/src/click/globals.py b/src/click/globals.py
+index a2f9172..79248d9 100644
+--- a/src/click/globals.py
++++ b/src/click/globals.py
+@@ -1,5 +1,7 @@
+ from __future__ import annotations
+ 
++import collections.abc as cabc
++import os
+ import typing as t
+ from threading import local
+ 
+@@ -65,3 +67,13 @@ def resolve_color_default(color: bool | None = None) -> bool | None:
+         return ctx.color
+ 
+     return None
++
++
++def get_current_environ() -> cabc.Mapping[str, str]:
++    # Return the environment mapping of the active context, or os.environ.
++    ctx = get_current_context(silent=True)
++
++    if ctx is not None and ctx.environ is not None:
++        return ctx.environ
++
++    return os.environ
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..d1ac442 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -355,6 +355,7 @@ class CliRunner:
+     echo_stdin: bool
+     catch_exceptions: bool
+     capture: CaptureMode
++    env_mode: t.Literal["os", "context"]
+ 
+     def __init__(
+         self,
+@@ -363,7 +364,12 @@ class CliRunner:
+         echo_stdin: bool = False,
+         catch_exceptions: bool = True,
+         capture: CaptureMode = "sys",
++        env_mode: t.Literal["os", "context"] = "os",
+     ) -> None:
++        if env_mode not in {"os", "context"}:
++            raise ValueError(
++                f"env_mode={env_mode!r} is not valid. Choose from 'os' or 'context'."
++            )
+         if capture not in {"sys", "fd"}:
+             raise ValueError(
+                 f"capture={capture!r} is not valid. Choose from 'sys' or 'fd'."
+@@ -377,6 +383,7 @@ class CliRunner:
+         self.echo_stdin = echo_stdin
+         self.catch_exceptions = catch_exceptions
+         self.capture = capture
++        self.env_mode = env_mode
+ 
+     def get_default_prog_name(self, cli: Command) -> str:
+         """Given a command object it will return the default program name
+@@ -562,7 +569,7 @@ class CliRunner:
+ 
+         old_env = {}
+         try:
+-            for key, value in env.items():
++            for key, value in (env.items() if self.env_mode == "os" else ()):
+                 old_env[key] = os.environ.get(key)
+                 if value is None:
+                     try:
+@@ -662,6 +669,19 @@ class CliRunner:
+             except OSError:
+                 cap_out = cap_err = None
+ 
++        if self.env_mode == "context":
++            base = extra.pop("environ", None)
++            if base is None:
++                base = cli.context_settings.get("environ")
++            environ = dict(os.environ) if base is None else dict(base)
++            for overrides in (self.env, env or {}):
++                for key, value in overrides.items():
++                    if value is None:
++                        environ.pop(key, None)
++                    else:
++                        environ[key] = value
++            extra["environ"] = {k: v for k, v in environ.items() if v is not None}
++
+         with self.isolation(input=input, env=env, color=color) as outstreams:
+             # Point the captured streams' fileno() at the saved (original)
+             # fd so that C-level consumers like faulthandler keep working

@@ -1,0 +1,492 @@
+{
+ "instance_id": "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values",
+ "title": "Option(require_equals=True): option values must be attached to the option token",
+ "idea": {
+  "slug": "option-require-equals-attached-values",
+  "title": "Option(require_equals=True): option values must be attached to the option token",
+  "summary": "click.Option and @click.option gain `require_equals=False`. When it is True, the option only takes a value from the same token: `--color=auto` for long spellings, and `-cauto` or `-c=auto` for short spellings, where a single leading '=' after a short option character is stripped. A following separate token is never consumed as the value. If the option's value may be omitted (it has a `flag_value` or a `prompt` with `prompt_required=False`), a bare `--color` uses the flag value or prompts, and the next token stays a positional argument or subcommand. Otherwise a bare spelling raises the new `click.AttachedValueRequired` usage error. Help pages render the spec as `--color=WHEN`, or `--color[=WHEN]` when the value may be omitted, and shell completion stops offering values for a detached token while `--color=<TAB>` keeps working.",
+  "interactions": [
+   "flag_value / is_flag inference: with require_equals=True and is_flag left as None, giving flag_value makes the option an optional-value option, not a flag. is_flag stays False, the type is inferred as for a normal option (STRING unless type or default says otherwise), `--color` alone stores flag_value and `--color=x` stores 'x'. With require_equals=False, flag_value without is_flag still makes a flag, as it does today.",
+   "Construction validation: require_equals=True together with is_flag=True, count=True, secondary opts (a '/' declaration) or nargs != 1 raises TypeError when the Option is constructed.",
+   "Group dispatch and positionals: for `cli --color sub` where the group option --color has require_equals=True and flag_value='always', the group receives color='always' and subcommand `sub` is invoked. On a plain command with an argument, `cmd --color file.txt` gives color=flag_value and the argument receives 'file.txt'.",
+   "Missing attached value: when a require_equals option whose value cannot be omitted appears without an attached value, whether or not another token follows, Click raises click.AttachedValueRequired, a subclass of BadOptionUsage with exit code 2. Its message is verbatim \"Option {name!r} requires its value attached with '=', for example '{name}={metavar}'.\" Here name is the spelling as typed (after token_normalize_func, a single short spelling such as '-c' inside a cluster) and metavar is the option's make_metavar(ctx). The exception carries ctx, so standalone output includes the usage line and the \"Try '... --help' for help.\" hint. Its `option_name` and `param` attributes are set.",
+   "Prompt interplay: with prompt=True, prompt_required=False and require_equals=True, a bare `--name` prompts (ParameterSource.PROMPT) and does not consume the next token. `--name=x` stores 'x' without prompting.",
+   "Envvar and default_map: values from an envvar (explicit or via auto_envvar_prefix) and from default_map are used as-is, with no '=' involved. ParameterSource is ENVIRONMENT or DEFAULT_MAP respectively. A bare `--color` and `--color=x` both report COMMANDLINE.",
+   "multiple=True: each occurrence follows the attached rule independently. `--color --color=x` with flag_value='always' yields ('always', 'x').",
+   "Type conversion and empty values: an attached value goes through the parameter type exactly like a normal value, so `--color=purple` for a Choice gives the usual \"Invalid value for '-c' / '--color': ...\" error. `--color=` stores the empty string; it does not fall back to flag_value.",
+   "Help rendering: get_help_spec joins the metavar with '=' instead of a space (`-c, --color=WHEN`). It uses `[=WHEN]` (`-c, --color[=WHEN]`) when the value may be omitted. Help text extras (default, env var, required) are unchanged.",
+   "Shell completion: after a detached `--color` token, the next incomplete word is not completed as a value of --color; it gets the normal argument, subcommand or option completions. `--color=<incomplete>` still completes the option's type values. Ordinary options keep completing their separate value token."
+  ],
+  "touched_files": [
+   "src/click/parser.py",
+   "src/click/core.py",
+   "src/click/exceptions.py",
+   "src/click/shell_completion.py",
+   "src/click/__init__.py"
+  ],
+  "difficulty_notes": "The rule lives in three places that do not share code. First, the parser has two independent matching paths. _match_long_opt receives the explicit '=' value pre-split. _match_short_opt sees `-c=auto` only after the long match failed, so it would naturally store '=auto'. Stripping '=' must apply only to require_equals options and not to ordinary short options. Second, the 'value may be omitted' decision must reuse Option._flag_needs_value, and _infer_flag_kind must stop turning flag_value into a flag when require_equals is set. Otherwise the option silently becomes a store_const flag that rejects `--color=x` with 'does not take a value'. Third, the new error must be raised with ctx and param so the exceptions module can render the metavar and the usage/help hint. Existing BadOptionUsage parser errors are raised without them. Help rendering in core must switch both the separator and the optional brackets. In completion, the obvious fix (return False from _is_incomplete_option for require_equals options) breaks `--color=<TAB>`, because _resolve_incomplete feeds the '='-split name back through the same check.",
+  "integration_points": [
+   "parser.py: _Option.__init__ / _OptionParser.add_option: store a require_equals flag (taken from the core Option) on the parser option",
+   "parser.py: _OptionParser._match_long_opt: with require_equals and no explicit value, return FLAG_NEEDS_VALUE when obj._flag_needs_value, else raise AttachedValueRequired(opt, ctx, param) without touching rargs",
+   "parser.py: _OptionParser._match_short_opt: with require_equals, take the rest of the token (one leading '=' stripped) as the value; with nothing left, use FLAG_NEEDS_VALUE or raise AttachedValueRequired; never read from rargs",
+   "core.py: Option.__init__: new require_equals parameter and attribute",
+   "core.py: Option._infer_flag_kind: with require_equals and is_flag None, flag_value yields (False, True) instead of a flag",
+   "core.py: Option._validate: TypeError for require_equals combined with is_flag, count, secondary_opts or nargs != 1",
+   "core.py: Option.add_to_parser: pass require_equals to parser.add_option",
+   "core.py: Option.get_help_spec: render '=METAVAR' or '[=METAVAR]' instead of ' METAVAR'",
+   "exceptions.py: new AttachedValueRequired(BadOptionUsage) with param attribute and a format_message that computes the metavar via param.make_metavar(ctx)",
+   "shell_completion.py: _is_incomplete_option / _resolve_incomplete: no value completion for a detached require_equals option, but keep value completion when the option name came from an '=' split",
+   "__init__.py: export AttachedValueRequired"
+  ],
+  "breakage_risks": [
+   "An ordinary short option given as `-c=auto` must still store '=auto'; only require_equals options strip the '='.",
+   "Ordinary options without a following token must still fail with \"Option '--name' requires an argument.\" (or the nargs plural form), not the new message.",
+   "Option('--x', flag_value='v') without require_equals and without is_flag must remain a flag (is_flag True); to_info_dict for existing options must keep exactly the same keys and values.",
+   "Option(is_flag=False, flag_value=...) without require_equals must still consume the next non-option token as its value.",
+   "A boolean flag given `--flag=x` must still raise \"Option '--flag' does not take a value.\"",
+   "get_help_spec / help pages for existing options must keep the 'spelling METAVAR' form with a space, so verbatim help-page tests keep passing.",
+   "Shell completion of a separate value token after an ordinary option (`--name <TAB>` completing the type's values) must keep working.",
+   "In resilient parsing (completion), parse errors including the new one must still be swallowed by _OptionParser.parse_args."
+  ],
+  "per_file": [
+   {
+    "file": "src/click/parser.py",
+    "changes": "_Option keeps a require_equals flag (from add_option or obj). _match_long_opt: when require_equals and explicit_value is None, produce FLAG_NEEDS_VALUE if obj._flag_needs_value, else raise AttachedValueRequired with ctx and param; never pop rargs. _match_short_opt: when require_equals, use the token remainder (one leading '=' removed) as the value and stop the cluster; if the remainder is empty, use FLAG_NEEDS_VALUE or raise AttachedValueRequired."
+   },
+   {
+    "file": "src/click/core.py",
+    "changes": "Option gains require_equals (constructor and attribute). _infer_flag_kind treats flag_value as an omittable value instead of a flag when require_equals is set and is_flag is None. _validate raises TypeError for require_equals together with is_flag, count, secondary opts or nargs != 1. add_to_parser forwards require_equals. get_help_spec joins the metavar with '=' or renders '[=METAVAR]' when _flag_needs_value is True."
+   },
+   {
+    "file": "src/click/exceptions.py",
+    "changes": "New public AttachedValueRequired(BadOptionUsage) taking option_name, ctx and param. format_message renders \"Option {name!r} requires its value attached with '=', for example '{name}={metavar}'.\", using param.make_metavar(ctx) (falling back to 'VALUE' when ctx or param is missing). exit_code stays 2 and show() prints the usage and help hint."
+   },
+   {
+    "file": "src/click/shell_completion.py",
+    "changes": "_is_incomplete_option returns False for a require_equals option when the option token was detached. _resolve_incomplete marks the '='-split case so that `--color=<incomplete>` still resolves to completing the option's value."
+   },
+   {
+    "file": "src/click/__init__.py",
+    "changes": "Export AttachedValueRequired from click."
+   }
+  ],
+  "hazards": [
+   {
+    "category": "a",
+    "file": "src/click/parser.py",
+    "behaviour": "The short form `-c=auto` stores 'auto' and `-vcauto` stores 'auto' for a require_equals option -c inside a cluster, while an ordinary short option given `-c=auto` still stores '=auto'."
+   },
+   {
+    "category": "a",
+    "file": "src/click/core.py",
+    "behaviour": "At group level, `cli --color sub` with a require_equals --color (flag_value='always') sets color='always' on the group and invokes subcommand `sub`, instead of consuming 'sub' as the value."
+   },
+   {
+    "category": "b",
+    "file": "src/click/core.py",
+    "behaviour": "The help page shows `-c, --color[=WHEN]` for an omittable require_equals option and `--level=LEVEL` for a mandatory-attached one, while the stored values are flag_value and the attached string respectively."
+   },
+   {
+    "category": "e",
+    "file": "src/click/core.py",
+    "behaviour": "ctx.get_parameter_source('color') is COMMANDLINE for both bare `--color` and `--color=x`, ENVIRONMENT when the value comes from an envvar without any '=', and PROMPT for a bare spelling of a prompt_required=False option."
+   },
+   {
+    "category": "e",
+    "file": "src/click/exceptions.py",
+    "behaviour": "The raised AttachedValueRequired is a BadOptionUsage whose option_name is the typed spelling (e.g. '-c' from a cluster), whose param is the Option, and whose standalone output includes the usage line and help hint with exit code 2."
+   },
+   {
+    "category": "b",
+    "file": "src/click/shell_completion.py",
+    "behaviour": "`--color=<TAB>` still completes the Choice values, but `--color <TAB>` completes arguments/subcommands rather than color values."
+   }
+  ],
+  "building_block": "parameter_option",
+  "subsystem": "parser_usage_errors",
+  "shape": "composite",
+  "plan_gate": {
+   "tries": [
+    [
+     "core.py",
+     "exceptions.py",
+     "parser.py",
+     "shell_completion.py"
+    ]
+   ],
+   "ok": true
+  },
+  "block_gate": {
+   "block": "parameter_option",
+   "used_before": 1,
+   "unused": [],
+   "ok": true,
+   "tries": [
+    "parameter_option"
+   ]
+  },
+  "novelty": {
+   "verdict": "novel",
+   "evidence": [
+    {
+     "source": "Unreleased CHANGES.md (8.6.0)",
+     "ref": "Version 8.6.0 entries (PRs 3866, 3877, 3878, 3896, 3902, 3920, 3921)",
+     "why": "No entry adds require_equals, attached-only option values, or an AttachedValueRequired error. The help-spec work in PR 3877 only moves get_help_spec and adds Parameter.spec."
+    },
+    {
+     "source": "Identifier scan of Click main",
+     "ref": "require_equals, AttachedValueRequired",
+     "why": "Neither of the plan's new public names occurs anywhere on Click main."
+    },
+    {
+     "source": "docs/options.md",
+     "ref": "paragraph 71",
+     "why": "Explains that a short option's value may follow as the next argument or be attached directly. That is the existing permissive parsing, not a rule that forbids a detached value."
+    },
+    {
+     "source": "docs/prompts.md",
+     "ref": "paragraph 31",
+     "why": "Shows prompt_required=False, where a bare option prompts. It does not force attached values or stop the next token from being consumed."
+    },
+    {
+     "source": "pallets/click issues/PRs",
+     "ref": "#3815, #3863, #3486 (closed PRs)",
+     "why": "These fix shell completion for '--opt=value' tokens on ordinary options. They do not ask for an option mode that rejects a detached value."
+    },
+    {
+     "source": "pallets/click issues",
+     "ref": "#3894 (closed, rejected AI)",
+     "why": "Reports how '-u=admin' parses on ordinary short options. It touches the side detail of stripping '=' but does not request require_equals behaviour."
+    }
+   ],
+   "disclosure": "Checked Click main's unreleased CHANGES, identifier hits on main, the docs, and the related issues and PRs; require_equals and attached-only option values are not in Click, its docs, or any issue or PR that requests them. Closed PRs #3815, #3863 and #3486 and issue #3894 only touch completion and parsing of '='-attached values on ordinary options.",
+   "reason": "Click main has no require_equals parameter, AttachedValueRequired error, or attached-only value mode, and the docs only describe the existing permissive attached-or-separate parsing. The closest items (#3815, #3863, #3486, #3894) deal with completion or parsing of '=' values on ordinary options and do not request this feature as a whole. I know of no well-known Click extension on PyPI that offers a clap-style require_equals mode, so the feature is novel.",
+   "reject": false,
+   "main_commit": "08b803c"
+  },
+  "dedupe": {
+   "duplicate": false,
+   "duplicate_of": "",
+   "reason": "The new feature makes an option accept its value only when it is attached to the option token (`--color=auto` or `-cauto`), so a following separate token is never consumed. None of the earlier features change how option values are taken from tokens; the closest, deprecated_opts, adds alias spellings rather than value-attachment rules.",
+   "compared": 8
+  }
+ },
+ "checks": {
+  "valid": {
+   "status": "pass",
+   "lint_rc": 0,
+   "oracle": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "nop": [
+    0.0
+   ],
+   "tag": "d1"
+  },
+  "novelty": {
+   "status": "pass",
+   "verdict": "novel",
+   "disclosure": "Checked Click main's unreleased CHANGES, identifier hits on main, the docs, and the related issues and PRs; require_equals and attached-only option values are not in Click, its docs, or any issue or PR that requests them. Closed PRs #3815, #3863 and #3486 and issue #3894 only touch completion and parsing of '='-attached values on ordinary options."
+  },
+  "traceability": {
+   "status": "pass",
+   "rounds": [
+    {
+     "lean_words": 775,
+     "untraceable": 0,
+     "in_full": 0
+    }
+   ]
+  },
+  "mutation": {
+   "status": "pass",
+   "hunks_killed": "13/17",
+   "cosmetic": 4,
+   "survived": [],
+   "mutant_kill_rate": 0.85,
+   "solver_mutants_killed": null
+  },
+  "audit": {
+   "status": "skipped",
+   "reason": "runs only on tasks that are hard by the difficulty rule"
+  },
+  "probe_referee": {
+   "status": "skipped",
+   "reason": "runs only on tasks that are hard by the difficulty rule"
+  },
+  "today_probe": {
+   "status": "skipped",
+   "reason": "runs only on tasks that are hard by the difficulty rule"
+  },
+  "opus_spec_solve": {
+   "status": "skipped",
+   "reason": "runs only on tasks that are hard by the difficulty rule"
+  },
+  "difficulty": {
+   "status": "not_hard",
+   "resolved_at_k": "2/3",
+   "mean_reward": 0.9744,
+   "rule": "k=3, fails >= 2 of 3"
+  }
+ },
+ "certification": {
+  "certified_valid": true,
+  "certified_hard": false,
+  "version": "tasks",
+  "failed": [],
+  "missing": [],
+  "source": "ui-20261203-095633/certification.json",
+  "rule": "valid = no fail among valid, novelty, traceability, audit, probe_referee, today_probe, mutation; hard = valid + Haiku k=3 fails >= 2 of 3 + Opus spec-only solve + no check missing"
+ },
+ "validation_matrix": {
+  "base": {
+   "f2p_pass": 0,
+   "f2p_total": 91,
+   "p2p_pass": 2447,
+   "p2p_total": 2447,
+   "reward": 0.0
+  },
+  "gold": {
+   "f2p_pass": 91,
+   "f2p_total": 91,
+   "p2p_pass": 2447,
+   "p2p_total": 2447,
+   "reward": 1.0
+  },
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "lint_rc": 0,
+  "harbor_check": {
+   "date": "2026-12-03T05:00:44Z",
+   "tag": "d1",
+   "version": "tasks",
+   "what": "the pipeline's Harbor check: oracle 3 times, nop once",
+   "grader_current": true
+  },
+  "selfcheck": {
+   "oracle_reward": 1.0,
+   "nop_reward": 0.0,
+   "checksum_matches_shipped": true,
+   "canary": {
+    "oracle": "FAILED",
+    "nop": "FAILED"
+   }
+  },
+  "source": "a Harbor self-check on the shipped package (one oracle and one nop run)"
+ },
+ "difficulty": [
+  {
+   "date": "2026-12-03T05:00:44Z",
+   "ts": 1796274044.130487,
+   "section": "tasks:haiku:terminus-2",
+   "version": "tasks",
+   "tag": "d1",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent": "terminus-2",
+   "k": 3,
+   "resolved_at_k": "2/3",
+   "mean_reward": 0.9744,
+   "hard": false,
+   "timeouts": 0,
+   "infra_failures": 0,
+   "harbor": "0.25.0",
+   "max_turns": 150,
+   "job": "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values-t2-haiku-d1",
+   "carried_from": null,
+   "ran_on_version": "tasks",
+   "same_spec_and_tests_as_shipped": true,
+   "same_gold_as_shipped": true,
+   "on_shipped_bytes": true,
+   "used_for_label": true,
+   "trials": [
+    {
+     "trial": "pallets__click-ui-20261203-09563__PpbdZiM",
+     "reward": 0.9231,
+     "f2p": "84/91",
+     "p2p_ok": true,
+     "tag": "f2p_partial:84/91",
+     "cost_usd": 0.032116855,
+     "secs": 472.3,
+     "episodes": 22,
+     "failed_f2p": [
+      "tests/test_option_require_equals_attached_values.py::test_value_may_be_omitted_rendering[kwargs0---opt=TEXT]",
+      "tests/test_option_require_equals_attached_values.py::test_value_may_be_omitted_rendering[kwargs1---opt[=TEXT]]",
+      "tests/test_option_require_equals_attached_values.py::test_value_may_be_omitted_rendering[kwargs2---opt[=TEXT]]",
+      "tests/test_option_require_equals_attached_values.py::test_value_may_be_omitted_rendering[kwargs3---opt=TEXT]",
+      "tests/test_option_require_equals_attached_values.py::test_value_may_be_omitted_rendering[kwargs4---opt=TEXT]",
+      "tests/test_option_require_equals_attached_values.py::test_value_may_be_omitted_rendering[kwargs5---opt[=TEXT]]",
+      "tests/test_option_require_equals_attached_values.py::test_value_may_be_omitted_rendering[kwargs6---opt=TEXT]"
+     ],
+     "task_checksum": "4d43e9c6327ec22c0feb03bcc0343f0f44bf3829b70f1f8069d06a6d2d763957"
+    },
+    {
+     "trial": "pallets__click-ui-20261203-09563__ja3X5bo",
+     "reward": 1.0,
+     "f2p": "91/91",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.030918309999999997,
+     "secs": 496.9,
+     "episodes": 20,
+     "failed_f2p": [],
+     "task_checksum": "4d43e9c6327ec22c0feb03bcc0343f0f44bf3829b70f1f8069d06a6d2d763957"
+    },
+    {
+     "trial": "pallets__click-ui-20261203-09563__mndaDxQ",
+     "reward": 1.0,
+     "f2p": "91/91",
+     "p2p_ok": true,
+     "tag": "solved",
+     "cost_usd": 0.027093184999999995,
+     "secs": 379.8,
+     "episodes": 17,
+     "failed_f2p": [],
+     "task_checksum": "4d43e9c6327ec22c0feb03bcc0343f0f44bf3829b70f1f8069d06a6d2d763957"
+    }
+   ]
+  }
+ ],
+ "difficulty_label": {
+  "current": {
+   "date": "2026-12-03T05:00:44Z",
+   "resolved_at_k": "2/3",
+   "mean_reward": 0.9744,
+   "hard": false,
+   "tag": "d1",
+   "harbor": "0.25.0",
+   "max_turns": 150
+  },
+  "history": [
+   {
+    "date": "2026-12-03T05:00:44Z",
+    "version": "tasks",
+    "resolved_at_k": "2/3",
+    "hard": false,
+    "harbor": "0.25.0",
+    "carried_from": null
+   }
+  ],
+  "flipped": false,
+  "matches_certification": true,
+  "note": "Haiku k=3 labels are noisy; every label on the same spec+tests is kept here with its date"
+ },
+ "trajectories": {
+  "rollouts": [
+   {
+    "path": "trajectory/pallets__click-ui-20261203-095633-02-option-require-equals-attached-values/claude-haiku-5-5/rollout_1",
+    "job": "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values-t2-haiku-d1",
+    "trial": "pallets__click-ui-20261203-09563__PpbdZiM",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 0.9231,
+    "f2p": "84/91",
+    "p2p": "2447/2447",
+    "episodes": 22,
+    "max_turns": 150,
+    "cost_usd": 0.032116855,
+    "started_at": "2026-12-03T04:51:56.708523Z",
+    "task_checksum": "4d43e9c6327ec22c0feb03bcc0343f0f44bf3829b70f1f8069d06a6d2d763957"
+   },
+   {
+    "path": "trajectory/pallets__click-ui-20261203-095633-02-option-require-equals-attached-values/claude-haiku-5-5/rollout_2",
+    "job": "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values-t2-haiku-d1",
+    "trial": "pallets__click-ui-20261203-09563__mndaDxQ",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 1.0,
+    "f2p": "91/91",
+    "p2p": "2447/2447",
+    "episodes": 17,
+    "max_turns": 150,
+    "cost_usd": 0.027093184999999995,
+    "started_at": "2026-12-03T04:51:56.845919Z",
+    "task_checksum": "4d43e9c6327ec22c0feb03bcc0343f0f44bf3829b70f1f8069d06a6d2d763957"
+   },
+   {
+    "path": "trajectory/pallets__click-ui-20261203-095633-02-option-require-equals-attached-values/claude-haiku-5-5/rollout_3",
+    "job": "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values-t2-haiku-d1",
+    "trial": "pallets__click-ui-20261203-09563__ja3X5bo",
+    "agent": "terminus-2",
+    "model": "claude-haiku-5-5",
+    "reward": 1.0,
+    "f2p": "91/91",
+    "p2p": "2447/2447",
+    "episodes": 20,
+    "max_turns": 150,
+    "cost_usd": 0.030918309999999997,
+    "started_at": "2026-12-03T04:51:56.863385Z",
+    "task_checksum": "4d43e9c6327ec22c0feb03bcc0343f0f44bf3829b70f1f8069d06a6d2d763957"
+   }
+  ],
+  "shipped_checksum": "4d43e9c6327ec22c0feb03bcc0343f0f44bf3829b70f1f8069d06a6d2d763957",
+  "note": "trajectory/ holds only rollouts whose Harbor task_checksum equals the shipped package; every other trial (older grader or older version) is in harbor_runs/"
+ },
+ "cost": {
+  "generation": {
+   "calls": 8,
+   "cached_calls": 0,
+   "n_input_tokens": 2354040,
+   "n_output_tokens": 91699,
+   "n_cache_tokens": 1933003,
+   "usd_api_equiv": 3.9953,
+   "usd_spent": 3.9953,
+   "llm_secs": 789.7,
+   "models": {
+    "claude-opus-5-5": 8
+   }
+  },
+  "generation_usd": 3.9953,
+  "generation_usd_api_equiv": 3.9953,
+  "solver_usd": 0.0901,
+  "solver_usd_by_model": {
+   "claude-haiku-5-5": 0.0901
+  },
+  "solver_calls": 3,
+  "solver_note": "all solver checks of this task in its run (calls.jsonl kind=eval): Haiku on terminus-2 and Opus on claude-code, both billed to the API key",
+  "attribution": {
+   "cand_field": 11
+  },
+  "wall_seconds": 853.7
+ },
+ "provenance": {
+  "run": "ui-20261203-095633",
+  "seed": 1,
+  "cell": "parser_usage_errors",
+  "shape": "composite",
+  "slug": "option-require-equals-attached-values",
+  "task": "pallets__click-ui-20261203-095633-02-option-require-equals-attached-values",
+  "version": "tasks",
+  "latest_version_on_disk": "tasks",
+  "versions_on_disk": [
+   "tasks"
+  ],
+  "source_folder": "coding-task-factory/runs/ui-20261203-095633/tasks/pallets__click-ui-20261203-095633-02-option-require-equals-attached-values",
+  "repairs": [],
+  "grader": {
+   "source": "task_factory.grader.upgrade",
+   "grade_py_sha256": "f52b8b5c206e563140a39c0965cfe0edf733eeff17ab4a6f55075cd8c8021873"
+  },
+  "gold_tries": 1,
+  "first_pass": true
+ },
+ "raw_files": [
+  "cand/gold.diff",
+  "cand/gold_attempts.json",
+  "cand/idea.json",
+  "cand/instruction.md",
+  "cand/instruction_lean.md",
+  "cand/mutation.json",
+  "cand/record.json",
+  "cand/test_option_require_equals_attached_values.py",
+  "cand/trace.json"
+ ],
+ "notes": []
+}

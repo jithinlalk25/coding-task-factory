@@ -1,0 +1,14 @@
+{
+ "survived": [
+  "src/click/types.py#2",
+  "src/click/types.py#9"
+ ],
+ "verdicts": {
+  "src/click/types.py#2": "unspecified",
+  "src/click/types.py#9": "unspecified"
+ },
+ "pruned": [
+  "src/click/types.py#2: suffixes: tuple[str, ...] = ()",
+  "src/click/types.py#9: \"\"\"The extra help information for an option, as returned by"
+ ]
+}

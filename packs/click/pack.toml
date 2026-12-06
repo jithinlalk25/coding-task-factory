@@ -1,0 +1,147 @@
+# Repo pack: everything specific to pallets/click. The pipeline under src/task_factory/ reads
+# only this file and environment/ (Dockerfile + requirements.lock, copied into every task).
+name = "click"
+
+[repo]
+display_name = "Click"
+version = "8.5.1"
+next_version = "8.6"            # used in the gold agent's `.. versionadded::` instruction
+slug = "pallets/click"
+url = "https://github.com/pallets/click.git"
+base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+license = "BSD-3-Clause"
+source_dir = "src/click"
+test_dir = "tests"
+language = "python_pytest"
+instance_prefix = "pallets__click"  # task folder = <prefix>-<run>-<nn>-<slug>
+
+[environment]
+image = "task-factory/click-env:8.5.1"            # built from environment/Dockerfile by `factory setup`
+solver_image = "task-factory/click-env-cc:8.5.1"  # + Claude Code, for the Opus spec-only solve only
+base_min_passed = 2400                            # base suite: 2434 passed + 1 skipped
+
+[novelty]
+main_url = "https://github.com/pallets/click.git"  # shallow clone of main: is the idea already upstream?
+issues_cache = "click_issues.jsonl"                 # titles of all issues + PRs; snapshot in novelty/ (2026-11-26), `factory setup --refresh-issues` updates the local copy
+changes_file = "CHANGES.md"
+changes_heading = "## Version 8.5.1"               # main's unreleased changes = everything above this heading
+paths = ["src", "docs", "examples"]                # git grep scope for new identifiers
+docs_globs = ["docs/**/*.md", "docs/**/*.rst", "examples/**/*.py"]
+stopwords = ["click"]                              # too common to rank documents by
+
+[frozen]
+# Exact user-visible messages in the cell's modules: the plan must leave them unchanged.
+message_regex = '''n?gettext\(\s*"([^"]{8,})"|_\(\s*"([^"]{8,})"'''
+notes = [
+    "tests/test_info_dict.py compares whole `to_info_dict()` dicts: adding or renaming a key breaks it.",
+    "tests compare full help pages and usage lines of existing commands verbatim.",
+]
+
+[plan]
+constraints_note = "Deprecated Context properties (each access emits DeprecationWarning, i.e. an error in tests): protected_args."
+# Rotated across a batch (the plan prompt names 3 per candidate). Must match hazard_categories_text.
+hazard_categories = [
+    "(a) another entry point or input form",
+    "(b) rendered value vs stored value",
+    "(c) ordering and precedence",
+    "(d) spreading into child scopes",
+    "(e) introspection",
+]
+
+# Repo-specific wording inside the prompts (src/task_factory/prompts/*.md use {{name}}).
+[prompt_vars]
+system_role = '''You are a senior maintainer of the Python library Click and an expert in Python testing. You help build precise, fair benchmark tasks. Follow the user's instructions and output format exactly.'''
+surfaces_example = '''for example: parsed value, ParameterSource, help or usage text, shell completion items, error message, CliRunner result'''
+hazard_categories_text = '''(a) another entry point or input form (decorator vs constructor, `--opt=value` vs `--opt value`, envvar/default_map vs command line, group level vs subcommand level); (b) rendered value vs stored value (help, usage or completion text vs the parsed value); (c) ordering and precedence; (d) spreading into child scopes (subcommands, nested groups, chain mode, inherited context); (e) introspection (ParameterSource, Context/Result attributes)'''
+deterministic_hint = '''CliRunner, no timing, real terminals or network'''
+integration_example = '''core.py: Option.get_help_extra'''
+dedupe_duplicate_examples = '''- "opt-in unique-prefix abbreviation of long options" vs "allow_abbreviated_options context setting that resolves --na to --name": same capability, different names and extras.
+- "default subcommand for groups" vs "group fallback command when no subcommand is given": same capability.'''
+dedupe_distinct_example = '''Same area, different capability: "deprecated Choice values" vs "per-choice descriptions in help".'''
+probe_interactions = '''envvar, default_map, prompts via input, multiple/nargs, flags, chain mode, nested groups, help output, shell completion, standalone_mode=False, to_info_dict, ...'''
+probe_imports = '''`import click`, `from click.testing import CliRunner`, ...'''
+test_style = '''the `runner` fixture for CLI runs, `pytest.raises` for exceptions'''
+unchanged_surfaces = '''same output, same help text, same error messages, same `to_info_dict()` contents, same signatures'''
+tests_api_rule = '''Use the `runner` fixture (a `click.testing.CliRunner()` from tests/conftest.py) for command-line behaviour. Check `result.exit_code` and `result.output` precisely where the spec gives exact text. For exceptions in non-standalone mode use `pytest.raises`.'''
+deprecated_example = '''for example `Context.protected_args`'''
+existing_ref_example = '''"like `Choice`", "as today"'''
+tests_imports = '''`import click`, `import pytest`, ...'''
+# Ideas Click's maintainers turned down (checked on GitHub, 27 Nov 2026). The plan must not design them.
+declined_ideas = '''   - new syntax for passing several arguments to chained subcommands (#740: "we don't want to add a completely new syntax")
+   - auto-correcting or auto-matching misspelled or abbreviated option names (#2710: "really dangerous")
+   - an option setting that forbids repeating an option (#808: better not to encourage disabling the override)
+   - masking the default shown in a password prompt (#1419: no programmatic default for passwords)
+   - Tab completion inside interactive prompts (#173: answered with a documented workaround, readline is not guaranteed)'''
+
+# Building blocks: the ONE main mechanism a feature is built around. The plan names its block; a block an
+# earlier feature already uses triggers one re-plan towards an unused block (variation by mechanism, not
+# just by area). `cells` limits a block to the areas where it is the natural mechanism: left open, every
+# area drifted to a new inherited Context switch (non-interactive mode, experimental commands).
+[[blocks]]
+name = "context_setting"
+description = "a new setting or mode stored on Context and inherited by child contexts (a context_settings key, a Context attribute, a flag passed down to subcommands)"
+cells = ["context_config_inheritance"]
+
+[[blocks]]
+name = "parameter_option"
+description = "a new argument or behaviour of Option, Argument or Parameter (declaration, value processing, defaults, envvars, callbacks)"
+
+[[blocks]]
+name = "param_type"
+description = "a new ParamType or a new capability of an existing type (Choice, Path, File, IntRange, DateTime, Tuple, ...)"
+
+[[blocks]]
+name = "command_group"
+description = "a new argument or behaviour of Command or Group (dispatch, lookup, listing, chaining, result handling)"
+
+[[blocks]]
+name = "runner_result"
+description = "a new capability of CliRunner or Result (isolation, captured streams, inputs, records of what happened)"
+
+[[blocks]]
+name = "terminal_io"
+description = "a new behaviour of prompt, confirm, echo, style, pager, progress bar or other terminal helpers"
+
+[[blocks]]
+name = "help_rendering"
+description = "a new way help pages, usage lines or error messages are built or formatted"
+
+[[blocks]]
+name = "completion"
+description = "a new shell completion behaviour (items, resolution, shells)"
+
+# Cells: cross-module areas. A feature must need real changes in >= 3 of a cell's files.
+[[cells]]
+name = "value_help_completion"
+description = "A parameter-level feature that must stay consistent across value resolution (core: Option/Parameter, ParameterSource), help rendering (formatting: HelpFormatter, plus get_help_record) and shell completion (shell_completion: CompletionItem, ShellComplete, _resolve_context)."
+files = ["core.py", "formatting.py", "shell_completion.py", "types.py"]
+
+[[cells]]
+name = "types_errors_help"
+description = "A ParamType-level feature spanning conversion and validation (types), how failures are reported (exceptions: BadParameter/UsageError messages, format_message, exit codes) and how the type shows up in help and metavars (core, formatting)."
+files = ["types.py", "exceptions.py", "core.py", "formatting.py"]
+
+[[cells]]
+name = "commands_decorators_help"
+description = "A command/group-level feature declared through decorators, applied in dispatch (core: Group, Context, resolve_command, invoke) and visible in help listings and usage (formatting)."
+files = ["decorators.py", "core.py", "formatting.py", "shell_completion.py"]
+
+[[cells]]
+name = "runner_prompts"
+description = "Prompting and output under test: CliRunner and Result (testing), prompt/confirm/echo (termui), and Option prompting in core."
+files = ["testing.py", "termui.py", "core.py"]
+
+[[cells]]
+name = "parser_usage_errors"
+description = "Low-level option parsing (parser: _OptionParser, _Option, prefixes, nargs), how Click wires parameters into it (core) and the usage errors it raises (exceptions)."
+files = ["parser.py", "core.py", "exceptions.py"]
+
+[[cells]]
+name = "context_config_inheritance"
+description = "Configuration flowing through the context tree: context_settings, default_map, auto_envvar_prefix, obj/meta and their inheritance (core: Context, make_context, invoke), the decorators that declare them, and how CliRunner invokes with them (testing)."
+files = ["core.py", "decorators.py", "testing.py", "globals.py"]
+
+[[cells]]
+name = "output_styling_streams"
+description = "Output and styling: echo/secho/style and colour handling (termui, utils), how CliRunner captures and reports output (testing: Result, color, streams) and how help text is wrapped and styled (formatting)."
+files = ["termui.py", "utils.py", "testing.py", "formatting.py"]

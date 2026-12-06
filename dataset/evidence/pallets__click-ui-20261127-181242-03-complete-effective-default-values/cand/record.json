@@ -1,0 +1,144 @@
+{
+ "cand": "c03",
+ "cell": "value_help_completion",
+ "slug": "complete-effective-default-values",
+ "title": "Command(complete_defaults=...): offer a parameter's effective fallback value as the first shell completion item",
+ "status": "valid",
+ "plan_secs": 185.2,
+ "guard_precheck": {
+  "rounds": [
+   {
+    "guards": 12,
+    "failing_on_base": []
+   }
+  ]
+ },
+ "f2p": 71,
+ "p2p": 2446,
+ "attempts": 1,
+ "first_pass": true,
+ "gold_stats": {
+  "files": 3,
+  "hunks": 10,
+  "added": 189,
+  "removed": 1
+ },
+ "spread": {
+  "files": 3,
+  "hunks": 10,
+  "added": 189,
+  "removed": 1,
+  "file_names": [
+   "core.py",
+   "shell_completion.py",
+   "types.py"
+  ],
+  "rewrite": 0.005,
+  "ok": false,
+  "reason": "files=3 (need 3), rewrite=0.005 (need 0.3)"
+ },
+ "trace": [
+  {
+   "lean_words": 564,
+   "untraceable": 0,
+   "in_full": 0
+  }
+ ],
+ "guards": 12,
+ "mutation": {
+  "ok": true,
+  "hunks_survived": 0,
+  "kill_rate": 0.8,
+  "error": null
+ },
+ "task": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+ "gen_secs": 669.1,
+ "wall_seconds": 854.4,
+ "secs": 669.1,
+ "difficulty": {
+  "task": "pallets__click-ui-20261127-181242-03-complete-effective-default-values",
+  "tag": "d1",
+  "dir": "tasks",
+  "model": "haiku",
+  "section": "tasks:haiku:terminus-2",
+  "harbor_rc": {
+   "oracle": 0,
+   "nop": 0,
+   "solver": 0
+  },
+  "lint_rc": 0,
+  "oracle": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "nop": [
+   0.0
+  ],
+  "harbor_valid": true,
+  "solver_job": "pallets__click-ui-20261127-181242-03-complete-effective-default-values-t2-haiku-d1",
+  "solver": {
+   "agent": "terminus-2",
+   "effort": "API default",
+   "max_turns": 150,
+   "deviation": "--ak max_turns=150 (the plain harbor run command has no cap)",
+   "infra_retries": 2,
+   "harbor": "0.25.0",
+   "litellm": "1.111.0",
+   "model": "anthropic/claude-haiku-5-5",
+   "agent_version": "2.0.0"
+  },
+  "k": 3,
+  "resolved_at_k": "0/3",
+  "resolve_rate": 0.0,
+  "mean_reward": 0.9343,
+  "graded": 3,
+  "fails": 3,
+  "timeouts": 0,
+  "infra_failures": 0,
+  "hard": true,
+  "opus_spec_solve": {
+   "resolved_at_k": "1/1",
+   "mean_reward": 1.0,
+   "error": null
+  },
+  "fairness": {
+   "status": "repaired",
+   "flags": {
+    "tests": 4,
+    "gold": 0,
+    "today": 0
+   },
+   "result_stands": false,
+   "tests_changed": true,
+   "f2p_before": 71,
+   "f2p_after": 67,
+   "error": null,
+   "recheck": {
+    "harbor_valid": true,
+    "resolved_at_k": "0/3",
+    "mean_reward": 0.8309,
+    "hard": true,
+    "error": null,
+    "opus": {
+     "resolved_at_k": "1/1",
+     "mean_reward": 1.0,
+     "error": null
+    }
+   },
+   "post_audit": {
+    "flags": {
+     "tests": 0,
+     "gold": 0,
+     "today": 0
+    },
+    "error": null
+   }
+  },
+  "tags": [
+   "f2p_partial:66/71",
+   "f2p_partial:66/71",
+   "f2p_partial:67/71"
+  ]
+ }
+}

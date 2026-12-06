@@ -1,0 +1,13 @@
+{
+ "survived": [
+  "src/click/core.py#2"
+ ],
+ "verdicts": {
+  "src/click/core.py#2": "covered"
+ },
+ "tests_added": [
+  "test_chain_sibling_completion_marks_default"
+ ],
+ "tests_dropped": [],
+ "pruned": []
+}

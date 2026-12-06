@@ -1,0 +1,347 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..200eea0 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -3531,7 +3531,7 @@ class Option(Parameter):
+             # get [Y/n] or [y/N] depending on the truthy value of the default.
+             else:
+                 default = bool(default)
+-            return confirm(self.prompt, default)
++            return confirm(self.prompt, default, name=self.name)
+ 
+         # If show_default is given, provide this to `prompt` as well,
+         # otherwise we use `prompt`'s default behavior
+@@ -3549,6 +3549,7 @@ class Option(Parameter):
+             show_choices=self.show_choices,
+             confirmation_prompt=self.confirmation_prompt,
+             value_proc=lambda x: self.process_value(ctx, x),
++            name=self.name,
+             **prompt_kwargs,
+         )
+ 
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..f2794e1 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -82,7 +82,35 @@ def hidden_prompt_func(prompt: str) -> str:
+     return getpass.getpass(prompt)
+ 
+ 
+-def _readline_prompt(func: t.Callable[[str], str], text: str, err: bool) -> str:
++# Named prompt answers, set by :meth:`click.testing.CliRunner.invoke` for the
++# duration of an invocation with ``answers``. Maps a prompt name to the list of
++# its remaining answers, which are consumed in order.
++_prompt_answers: dict[str, list[str]] | None = None
++
++
++def _take_prompt_answer(name: str | None) -> str | None:
++    """Pop and return the next scripted answer for the prompt ``name``, or
++    ``None`` if no answer is available and the prompt should read input
++    as usual.
++    """
++    if name is None or not _prompt_answers:
++        return None
++
++    remaining = _prompt_answers.get(name)
++
++    if not remaining:
++        return None
++
++    return remaining.pop(0)
++
++
++def _readline_prompt(
++    func: t.Callable[[str], str],
++    text: str,
++    err: bool,
++    name: str | None = None,
++    hide_input: bool = False,
++) -> str:
+     """Call a prompt function, passing the full prompt so readline can
+     handle line editing and cursor positioning correctly.
+ 
+@@ -91,6 +119,11 @@ def _readline_prompt(func: t.Callable[[str], str], text: str, err: bool) -> str:
+     codes itself when the destination stream does not support them. Without
+     this the prompt would keep codes that :func:`echo` removes from the
+     rest of the output.
++
++    If a scripted answer is available for ``name`` (see the ``answers``
++    parameter of :meth:`click.testing.CliRunner.invoke`), it is used instead
++    of calling *func*, and the transcript is written as if the answer had
++    been read as a line of input.
+     """
+     stream = sys.stderr if err else sys.stdout
+ 
+@@ -99,12 +132,33 @@ def _readline_prompt(func: t.Callable[[str], str], text: str, err: bool) -> str:
+     if _compat.should_strip_ansi(stream, resolve_color_default()):
+         text = strip_ansi(text)
+ 
++    answer = _take_prompt_answer(name)
++
++    if answer is not None:
++        return _answer_prompt(text, answer, err, hide_input)
++
+     if err:
+         with redirect_stdout(sys.stderr):
+             return func(text)
+     return func(text)
+ 
+ 
++def _answer_prompt(text: str, answer: str, err: bool, hide_input: bool) -> str:
++    """Write the transcript of a prompt answered with a scripted answer,
++    exactly as if ``answer`` had been read as a line of input, and return
++    the answer.
++    """
++    out = sys.stderr if err else sys.stdout
++
++    if hide_input:
++        out.write(f"{text}\n")
++    else:
++        out.write(f"{text}{answer}\n")
++
++    out.flush()
++    return answer
++
++
+ def _build_prompt(
+     text: str,
+     suffix: str,
+@@ -147,6 +201,8 @@ def prompt(
+     show_default: bool | str = True,
+     err: bool = False,
+     show_choices: bool = True,
++    *,
++    name: str | None = None,
+ ) -> str: ...
+ 
+ 
+@@ -162,6 +218,8 @@ def prompt(
+     show_default: bool | str = True,
+     err: bool = False,
+     show_choices: bool = True,
++    *,
++    name: str | None = None,
+ ) -> V: ...
+ 
+ 
+@@ -176,6 +234,8 @@ def prompt(
+     show_default: bool | str = True,
+     err: bool = False,
+     show_choices: bool = True,
++    *,
++    name: str | None = None,
+ ) -> V:
+     """Prompts a user for input.  This is a convenience function that can
+     be used to prompt a user for input later.
+@@ -205,6 +265,13 @@ def prompt(
+                          For example if type is a Choice of either day or week,
+                          show_choices is true and text is "Group by" then the
+                          prompt will be "Group by (day, week): ".
++    :param name: The name of the prompt. While
++        :meth:`click.testing.CliRunner.invoke` runs with ``answers``, a
++        prompt whose name has remaining answers takes the next one instead
++        of reading input. Has no effect otherwise.
++
++    .. versionadded:: 8.6
++        Added the ``name`` parameter.
+ 
+     .. versionchanged:: 8.5.0
+         Generically typed: the return type is narrowed by ``type``,
+@@ -235,7 +302,7 @@ def prompt(
+     def prompt_func(text: str) -> str:
+         f = hidden_prompt_func if hide_input else visible_prompt_func
+         try:
+-            return _readline_prompt(f, text, err)
++            return _readline_prompt(f, text, err, name=name, hide_input=hide_input)
+         except (KeyboardInterrupt, EOFError):
+             # getpass doesn't print a newline if the user aborts input with ^C.
+             # Allegedly this behavior is inherited from getpass(3).
+@@ -293,6 +360,8 @@ def confirm(
+     prompt_suffix: str = ": ",
+     show_default: bool = True,
+     err: bool = False,
++    *,
++    name: str | None = None,
+ ) -> bool:
+     """Prompts for confirmation (yes/no question).
+ 
+@@ -308,6 +377,13 @@ def confirm(
+     :param show_default: shows or hides the default value in the prompt.
+     :param err: if set to true the file defaults to ``stderr`` instead of
+                 ``stdout``, the same as with echo.
++    :param name: The name of the prompt. While
++        :meth:`click.testing.CliRunner.invoke` runs with ``answers``, a
++        prompt whose name has remaining answers takes the next one instead
++        of reading input. Has no effect otherwise.
++
++    .. versionadded:: 8.6
++        Added the ``name`` parameter.
+ 
+     .. versionchanged:: 8.3.1
+         A space is no longer appended to the prompt.
+@@ -327,7 +403,11 @@ def confirm(
+ 
+     while True:
+         try:
+-            value = _readline_prompt(visible_prompt_func, prompt, err).lower().strip()
++            value = (
++                _readline_prompt(visible_prompt_func, prompt, err, name=name)
++                .lower()
++                .strip()
++            )
+         except (KeyboardInterrupt, EOFError):
+             raise Abort() from None
+         if value in ("y", "yes"):
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..3f55b7f 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -228,6 +228,42 @@ def make_input_stream(
+     return io.BytesIO(input)
+ 
+ 
++def _normalize_answers(
++    answers: cabc.Mapping[str, str | cabc.Sequence[str]] | None,
++) -> dict[str, list[str]]:
++    """Validate the ``answers`` passed to :meth:`CliRunner.invoke` and copy
++    them into a new dict mapping each name to a new list of answers, so the
++    caller's mapping and lists are never mutated.
++
++    :raises TypeError: if a value is not a string, or a list or tuple of
++        strings.
++    """
++    rv: dict[str, list[str]] = {}
++
++    if answers is None:
++        return rv
++
++    for name, value in answers.items():
++        if isinstance(value, str):
++            rv[name] = [value]
++        elif isinstance(value, (list, tuple)):
++            for item in value:
++                if not isinstance(item, str):
++                    raise TypeError(
++                        f"Answers for prompt {name!r} must be strings, got"
++                        f" {type(item).__name__!r}."
++                    )
++
++            rv[name] = list(value)
++        else:
++            raise TypeError(
++                f"Answers for prompt {name!r} must be a string or a list or"
++                f" tuple of strings, got {type(value).__name__!r}."
++            )
++
++    return rv
++
++
+ class Result:
+     """Holds the captured result of an invoked CLI script.
+ 
+@@ -241,6 +277,12 @@ class Result:
+     :param exception: The exception that happened if one did.
+     :param exc_info: Exception information (exception type, exception instance,
+         traceback type).
++    :param unused_answers: The named prompt answers passed to
++        :meth:`CliRunner.invoke` that were not consumed, mapping each name
++        to its remaining answers. ``None`` is stored as an empty dict.
++
++    .. versionadded:: 8.6
++        Added ``unused_answers``.
+ 
+     .. versionchanged:: 8.2
+         ``stderr_bytes`` no longer optional, ``output_bytes`` introduced and
+@@ -258,6 +300,7 @@ class Result:
+     exit_code: int
+     exception: BaseException | None
+     exc_info: ExceptionInfo | None
++    unused_answers: dict[str, list[str]]
+ 
+     def __init__(
+         self,
+@@ -269,6 +312,7 @@ class Result:
+         exit_code: int,
+         exception: BaseException | None,
+         exc_info: ExceptionInfo | None = None,
++        unused_answers: dict[str, list[str]] | None = None,
+     ) -> None:
+         self.runner = runner
+         self.stdout_bytes = stdout_bytes
+@@ -278,6 +322,7 @@ class Result:
+         self.exit_code = exit_code
+         self.exception = exception
+         self.exc_info = exc_info
++        self.unused_answers = unused_answers if unused_answers is not None else {}
+ 
+     @property
+     def output(self) -> str:
+@@ -600,6 +645,8 @@ class CliRunner:
+         env: cabc.Mapping[str, str | None] | None = None,
+         catch_exceptions: bool | None = None,
+         color: bool = False,
++        *,
++        answers: cabc.Mapping[str, str | cabc.Sequence[str]] | None = None,
+         **extra: t.Any,
+     ) -> Result:
+         """Invokes a command in an isolated environment.  The arguments are
+@@ -622,6 +669,18 @@ class CliRunner:
+         :param extra: the keyword arguments to pass to :meth:`main`.
+         :param color: whether the output should contain color codes. The
+                       application can still override this explicitly.
++        :param answers: Answers to prompts by name. Maps a prompt name (an
++            option's :attr:`~click.Option.name`, or the ``name`` passed to
++            :func:`~click.prompt` and :func:`~click.confirm`) to a string, used
++            as one answer, or to a list or tuple of strings, used in order.
++            A prompt whose name has remaining answers takes the next answer
++            as one line of input instead of reading `<stdin>`. Answers that
++            were not consumed are available as
++            :attr:`Result.unused_answers`.
++
++        .. versionadded:: 8.6
++            Added the ``answers`` parameter and
++            :attr:`Result.unused_answers`.
+ 
+         .. versionadded:: 8.2
+             The result object has the ``output_bytes`` attribute with
+@@ -645,6 +704,7 @@ class CliRunner:
+             The result object has the ``exc_info`` attribute with the
+             traceback if available.
+         """
++        pending_answers = _normalize_answers(answers)
+         exc_info = None
+         if catch_exceptions is None:
+             catch_exceptions = self.catch_exceptions
+@@ -682,6 +742,10 @@ class CliRunner:
+             except KeyError:
+                 prog_name = self.get_default_prog_name(cli)
+ 
++            # Named prompt answers apply only for the duration of this call.
++            old_prompt_answers = termui._prompt_answers
++            termui._prompt_answers = pending_answers
++
+             try:
+                 return_value = cli.main(args=args or (), prog_name=prog_name, **extra)
+             except SystemExit as e:
+@@ -708,6 +772,13 @@ class CliRunner:
+                 exit_code = 1
+                 exc_info = sys.exc_info()
+             finally:
++                termui._prompt_answers = old_prompt_answers
++                unused_answers = {
++                    name: list(remaining)
++                    for name, remaining in pending_answers.items()
++                    if remaining
++                }
++
+                 sys.stdout.flush()
+                 sys.stderr.flush()
+ 
+@@ -735,6 +806,7 @@ class CliRunner:
+             exit_code=exit_code,
+             exception=exception,
+             exc_info=exc_info,  # type: ignore
++            unused_answers=unused_answers,
+         )
+ 
+     @contextlib.contextmanager

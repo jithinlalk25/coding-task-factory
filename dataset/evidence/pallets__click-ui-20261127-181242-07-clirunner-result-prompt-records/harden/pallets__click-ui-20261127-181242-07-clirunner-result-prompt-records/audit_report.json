@@ -1,0 +1,629 @@
+{
+ "task": "pallets__click-ui-20261127-181242-07-clirunner-result-prompt-records",
+ "solutions": [
+  {
+   "name": "sol1",
+   "trial": "pallets__click-ui-20261127-18124__DNsaFfi",
+   "reward": 0.9483,
+   "model": "haiku"
+  },
+  {
+   "name": "sol2",
+   "trial": "pallets__click-ui-20261127-18124__eNTGwiS",
+   "reward": 0.931,
+   "model": "haiku"
+  },
+  {
+   "name": "sol3",
+   "trial": "pallets__click-ui-20261127-18124__hfgQDQN",
+   "reward": 0.7931,
+   "model": "haiku"
+  },
+  {
+   "name": "sol4",
+   "trial": "pallets__click-ui-20261127-18124__wb2d4KF",
+   "reward": 0.9828,
+   "model": "opus"
+  }
+ ],
+ "audit": [
+  {
+   "test": "test_nested_prompt_from_option_callback",
+   "verdict": "fix",
+   "reason": "In this repository Click runs a prompted option's callback twice (once as the prompt's value_proc and again in handle_parse_result), so the second callback call prompted again, ran out of input and aborted; the callback now passes an already-processed value through unchanged, so the test checks only the spec'd record order, param, command_path and the post-callback value \"x-y\"."
+  },
+  {
+   "test": "test_text_ansi_follows_color[False-Name: ]",
+   "verdict": "keep",
+   "reason": "The spec says ANSI is stripped from text when color=False, and the stripped string is available because _readline_prompt already strips it before output."
+  },
+  {
+   "test": "test_end_of_input_record[<lambda>-confirm-Go? [y/N]: -False]",
+   "verdict": "keep",
+   "reason": "The spec counts an end-of-input read in attempts, and the spec example shows attempts=1 for a confirm, so a confirm aborted by end of input has attempts=1."
+  },
+  {
+   "test": "test_example_retry_then_confirm",
+   "verdict": "keep",
+   "reason": "It matches the spec's own example exactly, including attempts=1 for the confirm record."
+  },
+  {
+   "test": "test_text_is_full_prompt_string",
+   "verdict": "keep",
+   "reason": "A confirm that is shown and read once has attempts=1 per the attempts rule and the spec example."
+  },
+  {
+   "test": "test_default_used",
+   "verdict": "keep",
+   "reason": "The spec states confirm answers are raw (not stripped), whitespace-only means default_used=True, and one read gives attempts=1."
+  },
+  {
+   "test": "test_confirm_invalid_input_error",
+   "verdict": "keep",
+   "reason": "The spec lists \"invalid input\" as an error entry, and two shows/reads of the confirm give attempts=2."
+  },
+  {
+   "test": "test_confirm_abort_resolving_false",
+   "verdict": "keep",
+   "reason": "The spec explicitly says confirm(abort=True) resolving to False gives aborted=True, value=False and answer as read; default_used and attempts follow the general rules."
+  },
+  {
+   "test": "test_confirmation_mismatch",
+   "verdict": "keep",
+   "reason": "The spec lists \"The two entered values do not match.\" as an errors entry and excludes confirmation reads from attempts, giving 2."
+  },
+  {
+   "test": "test_confirmation_read_end_of_input",
+   "verdict": "keep",
+   "reason": "The spec says the abort rule (aborted=True, answer=None, value=None) also applies when input runs out during the confirmation read."
+  }
+ ],
+ "audit_passes": [
+  [
+   {
+    "test": "test_nested_prompt_from_option_callback",
+    "verdict": "fix"
+   },
+   {
+    "test": "test_text_ansi_follows_color[False-Name: ]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_end_of_input_record[<lambda>-confirm-Go? [y/N]: -False]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_example_retry_then_confirm",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_text_is_full_prompt_string",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_default_used",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_confirm_invalid_input_error",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_confirm_abort_resolving_false",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_confirmation_mismatch",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_confirmation_read_end_of_input",
+    "verdict": "keep"
+   }
+  ],
+  [
+   {
+    "test": "test_nested_prompt_from_option_callback",
+    "verdict": "fix"
+   },
+   {
+    "test": "test_text_ansi_follows_color[False-Name: ]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_end_of_input_record[<lambda>-confirm-Go? [y/N]: -False]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_example_retry_then_confirm",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_text_is_full_prompt_string[<lambda>-y\\n-Go? [Y/n]: ]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_text_is_full_prompt_string[<lambda>-y\\n-Go? [y/n]: ]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_text_is_full_prompt_string[<lambda>-y\\n-Go?: ]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_default_used[<lambda>-  \\n-  -True-True]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_default_used[<lambda>-n\\n-n-False-False]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_confirm_invalid_input_error",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_confirm_abort_resolving_false[n\\n-n-False]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_confirm_abort_resolving_false[\\n--True]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_confirmation_mismatch[True-Repeat for confirmation: ]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_confirmation_mismatch[Again-Again: ]",
+    "verdict": "keep"
+   },
+   {
+    "test": "test_confirmation_read_end_of_input",
+    "verdict": "keep"
+   }
+  ]
+ ],
+ "audit_flags": [
+  {
+   "test": "test_nested_prompt_from_option_callback",
+   "verdict": "fix",
+   "reason": "In this repository Click runs a prompted option's callback twice (once as the prompt's value_proc and again in handle_parse_result), so the second callback call prompted again, ran out of input and aborted; the callback now passes an already-processed value through unchanged, so the test checks only the spec'd record order, param, command_path and the post-callback value \"x-y\"."
+  }
+ ],
+ "scenarios": 91,
+ "differing": 30,
+ "verdict_counts": {
+  "gold": 25,
+  "other": 5,
+  "none": 0,
+  "unspecified": 0
+ },
+ "verdicts": [
+  {
+   "id": "s_example",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The spec's own example lists the confirm record with attempts=1; 'Confirmation reads are excluded' refers to confirmation_prompt re-reads, not click.confirm."
+  },
+  {
+   "id": "s_text_confirm_variants",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "attempts counts every time the main prompt was shown and read, so each single-read confirm has attempts=1, as in the spec example."
+  },
+  {
+   "id": "s_ansi_color_false",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The text rule says ANSI is stripped when color=False."
+  },
+  {
+   "id": "s_err_prompt",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "A confirm read once has attempts=1 per the attempts rule and the spec example."
+  },
+  {
+   "id": "s_hidden_default",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "The last line read was empty and the default was used, so default_used=True; hide_input only forces answer=None."
+  },
+  {
+   "id": "s_confirmation_mismatch",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "The errors rule explicitly lists 'The two entered values do not match.' as a recorded message."
+  },
+  {
+   "id": "s_confirmation_custom",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "The errors rule says the mismatch message is recorded, whatever the confirmation prompt text."
+  },
+  {
+   "id": "s_confirmation_eof",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "Running out of input during the confirmation read gives aborted=True with answer=None and value=None."
+  },
+  {
+   "id": "s_confirm_whitespace",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "One read of the main prompt gives attempts=1."
+  },
+  {
+   "id": "s_confirm_yes_spaces",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "One read gives attempts=1, matching the spec example for confirm."
+  },
+  {
+   "id": "s_confirm_invalid",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The main prompt was shown and read twice, so attempts=2."
+  },
+  {
+   "id": "s_confirm_none_empty",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "attempts includes empty re-reads, so two reads give attempts=2."
+  },
+  {
+   "id": "s_confirm_bare_default",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "One read gives attempts=1."
+  },
+  {
+   "id": "s_confirm_abort",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "One read gives attempts=1; aborted=True and value=False follow the abort=True rule."
+  },
+  {
+   "id": "s_confirm_abort_true",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "One read gives attempts=1."
+  },
+  {
+   "id": "s_confirm_eof",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "attempts explicitly includes an end-of-input read, so it is 1."
+  },
+  {
+   "id": "s_value_proc_abort",
+   "verdict": "other",
+   "required": "C",
+   "impls": [
+    "sol4"
+   ],
+   "reason": "The End of input / KeyboardInterrupt / Abort row requires aborted=True, answer=None and value=None."
+  },
+  {
+   "id": "s_value_proc_kbi",
+   "verdict": "other",
+   "required": "B",
+   "impls": [
+    "sol4"
+   ],
+   "reason": "The KeyboardInterrupt row requires aborted=True, answer=None and value=None."
+  },
+  {
+   "id": "s_option_callback_nested",
+   "verdict": "other",
+   "required": "A",
+   "impls": [
+    "sol1",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "Output must stay unchanged, and existing Click runs the callback again in handle_parse_result after the prompt, so the second Extra prompt hits end of input and aborts."
+  },
+  {
+   "id": "s_callback_each_attempt",
+   "verdict": "other",
+   "required": "A",
+   "impls": [
+    "sol1",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "Callback processing must stay unchanged, and existing Click calls process_value again after the prompt returns, so 'good' is seen twice."
+  },
+  {
+   "id": "s_conversion_each_attempt",
+   "verdict": "other",
+   "required": "B",
+   "impls": [
+    "sol1",
+    "sol2",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "Conversion must stay unchanged, and existing Click re-runs type_cast_value in handle_parse_result after value_proc, so 'ok' is converted twice."
+  },
+  {
+   "id": "s_exception_after_prompt",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "One read gives attempts=1, and records are kept on exception."
+  },
+  {
+   "id": "s_termui_direct",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "The confirm was read once, so attempts=1."
+  },
+  {
+   "id": "s_bool_flag_false",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "One read gives attempts=1."
+  },
+  {
+   "id": "s_bool_flag_true",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "One read gives attempts=1."
+  },
+  {
+   "id": "s_bool_flag_none",
+   "verdict": "gold",
+   "required": "B",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "One read gives attempts=1."
+  },
+  {
+   "id": "s_single_flag_prompt",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "One read gives attempts=1."
+  },
+  {
+   "id": "s_chain_repeat",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "Records follow the order prompts were first shown, and the group callback's Start? prompt is shown before the subcommand prompts, as the output confirms."
+  },
+  {
+   "id": "s_many_prompts",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol2",
+    "sol4"
+   ],
+   "reason": "Confirm attempts count every read, so C0 has 3 reads and C1 has 1."
+  },
+  {
+   "id": "s_hidden_option_confirm",
+   "verdict": "gold",
+   "required": "A",
+   "impls": [
+    "gold",
+    "sol1",
+    "sol3",
+    "sol4"
+   ],
+   "reason": "The errors rule includes both the masked conversion error and the mismatch message."
+  }
+ ],
+ "fairness_flags": [
+  {
+   "id": "s_value_proc_abort",
+   "verdict": "other",
+   "reason": "The End of input / KeyboardInterrupt / Abort row requires aborted=True, answer=None and value=None.",
+   "required_output": "(1, 'V: x\\nAborted!\\n', 'Aborted!\\n', 'SystemExit', [{'kind': 'prompt', 'text': 'V: ', 'answer': None, 'value': None, 'default': None, 'default_used': False, 'attempts': 1, 'errors': [], 'param': None, 'command_path': 'cli', 'err': False, 'aborted': True}])",
+   "gold_output": "(1, 'V: x\\nAborted!\\n', 'Aborted!\\n', 'SystemExit', [{'kind': 'prompt', 'text': 'V: ', 'answer': 'x', 'value': None, 'default': None, 'default_used': False, 'attempts': 1, 'errors': [], 'param': None, 'command_path': 'cli', 'err': False, 'aborted': True}])"
+  },
+  {
+   "id": "s_value_proc_kbi",
+   "verdict": "other",
+   "reason": "The KeyboardInterrupt row requires aborted=True, answer=None and value=None.",
+   "required_output": "(1, 'V: x\\n\\nAborted!\\n', '\\nAborted!\\n', 'SystemExit', [{'kind': 'prompt', 'text': 'V: ', 'answer': None, 'value': None, 'default': None, 'default_used': False, 'attempts': 1, 'errors': [], 'param': None, 'command_path': 'cli', 'err': False, 'aborted': True}])",
+   "gold_output": "(1, 'V: x\\n\\nAborted!\\n', '\\nAborted!\\n', 'SystemExit', [{'kind': 'prompt', 'text': 'V: ', 'answer': 'x', 'value': None, 'default': None, 'default_used': False, 'attempts': 1, 'errors': [], 'param': None, 'command_path': 'cli', 'err': False, 'aborted': False}])"
+  },
+  {
+   "id": "s_option_callback_nested",
+   "verdict": "other",
+   "reason": "Output must stay unchanged, and existing Click runs the callback again in handle_parse_result after the prompt, so the second Extra prompt hits end of input and aborts.",
+   "required_output": "(1, 'Name: x\\nExtra: y\\nAborted!\\nExtra: ', 'Aborted!\\n', 'SystemExit', [{'kind': 'prompt', 'text': 'Name: ', 'answer': 'x', 'value': 'x-y', 'default': None, 'default_used': False, 'attempts': 1, 'errors': [], 'param': 'name', 'command_path': 'cli', 'err': False, 'aborted': False}, {'kind': 'prompt', 'text': 'Extra: ', 'answer': 'y', 'value': 'y', 'default': None, 'default_used': False, 'attempts': 1, 'errors': [], 'param': None, 'command_path': 'cli', 'err': False, 'aborted': False}, {'kind': 'prompt', 'text': 'Extra: ', 'answer': None, 'value': None, 'default': None, 'default_used': False, 'attempts': 1, 'errors': [], 'param': None, 'command_path': 'cli', 'err': False, 'aborted': True}])",
+   "gold_output": "(0, 'Name: x\\nExtra: y\\nx-y\\n', '', None, [{'kind': 'prompt', 'text': 'Name: ', 'answer': 'x', 'value': 'x-y', 'default': None, 'default_used': False, 'attempts': 1, 'errors': [], 'param': 'name', 'command_path': 'cli', 'err': False, 'aborted': False}, {'kind': 'prompt', 'text': 'Extra: ', 'answer': 'y', 'value': 'y', 'default': None, 'default_used': False, 'attempts': 1, 'errors': [], 'param': None, 'command_path': 'cli', 'err': False, 'aborted': False}])"
+  },
+  {
+   "id": "s_callback_each_attempt",
+   "verdict": "other",
+   "reason": "Callback processing must stay unchanged, and existing Click calls process_value again after the prompt returns, so 'good' is seen twice.",
+   "required_output": "((0, 'Name: bad\\nError: bad value\\nName: good\\ngood\\n', '', None, [{'kind': 'prompt', 'text': 'Name: ', 'answer': 'good', 'value': 'good', 'default': None, 'default_used': False, 'attempts': 2, 'errors': ['bad value'], 'param': 'name', 'command_path': 'cli', 'err': False, 'aborted': False}]), ['bad', 'good', 'good'])",
+   "gold_output": "((0, 'Name: bad\\nError: bad value\\nName: good\\ngood\\n', '', None, [{'kind': 'prompt', 'text': 'Name: ', 'answer': 'good', 'value': 'good', 'default': None, 'default_used': False, 'attempts': 2, 'errors': ['bad value'], 'param': 'name', 'command_path': 'cli', 'err': False, 'aborted': False}]), ['bad', 'good'])"
+  },
+  {
+   "id": "s_conversion_each_attempt",
+   "verdict": "other",
+   "reason": "Conversion must stay unchanged, and existing Click re-runs type_cast_value in handle_parse_result after value_proc, so 'ok' is converted twice.",
+   "required_output": "((0, 'V: a\\nError: not ok: a\\nV: ok\\nok\\n', '', None, [{'kind': 'prompt', 'text': 'V: ', 'answer': 'ok', 'value': 'ok', 'default': None, 'default_used': False, 'attempts': 2, 'errors': ['not ok: a'], 'param': 'v', 'command_path': 'cli', 'err': False, 'aborted': False}]), ['a', 'ok', 'ok'])",
+   "gold_output": "((0, 'V: a\\nError: not ok: a\\nV: ok\\nok\\n', '', None, [{'kind': 'prompt', 'text': 'V: ', 'answer': 'ok', 'value': 'ok', 'default': None, 'default_used': False, 'attempts': 2, 'errors': ['not ok: a'], 'param': 'v', 'command_path': 'cli', 'err': False, 'aborted': False}]), ['a', 'ok'])"
+  }
+ ],
+ "error": "audit: 1 hidden test(s) need fix/drop as packaged",
+ "today_probe": {
+  "scenarios": 46,
+  "differing": 3,
+  "verdicts": [
+   {
+    "id": "s_callback_each_attempt",
+    "verdict": "other",
+    "reason": "In Click 8.5.1 the prompt's value_proc runs process_value, and therefore the callback, on every attempt. handle_parse_result then runs process_value once more on the returned value, giving calls ['bad','x_y','x-y']; the spec lists conversion and callback behaviour as Unchanged, so B is required."
+   },
+   {
+    "id": "s_conversion_each_attempt",
+    "verdict": "other",
+    "reason": "Existing Click converts every prompted attempt through value_proc and then type-casts the accepted value again in handle_parse_result, giving ['a','b','ok','ok']; the spec says conversion behaviour is Unchanged, so A is required."
+   },
+   {
+    "id": "s_nested_callback_prompt",
+    "verdict": "other",
+    "reason": "In existing Click the callback runs again in handle_parse_result after the prompt and makes a second 'Extra' prompt, which hits end of input and aborts. 'Aborted!' reaches the mixed output before the buffered stdout prompt text. The spec requires output bytes to be Unchanged, so A is required."
+   }
+  ],
+  "flags": [
+   {
+    "id": "s_callback_each_attempt",
+    "reason": "In Click 8.5.1 the prompt's value_proc runs process_value, and therefore the callback, on every attempt. handle_parse_result then runs process_value once more on the returned value, giving calls ['bad','x_y','x-y']; the spec lists conversion and callback behaviour as Unchanged, so B is required."
+   },
+   {
+    "id": "s_conversion_each_attempt",
+    "reason": "Existing Click converts every prompted attempt through value_proc and then type-casts the accepted value again in handle_parse_result, giving ['a','b','ok','ok']; the spec says conversion behaviour is Unchanged, so A is required."
+   },
+   {
+    "id": "s_nested_callback_prompt",
+    "reason": "In existing Click the callback runs again in handle_parse_result after the prompt and makes a second 'Extra' prompt, which hits end of input and aborts. 'Aborted!' reaches the mixed output before the buffered stdout prompt text. The spec requires output bytes to be Unchanged, so A is required."
+   }
+  ]
+ }
+}
